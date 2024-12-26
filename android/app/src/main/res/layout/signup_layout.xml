@@ -6,7 +6,7 @@
     android:id="@+id/signUpRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    tools:context=".SignUpActivity">
+    tools:context=".welcome.SignUpActivity">
 
     <androidx.appcompat.widget.Toolbar
         android:id="@+id/childToolbar"

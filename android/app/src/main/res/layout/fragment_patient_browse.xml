@@ -23,5 +23,30 @@
             android:textAllCaps="false"
             android:layout_marginTop="16dp"/>
 
+
+        <RadioGroup
+            android:id="@+id/themeRadioGroup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <RadioButton
+                android:id="@+id/darkModeRadioButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Dark Mode" />
+
+            <RadioButton
+                android:id="@+id/lightModeRadioButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Light Mode" />
+
+            <RadioButton
+                android:id="@+id/systemModeRadioButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="System Default" />
+        </RadioGroup>
+
     </LinearLayout>
 </ScrollView>

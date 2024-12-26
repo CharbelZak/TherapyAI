@@ -34,7 +34,7 @@
         </activity>
 
         <activity
-            android:name=".WelcomeActivity"
+            android:name=".welcome.WelcomeActivity"
             android:theme="@style/Theme.TherapyAI"
             android:exported="true">
             <intent-filter>
@@ -43,7 +43,7 @@
         </activity>
 
         <activity
-            android:name=".LoginActivity"
+            android:name=".welcome.LoginActivity"
             android:theme="@style/Theme.TherapyAI"
             android:exported="true">
             <intent-filter>
@@ -53,7 +53,7 @@
         </activity>
 
         <activity
-            android:name=".SignUpActivity"
+            android:name=".welcome.SignUpActivity"
             android:theme="@style/Theme.TherapyAI"
             android:exported="true">
             <intent-filter>

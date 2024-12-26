@@ -1,4 +1,6 @@
-package com.example.therapyai;
+package com.example.therapyai.welcome;
+
+import static com.example.therapyai.userService.UserManager.PATIENT;
 
 import android.content.Intent;
 import android.os.Bundle;
@@ -14,6 +16,8 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 
+import com.example.therapyai.MainActivity;
+import com.example.therapyai.R;
 import com.example.therapyai.userService.TherapyAIApp;
 import com.example.therapyai.userService.UserManager;
 import com.google.android.material.button.MaterialButton;
@@ -118,7 +122,7 @@ public class LoginActivity extends AppCompatActivity {
 
                 if (userType != null) {
 //                    UserManager userManager = new UserManager(this);
-                    UserManager userManager = TherapyAIApp.getInstance().getSessionManager();
+                    UserManager userManager = TherapyAIApp.getInstance().getUserManager();
                     userManager.createLoginSession(email, password, stayLoggedIn, userType);
 
                     // Navigate to MainActivity
@@ -151,11 +155,11 @@ public class LoginActivity extends AppCompatActivity {
      * verifies with Data base the user's credentials.
      * @param email
      * @param password
-     * @return the user type if the user is valid, null otherwise
+     * @return the user type if the user is valid, -1 otherwise
      * */
     private String VerifyLogin(String email, String password) {
         if (email.equals("admin") && password.equals("admin")) {
-            return "patient";
+            return PATIENT;
         }
         return null;
     }

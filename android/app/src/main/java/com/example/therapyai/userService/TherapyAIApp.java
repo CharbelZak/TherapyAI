@@ -13,13 +13,15 @@ public class TherapyAIApp extends Application {
 
         // Initialize the SessionManager or other app-wide components
         userManager = new UserManager(this);
+        // Apply theme mode from preferences
+        userManager.applyThemeFromPreferences();
     }
 
     public static TherapyAIApp getInstance() {
         return instance;
     }
 
-    public UserManager getSessionManager() {
+    public UserManager getUserManager() {
         return userManager;
     }
 }

@@ -4,6 +4,8 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.util.Log;
 
+import androidx.appcompat.app.AppCompatDelegate;
+
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -18,6 +20,13 @@ public class UserManager {
 //    private static final String KEY_USER_EMAIL = "userEmail";
     private static final String KEY_REMEMBER_ME = "rememberMe";
     private static final String KEY_USER_TYPE = "userType";
+    private static final String KEY_THEME_MODE = "themeMode";
+
+    public static final String PATIENT = "Patient";
+    public static final String APOTROPOS = "Apotropos";
+    public static final String WORKER = "Worker";
+    public static final String THERAPIST = "Therapist";
+
 
 
     private static final int TIME_OUT = 10; // 10 seconds
@@ -35,7 +44,7 @@ public class UserManager {
     }
 
     public void createLoginSession(String userId, String userPassword, boolean rememberMe, String userType) {
-        editor.putBoolean(KEY_IS_LOGGED_IN, true);
+        editor.putBoolean(KEY_IS_LOGGED_IN, false);
         editor.putBoolean(KEY_REMEMBER_ME, rememberMe);
         editor.putString(KEY_USER_ID, userId);
         editor.putString(KEY_USER_PASSWORD, userPassword); // TODO: Store hashed password
@@ -107,8 +116,13 @@ public class UserManager {
         });
     }
 
-    public void logout() { // TODO: Implement actual logout logic with session clearance
-        editor.clear();
+    public void logout() { // TODO: Implement actual logout logic with session clearance ( if needed )
+        editor.remove(KEY_IS_LOGGED_IN);
+        editor.remove(KEY_REMEMBER_ME);
+        editor.remove(KEY_USER_ID);
+        editor.remove(KEY_USER_PASSWORD);
+        editor.remove(KEY_USER_TYPE);
+        editor.commit();
         editor.apply();
     }
 
@@ -127,5 +141,54 @@ public class UserManager {
         if (executorService != null && !executorService.isShutdown()) {
             executorService.shutdown();
         }
+    }
+
+    /**
+     * Save theme mode (true for dark, false for light)
+     * */
+    public void setApplyTheme(int mode) {
+        editor.putInt(KEY_THEME_MODE, mode);
+        editor.apply();
+        switch (mode) {
+            case 2: // Dark Mode
+                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
+                break;
+            case 1: // Light Mode
+                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
+                break;
+            case -1: // System Default
+            default:
+                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+                break;
+        }
+    }
+
+    /**
+     * Retrieve theme mode
+     * */
+    public int getThemeMode() {
+        return prefs.getInt(KEY_THEME_MODE, -1); // -1 is default value, system default
+    }
+
+    public void applyThemeFromPreferences() {
+        int themeMode = getThemeMode();
+
+        switch (themeMode) {
+            case 2: // Dark Mode
+                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
+                break;
+            case 1: // Light Mode
+                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
+                break;
+            case -1: // System Default
+            default:
+                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+                break;
+        }
+    }
+
+    public boolean isPatient() {
+        return PATIENT.equalsIgnoreCase(prefs.getString(KEY_USER_TYPE, "patient")) ||
+                APOTROPOS.equalsIgnoreCase(prefs.getString(KEY_USER_TYPE, "patient"));
     }
 }

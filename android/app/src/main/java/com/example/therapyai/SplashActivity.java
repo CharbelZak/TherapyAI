@@ -15,6 +15,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.example.therapyai.userService.AuthCallback;
 import com.example.therapyai.userService.TherapyAIApp;
 import com.example.therapyai.userService.UserManager;
+import com.example.therapyai.welcome.WelcomeActivity;
 
 public class SplashActivity extends AppCompatActivity {
     private UserManager userManager;
@@ -24,6 +25,7 @@ public class SplashActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.splash_layout);
+        userManager = TherapyAIApp.getInstance().getUserManager();
 
         // Initialize UI elements
         ImageView splashLogo = findViewById(R.id.splashLogo);
@@ -38,7 +40,6 @@ public class SplashActivity extends AppCompatActivity {
 
         // Initialize SessionManager
 //        userManager = new UserManager(this);
-        userManager = TherapyAIApp.getInstance().getSessionManager();
 
 
 
@@ -101,4 +102,5 @@ public class SplashActivity extends AppCompatActivity {
             userManager.shutdown();
         }
     }
+
 }

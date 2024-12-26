@@ -22,10 +22,10 @@
 
 
     <string-array name="roles_array">
-        <item>patient</item>
-        <item>take carer</item>
-        <item>therapist</item>
-        <item>aptro</item>
+        <item>Patient</item>
+        <item>Apotropos</item>
+        <item>Facility-Worker</item>
+        <item>Therapist</item>
     </string-array>
 
 

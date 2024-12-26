@@ -1,4 +1,6 @@
-package com.example.therapyai;
+package com.example.therapyai.welcome;
+
+import static com.example.therapyai.userService.UserManager.APOTROPOS;
 
 import android.content.Intent;
 import android.os.Bundle;
@@ -6,7 +8,6 @@ import android.view.MenuItem;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
-import android.widget.CheckBox;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.Spinner;
@@ -17,6 +18,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 
+import com.example.therapyai.R;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
@@ -77,7 +79,7 @@ public class SignUpActivity extends AppCompatActivity {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 String selectedRole = parent.getItemAtPosition(position).toString();
-                if ("aptro".equalsIgnoreCase(selectedRole)) {
+                if (APOTROPOS.equalsIgnoreCase(selectedRole)) {
                     // Show fields for aptro
                     showAptroFields(true);
                 } else {
@@ -109,7 +111,7 @@ public class SignUpActivity extends AppCompatActivity {
             String role     = roleSpinner.getSelectedItem().toString();
 
             // If aptro
-            if ("aptro".equalsIgnoreCase(role)) {
+            if (APOTROPOS.equalsIgnoreCase(role)) {
                 String patientName = patientNameEditText.getText().toString().trim();
                 boolean hasAccount = (patientAccountRadioGroup.getCheckedRadioButtonId() == R.id.radioPatientHasAccountYes);
                 String patientEmail = null;

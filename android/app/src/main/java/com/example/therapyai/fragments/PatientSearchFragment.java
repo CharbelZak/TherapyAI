@@ -12,7 +12,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.therapyai.R;
 
-public class PatientDataFragment extends Fragment {
+public class PatientSearchFragment extends Fragment {
 
     private RecyclerView sessionHistoryRecyclerView;
 

@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/activityDataEntryRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#303030"
+    android:padding="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <androidx.appcompat.widget.Toolbar
+            android:id="@+id/toolbarDataEntry"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            android:background="#212121"/>
+
+        <!-- Title -->
+        <TextView
+            android:id="@+id/tvDataEntryTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="#FFFFFF"
+            android:textSize="18sp"
+            android:layout_marginTop="8dp"
+            android:text="Data Entry Title" />
+
+        <!-- Graph section (mock). Could be a custom view or library chart -->
+        <TextView
+            android:id="@+id/tvGraphPlaceholder"
+            android:layout_width="match_parent"
+            android:layout_height="100dp"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:textColor="#FFFFFF"
+            android:text="(Graph Placeholder)"
+            android:background="#444444"/>
+
+        <!-- Summary -->
+        <TextView
+            android:id="@+id/tvDataEntrySummary"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:layout_marginTop="8dp"
+            android:text="Summary here" />
+
+        <!-- Notes -->
+        <TextView
+            android:id="@+id/tvDataEntryNotes"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:layout_marginTop="8dp"
+            android:text="Notes here" />
+
+        <!-- If there's a known user, show a link button. Otherwise show user info inline. -->
+        <TextView
+            android:id="@+id/tvUserInfoInline"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="(User Info Inline if no profile ID...)"
+            android:textColor="#FFFFFF"
+            android:visibility="gone"
+            android:layout_marginTop="8dp"/>
+
+        <Button
+            android:id="@+id/btnGoToProfile"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Go to Profile"
+            android:layout_marginTop="8dp"
+            android:visibility="gone"/>
+
+    </LinearLayout>
+</ScrollView>
