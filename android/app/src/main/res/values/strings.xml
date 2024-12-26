@@ -1,0 +1,40 @@
+<resources>
+    <string name="app_name">TherapyAI</string>
+    <string name="app_logo">TherapyAILogo</string>
+    <string name="sign_in">sign in text</string>
+    <string name="intro_text">some intro text</string>
+
+    <!-- Welcome Screen-->
+    <string name="login">Login</string>
+    <string name="sign_up">sign up</string>
+    <string name="terms_agreement">By continuing, you agree to our Terms of Service and Privacy Policy</string>
+    <string name="moreAboutSpanish">More about The Spanish Home</string>
+
+    <!-- Login Screen-->
+    <string name="title_LoginLayout">Login</string>
+    <string name="email_LoginLayout">Email Address</string>
+    <string name="password_LoginLayout">Password</string>
+    <string name="stayLoggedIn_LoginLayout">Stay logged in</string>"
+    <string name="loginButton_LoginLayout">Login</string>
+    <string name="goToSignUp_LoginLayout">Don’t have an account? Sign Up</string>
+    <string name="forgotPassword_LoginLayout">Forgot Password?</string>
+    <string name="loginTerms_LoginLayout">View Terms &amp; Conditions</string>
+
+
+    <string-array name="roles_array">
+        <item>patient</item>
+        <item>take carer</item>
+        <item>therapist</item>
+        <item>aptro</item>
+    </string-array>
+
+
+    <string name="navBarSession">Session</string>
+    <string name="navBarData">Data</string>
+    <string name="navBarBrowse">Browse</string>
+
+    <string name="up_button_description">Up Arrow</string>
+    <string name="toolbarMainTitle">Session</string>
+
+
+</resources>

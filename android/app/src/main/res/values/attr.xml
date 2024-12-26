@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="colorPrimaryBackground" format="reference|color" />
+    <attr name="colorButton" format="reference|color" />
+
+</resources>
