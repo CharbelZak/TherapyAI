@@ -1,4 +1,16 @@
 package com.example.therapyai.browse;
+import android.os.Bundle;
 
-public class SupportActivity {
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.example.therapyai.R;
+
+
+public class SupportActivity extends AppCompatActivity {
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_support);
+    }
 }

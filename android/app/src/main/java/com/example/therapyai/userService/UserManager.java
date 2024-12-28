@@ -77,13 +77,13 @@ public class UserManager {
             @Override
             public void run() {
                 try {
-                    boolean isLoggedIn = isLoggedIn();
                     // TODO: Implement actual verification logic with our cloud database
 //                    String userId = getUserId();
 //                    String userPassword = prefs.getString(KEY_USER_PASSWORD, null);
 //                    // here we would verify it with our cloud database
 
                     // for now just check if login is true
+                    boolean isLoggedIn = isLoggedIn();
                     Thread.sleep(1500); // Simulating network delay
                     if (isLoggedIn) {
                         callback.onAuthSuccess();

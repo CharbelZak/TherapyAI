@@ -1,4 +1,4 @@
-package com.example.therapyai;
+package com.example.therapyai.sessions;
 
 import android.os.Bundle;
 import android.view.MenuItem;
@@ -6,6 +6,8 @@ import android.view.MenuItem;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
+
+import com.example.therapyai.R;
 
 
 public class ManageSessionsActivity extends AppCompatActivity {

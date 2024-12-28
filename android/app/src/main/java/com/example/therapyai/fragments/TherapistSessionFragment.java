@@ -11,8 +11,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
-import com.example.therapyai.ManageSessionsActivity;
-import com.example.therapyai.SessionActivity;
+import com.example.therapyai.sessions.ManageSessionsActivity;
+import com.example.therapyai.sessions.SessionActivity;
 import com.example.therapyai.R;
 
 public class TherapistSessionFragment extends Fragment {

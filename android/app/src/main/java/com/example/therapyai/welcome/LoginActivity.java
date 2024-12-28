@@ -1,6 +1,7 @@
 package com.example.therapyai.welcome;
 
 import static com.example.therapyai.userService.UserManager.PATIENT;
+import static com.example.therapyai.userService.UserManager.THERAPIST;
 
 import android.content.Intent;
 import android.os.Bundle;
@@ -118,15 +119,19 @@ public class LoginActivity extends AppCompatActivity {
         new Thread(() -> {
             try {
                 String userType = VerifyLogin(email, password);
+
                 Thread.sleep(1500); // Simulating network delay, TODO: remove this
 
                 if (userType != null) {
-//                    UserManager userManager = new UserManager(this);
-                    UserManager userManager = TherapyAIApp.getInstance().getUserManager();
-                    userManager.createLoginSession(email, password, stayLoggedIn, userType);
+                    // TODO: remove this later
+                    runOnUiThread(() -> showUserTypeDialog(email, password, stayLoggedIn));
 
-                    // Navigate to MainActivity
-                    runOnUiThread(this::navigateToMainActivity);
+                    // TODO: uncomment when VerifyLogin is implemented
+//                    UserManager userManager = TherapyAIApp.getInstance().getUserManager();
+//                    userManager.createLoginSession(email, password, stayLoggedIn, userType);
+//
+//                    // Navigate to MainActivity
+//                    runOnUiThread(this::navigateToMainActivity);
                 } else {
                     // Invalid credentials
                     runOnUiThread(() ->
@@ -152,16 +157,42 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     /**
-     * verifies with Data base the user's credentials.
+     * verifies with remote Data base the user's credentials.
      * @param email
      * @param password
      * @return the user type if the user is valid, -1 otherwise
      * */
-    private String VerifyLogin(String email, String password) {
+    private String VerifyLogin(String email, String password) { // TODO: Implement actual verification logic with our cloud database
         if (email.equals("admin") && password.equals("admin")) {
             return PATIENT;
         }
         return null;
     }
+
+    private void showUserTypeDialog(String email, String password, boolean stayLoggedIn) {
+        new AlertDialog.Builder(this)
+                .setTitle("User Type")
+                .setMessage("Please select your user type")
+                .setPositiveButton("Patient", (dialog, which) -> {
+                    saveUserTypeAndNavigate(email, password, stayLoggedIn, PATIENT);
+                })
+                .setNegativeButton("Therapist", (dialog, which) -> {
+                    saveUserTypeAndNavigate(email, password, stayLoggedIn, THERAPIST);
+                })
+                .setOnCancelListener(dialog -> {
+                    // Optional: Handle case if user cancels dialog
+                    Toast.makeText(this, "Please select a user type.", Toast.LENGTH_SHORT).show();
+                })
+                .show();
+    }
+
+    private void saveUserTypeAndNavigate(String email, String password, boolean stayLoggedIn, String userType) {
+        UserManager userManager = TherapyAIApp.getInstance().getUserManager();
+        userManager.createLoginSession(email, password, stayLoggedIn, userType);
+
+        // Navigate to MainActivity
+        navigateToMainActivity();
+    }
+
 
 }

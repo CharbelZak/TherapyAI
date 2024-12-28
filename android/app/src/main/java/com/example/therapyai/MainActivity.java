@@ -5,8 +5,8 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.fragment.app.Fragment;
 
 import android.annotation.SuppressLint;
-import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.util.Log;
 
 
 import com.example.therapyai.fragments.*;
@@ -21,7 +21,7 @@ import com.example.therapyai.fragments.PatientBrowseFragment;
 
 public class MainActivity extends AppCompatActivity {
 
-    private boolean isTherapist;
+    private boolean isPatient;
     private UserManager userManager;
 
     @SuppressLint("NonConstantResourceId")
@@ -31,10 +31,10 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
         userManager = TherapyAIApp.getInstance().getUserManager();
 
-        // Suppose we get user type from SharedPreferences or from an Intent
-        SharedPreferences prefs = getSharedPreferences("my_app_prefs", MODE_PRIVATE);
-        String userType = prefs.getString("user_type", "patient");
-        isTherapist = "therapist".equalsIgnoreCase(userType);
+        isPatient = userManager.isPatient();
+        // log with logcat usertype
+        Log.d("UserType", "isPatient: " + String.valueOf(isPatient));
+
 
         BottomNavigationView bottomNavigation = findViewById(R.id.bottomNavigation);
         Toolbar toolbar = findViewById(R.id.mainToolbar);
@@ -66,23 +66,23 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void loadSessionFragment() {
-        Fragment fragment = isTherapist
-                ? new TherapistSessionFragment()
-                : new PatientSessionFragment();
+        Fragment fragment = isPatient
+                ? new PatientSessionFragment()
+                : new TherapistSessionFragment();
         replaceFragment(fragment, "SessionFragment");
     }
 
     private void loadDataFragment() {
-        Fragment fragment = isTherapist
-                ? new TherapistSearchFragment()
-                : new PatientSearchFragment();
+        Fragment fragment = isPatient
+                ? new PatientSearchFragment()
+                : new TherapistSearchFragment();
         replaceFragment(fragment, "DataFragment");
     }
 
     private void loadBrowseFragment() {
-        Fragment fragment = isTherapist
-                ? new TherapistBrowseFragment()
-                : new PatientBrowseFragment();
+        Fragment fragment = isPatient
+                ? new PatientBrowseFragment()
+                : new TherapistBrowseFragment();
         replaceFragment(fragment, "BrowseFragment");
     }
 
