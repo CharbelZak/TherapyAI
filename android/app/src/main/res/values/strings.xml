@@ -36,5 +36,9 @@
     <string name="up_button_description">Up Arrow</string>
     <string name="toolbarMainTitle">Session</string>
 
+<!--    dialog_qr_code.xml-->
+    <string name="passphrase">Passphrase: ------</string>
+    <string name="close">Close</string>
+
 
 </resources>

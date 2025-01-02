@@ -12,16 +12,22 @@ import android.util.Log;
 import com.example.therapyai.fragments.*;
 
 
+import com.example.therapyai.fragments.patient.PatientSearchFragment;
+import com.example.therapyai.fragments.patient.PatientSessionFragment;
+import com.example.therapyai.fragments.therapist.TherapistSearchFragment;
+import com.example.therapyai.fragments.therapist.TherapistSessionFragment;
+import com.example.therapyai.fragments.worker.WorkerSearchFragment;
+import com.example.therapyai.fragments.worker.WorkerSessionFragment;
 import com.example.therapyai.userService.TherapyAIApp;
 import com.example.therapyai.userService.UserManager;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 
-import com.example.therapyai.fragments.PatientBrowseFragment;
+import com.example.therapyai.fragments.BrowseFragment;
 
 public class MainActivity extends AppCompatActivity {
 
-    private boolean isPatient;
+    private int userType;
     private UserManager userManager;
 
     @SuppressLint("NonConstantResourceId")
@@ -30,10 +36,9 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
         userManager = TherapyAIApp.getInstance().getUserManager();
-
-        isPatient = userManager.isPatient();
+        userType = userManager.getUserTypeInt();
         // log with logcat usertype
-        Log.d("UserType", "isPatient: " + String.valueOf(isPatient));
+        Log.d("UserType", "Use Type: " + userType);
 
 
         BottomNavigationView bottomNavigation = findViewById(R.id.bottomNavigation);
@@ -66,23 +71,53 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void loadSessionFragment() {
-        Fragment fragment = isPatient
-                ? new PatientSessionFragment()
-                : new TherapistSessionFragment();
+        Fragment fragment;
+        switch (userType) {
+            case UserManager.PATIENT_INT: // UserManager.APOTROPOS_INT == UserManager.PATIENT_INT
+                fragment = new PatientSessionFragment();
+                break;
+//            case UserManager.APOTROPOS_INT:
+//                fragment = new PatientSessionFragment();
+//                break;
+            case UserManager.THERAPIST_INT:
+                fragment = new TherapistSessionFragment();
+                break;
+            case UserManager.WORKER_INT:
+                fragment = new WorkerSessionFragment();
+                break;
+            default:
+                fragment = new PatientSessionFragment(); // TODO: replace with error
+                break;
+
+        }
         replaceFragment(fragment, "SessionFragment");
     }
 
     private void loadDataFragment() {
-        Fragment fragment = isPatient
-                ? new PatientSearchFragment()
-                : new TherapistSearchFragment();
+        Fragment fragment;
+        switch (userType) {
+            case UserManager.PATIENT_INT: // UserManager.APOTROPOS_INT == UserManager.PATIENT_INT
+                fragment = new PatientSearchFragment();
+                break;
+//            case UserManager.APOTROPOS_INT:
+//                fragment = new PatientSessionFragment();
+//                break;
+            case UserManager.THERAPIST_INT:
+                fragment = new TherapistSearchFragment();
+                break;
+            case UserManager.WORKER_INT:
+                fragment = new WorkerSearchFragment();
+                break;
+            default:
+                fragment = new PatientSearchFragment(); // TODO: replace with error
+                break;
+
+        }
         replaceFragment(fragment, "DataFragment");
     }
 
     private void loadBrowseFragment() {
-        Fragment fragment = isPatient
-                ? new PatientBrowseFragment()
-                : new TherapistBrowseFragment();
+        Fragment fragment = new BrowseFragment();
         replaceFragment(fragment, "BrowseFragment");
     }
 
@@ -106,7 +141,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
 
-
 //    @Override
 //    public void onBackPressed() {
 //        // Prevent going back to the splash screen
@@ -114,8 +148,5 @@ public class MainActivity extends AppCompatActivity {
 //        moveTaskToBack(true);
 //        super.onDestroy();
 //    }
-
-
-
 
 }

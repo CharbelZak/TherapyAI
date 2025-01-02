@@ -1,5 +1,6 @@
 [versions]
 agp = "8.7.3"
+core = "3.4.1"
 dotsindicator = "4.3"
 hiltAndroidGradlePlugin = "2.48"
 junit = "4.13.2"
@@ -14,8 +15,10 @@ materialVersion = "1.4.0"
 navigationFragment = "2.8.5"
 navigationUi = "2.8.5"
 recyclerview = "1.3.2"
+zxingAndroidEmbedded = "4.3.0"
 
 [libraries]
+core = { module = "com.google.zxing:core", version.ref = "core" }
 dotsindicator = { module = "com.tbuonomo:dotsindicator", version.ref = "dotsindicator" }
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hiltAndroidGradlePlugin" }
 hilt-android-gradle-plugin = { module = "com.google.dagger:hilt-android-gradle-plugin", version.ref = "hiltAndroidGradlePlugin" }
@@ -31,6 +34,7 @@ material-v140 = { module = "com.google.android.material:material", version.ref =
 navigation-fragment = { group = "androidx.navigation", name = "navigation-fragment", version.ref = "navigationFragment" }
 navigation-ui = { group = "androidx.navigation", name = "navigation-ui", version.ref = "navigationUi" }
 recyclerview = { module = "androidx.recyclerview:recyclerview", version.ref = "recyclerview" }
+zxing-android-embedded = { module = "com.journeyapps:zxing-android-embedded", version.ref = "zxingAndroidEmbedded" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

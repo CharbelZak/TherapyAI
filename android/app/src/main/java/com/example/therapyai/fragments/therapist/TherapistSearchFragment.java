@@ -1,4 +1,4 @@
-package com.example.therapyai.fragments;
+package com.example.therapyai.fragments.therapist;
 
 import android.os.Bundle;
 import androidx.fragment.app.Fragment;

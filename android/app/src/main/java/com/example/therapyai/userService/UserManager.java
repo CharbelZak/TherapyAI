@@ -26,6 +26,12 @@ public class UserManager {
     public static final String APOTROPOS = "Apotropos";
     public static final String WORKER = "Worker";
     public static final String THERAPIST = "Therapist";
+    public static final int PATIENT_INT = 1;
+    public static final int APOTROPOS_INT = 1;
+    public static final int WORKER_INT = 2;
+    public static final int THERAPIST_INT = 3;
+
+
 
 
 
@@ -66,6 +72,13 @@ public class UserManager {
     public String getUserId() {
         return prefs.getString(KEY_USER_ID, null);
     }
+
+    // Get user type
+    public String getUserType() {
+        return prefs.getString(KEY_USER_TYPE, null);
+    }
+
+
 
     /**
      * Asynchronously verifies the user's login status.
@@ -115,6 +128,7 @@ public class UserManager {
             }
         });
     }
+
 
     public void logout() { // TODO: Implement actual logout logic with session clearance ( if needed )
         editor.remove(KEY_IS_LOGGED_IN);
@@ -187,8 +201,18 @@ public class UserManager {
         }
     }
 
-    public boolean isPatient() {
-        return PATIENT.equalsIgnoreCase(prefs.getString(KEY_USER_TYPE, "patient")) ||
-                APOTROPOS.equalsIgnoreCase(prefs.getString(KEY_USER_TYPE, "patient"));
+    public int getUserTypeInt() {
+        switch (prefs.getString(KEY_USER_TYPE, "default")) {
+            case PATIENT:
+                return PATIENT_INT;
+            case APOTROPOS:
+                return APOTROPOS_INT;
+            case WORKER:
+                return WORKER_INT;
+            case THERAPIST:
+                return THERAPIST_INT;
+            default:
+                return 1;
+        }
     }
 }

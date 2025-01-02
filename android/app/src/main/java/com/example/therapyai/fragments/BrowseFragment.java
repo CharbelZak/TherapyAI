@@ -20,7 +20,7 @@ import com.example.therapyai.userService.TherapyAIApp;
 import com.example.therapyai.userService.UserManager;
 
 // Possibly the same items as therapist but simplified
-public class PatientBrowseFragment extends Fragment {
+public class BrowseFragment extends Fragment {
     private UserManager userManager;
 
     private static final int MODE_NIGHT_YES = 2;

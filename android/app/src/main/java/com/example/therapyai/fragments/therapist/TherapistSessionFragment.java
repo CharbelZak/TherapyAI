@@ -1,4 +1,4 @@
-package com.example.therapyai.fragments;
+package com.example.therapyai.fragments.therapist;
 
 import android.content.Intent;
 import android.os.Bundle;
@@ -12,12 +12,13 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
 import com.example.therapyai.sessions.ManageSessionsActivity;
+import com.example.therapyai.sessions.ScanQRActivity;
 import com.example.therapyai.sessions.SessionActivity;
 import com.example.therapyai.R;
 
 public class TherapistSessionFragment extends Fragment {
 
-    private Button createSessionButton, manageSessionsButton;
+    private Button createSessionButton, manageSessionsButton, openScannerButton;
 
     @Nullable
     @Override
@@ -33,6 +34,12 @@ public class TherapistSessionFragment extends Fragment {
 
         createSessionButton = view.findViewById(R.id.createSessionButton);
         manageSessionsButton = view.findViewById(R.id.manageSessionsButton);
+        openScannerButton = view.findViewById(R.id.openScannerButton);
+        openScannerButton.setOnClickListener(v -> {
+            // Start the scanning activity
+            Intent intent = new Intent(getActivity(), ScanQRActivity.class);
+            startActivity(intent);
+        });
 
         createSessionButton.setOnClickListener(v -> {
             // For instance, open a "Create Session" screen or a list of session types

@@ -1,4 +1,4 @@
-package com.example.therapyai.fragments;
+package com.example.therapyai.fragments.patient;
 
 import android.os.Bundle;
 import android.view.LayoutInflater;

@@ -27,6 +27,15 @@
 <!--    </LinearLayout>-->
 
     <com.google.android.material.button.MaterialButton
+        android:id="@+id/openScannerButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Scan QR Code"
+        android:textAllCaps="false"
+        app:layout_constraintBottom_toTopOf="@+id/manageSessionsButton"
+        />
+
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/manageSessionsButton"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
