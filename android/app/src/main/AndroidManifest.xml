@@ -3,7 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <application
-        android:name=".userService.TherapyAIApp"
+        android:name=".TherapyAIApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -16,7 +16,7 @@
 
         <!-- SplashActivity is the single launcher activity -->
         <activity
-            android:name=".SplashActivity"
+            android:name=".ui.SplashActivity"
             android:theme="@style/Theme.TherapyAI"
             android:exported="true">
             <intent-filter>
@@ -27,33 +27,33 @@
 
         <!-- MainActivity is launched internally after SplashActivity,  -->
         <activity
-            android:name=".MainActivity"
+            android:name=".ui.MainActivity"
             android:theme="@style/Theme.TherapyAI"
             android:exported="true" />
 
         <!-- WelcomeActivity, LoginActivity, SignUpActivity can be launched internally -->
         <activity
-            android:name=".welcome.WelcomeActivity"
+            android:name=".ui.welcome.WelcomeActivity"
             android:theme="@style/Theme.TherapyAI"
             android:exported="true" />
 
         <activity
-            android:name=".welcome.LoginActivity"
+            android:name=".ui.welcome.LoginActivity"
             android:theme="@style/Theme.TherapyAI"
             android:exported="true" />
 
         <activity
-            android:name=".welcome.SignUpActivity"
+            android:name=".ui.welcome.SignUpActivity"
             android:theme="@style/Theme.TherapyAI"
             android:exported="true" />
 
         <!-- If you have the new settings or menu Activities: -->
         <activity
-            android:name=".browse.AccountActivity"
+            android:name=".ui.browse.AccountActivity"
             android:exported="true" />
 
         <activity
-            android:name=".browse.SettingsActivity"
+            android:name=".ui.browse.SettingsActivity"
             android:exported="true" />
 
 <!--        <activity-->
@@ -61,36 +61,36 @@
 <!--            android:exported="true" />-->
 
         <activity
-            android:name=".browse.CalendarActivity"
+            android:name=".ui.browse.CalendarActivity"
             android:exported="true" />
 
         <activity
-            android:name=".browse.InboxActivity"
+            android:name=".ui.browse.InboxActivity"
             android:exported="true" />
 
         <activity
-            android:name=".browse.AboutActivity"
+            android:name=".ui.browse.AboutActivity"
             android:exported="true" />
 
         <activity
-            android:name=".browse.SupportActivity"
+            android:name=".ui.browse.SupportActivity"
             android:exported="true" />
 
         <!-- If you’re using the newly added Profile and Data Entry Activities: -->
         <activity
-            android:name=".search.ProfileActivity"
+            android:name=".ui.search.ProfileActivity"
             android:exported="true" />
 
         <activity
-            android:name=".search.DataEntryActivity"
+            android:name=".ui.search.DataEntryActivity"
             android:exported="true" />
 
         <activity
-            android:name=".sessions.ScanQRActivity"
+            android:name=".ui.sessions.ScanQRActivity"
             android:exported="true" />
 
         <activity
-            android:name=".sessions.QRResultActivity"
+            android:name=".ui.sessions.QRResultActivity"
             android:exported="true" />
 
         <activity
@@ -98,8 +98,19 @@
             android:screenOrientation="portrait"
             tools:replace="android:screenOrientation"/>
 
+        <activity
+            android:name=".ui.sessions.AudioRecordActivity"
+            android:exported="true" />
+        <activity
+            android:name=".ui.sessions.FormActivity"
+            android:exported="true" />
+
+
 
     </application>
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
 
 </manifest>

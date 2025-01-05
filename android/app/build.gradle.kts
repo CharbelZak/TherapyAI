@@ -46,6 +46,7 @@ dependencies {
     implementation(libs.navigation.ui)
     implementation (libs.core)
     implementation (libs.zxing.android.embedded)
+    implementation ("com.github.gcacace:signature-pad:1.3.1")
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)

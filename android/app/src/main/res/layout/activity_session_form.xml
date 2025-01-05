@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:id="@+id/tvQuestion"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Does the patient have the app?"
+        android:textSize="16sp" />
+
+    <RadioGroup
+        android:id="@+id/radioGroup"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content">
+
+        <RadioButton
+            android:id="@+id/radioYes"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Yes" />
+
+        <RadioButton
+            android:id="@+id/radioNo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="No" />
+    </RadioGroup>
+
+    <!-- If 'Yes' is selected, show passcode, scan button -->
+    <LinearLayout
+        android:id="@+id/layoutYes"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="visible">
+
+        <EditText
+            android:id="@+id/etPasscode"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:hint="Enter 6-digit passcode"
+            android:inputType="numberPassword"
+            android:maxLength="6" />
+
+        <Button
+            android:id="@+id/btnScanQr"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Scan QR"
+            android:enabled="false" />
+
+        <!-- You could show a text label "QR scanned!" or similar after success. -->
+    </LinearLayout>
+
+    <!-- If 'No' is selected, show the form fields + disclaimers + signature pad -->
+    <LinearLayout
+        android:id="@+id/layoutNo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <EditText
+            android:id="@+id/etName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Name" />
+
+        <EditText
+            android:id="@+id/etAge"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Age"
+            android:inputType="number" />
+
+        <!-- disclaimers / terms textview -->
+        <TextView
+            android:id="@+id/tvDisclaimers"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Disclaimers and terms go here..."
+            android:paddingTop="8dp" />
+
+        <!-- e.g. a CheckBox to accept terms -->
+        <CheckBox
+            android:id="@+id/checkboxAccept"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="I accept the terms and conditions" />
+
+        <!-- Signature pad (using a 3rd-party library or custom View).
+             For example, using the gcacace library: -->
+        <com.github.gcacace.signaturepad.views.SignaturePad
+            android:id="@+id/signature_pad"
+            android:layout_width="match_parent"
+            android:layout_height="200dp"
+            app:penColor="@android:color/black"
+            android:background="@android:color/white" />
+<!--            app:penStrokeWidth="2dp"-->
+
+        <Button
+            android:id="@+id/btnClearSignature"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Clear Signature" />
+
+    </LinearLayout>
+
+    <!-- Start session button (enabled only if requirements are met) -->
+    <Button
+        android:id="@+id/btnStartSession"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Start Session"
+        android:enabled="false"
+        android:layout_marginTop="16dp" />
+
+</LinearLayout>
