@@ -32,7 +32,7 @@ public class WelcomeActivity extends AppCompatActivity {
         // Initialize views
         statsViewPager = findViewById(R.id.statsViewPager);
         MaterialButton loginButton = findViewById(R.id.loginButton);
-        MaterialButton signUpButton = findViewById(R.id.signUpButton);
+//        MaterialButton signUpButton = findViewById(R.id.signUpButton);
 
         // Setup ViewPager2
         setupStatsViewPager();
@@ -43,7 +43,7 @@ public class WelcomeActivity extends AppCompatActivity {
 
         // Setup click listeners
         loginButton.setOnClickListener(v -> startActivity(new Intent(this, LoginActivity.class)));
-        signUpButton.setOnClickListener(v -> startActivity(new Intent(this, SignUpActivity.class)));
+//        signUpButton.setOnClickListener(v -> startActivity(new Intent(this, SignUpActivity.class)));
 
         moreAbout = findViewById(R.id.moreAboutSpanish);
 
@@ -61,10 +61,10 @@ public class WelcomeActivity extends AppCompatActivity {
         List<StatsItem> statsItems = new ArrayList<>();
 
         // Add your stats
-        statsItems.add(new StatsItem("Downloads", "30 million+", R.mipmap.spanish_house));
-        statsItems.add(new StatsItem("Experience", "15 years+", R.mipmap.spanish_house));
-        statsItems.add(new StatsItem("Speed", "Super Fast healing", R.mipmap.spanish_house));
-        statsItems.add(new StatsItem("AI", "AI AI AI AI", R.mipmap.spanish_house));
+        statsItems.add(new StatsItem("Better Experience", "Fast & Easy Session Documentation",R.drawable.appreciate));
+        statsItems.add(new StatsItem("Productive Sessions", "Better, Uninterrupted Sessions", R.drawable.knowledge));
+        statsItems.add(new StatsItem("Quality Analytics", "Providing Data Driven AI Solutions", R.drawable.projections));
+        statsItems.add(new StatsItem("Effortless Tracking", "Track Your Progress", R.drawable.undraw_slider));
 
         statsPagerAdapter = new StatsPagerAdapter(statsItems);
         statsViewPager.setAdapter(statsPagerAdapter);

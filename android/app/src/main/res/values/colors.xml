@@ -141,29 +141,28 @@
     <color name="Navy">#000080</color>
     <color name="Black">#000000</color>
 
-    <color name="primary">#FFFFFF</color>
-    <color name="primary_variant">#F0F0F0</color>
-    <color name="secondary">#000000</color>
-    <color name="background">#FFFFFF</color>
-    <color name="surface">#F0F0F0</color>
-    <color name="on_surface">#000000</color>
 
-
-    <color name="primary_light">#FF5252</color>
-    <color name="primary_variant_light">#FF1744</color>
-    <color name="secondary_light">#03DAC6</color>
-    <color name="secondary_variant_light">#018786</color>
-    <color name="background_light">#FFFFFF</color>
+    <color name="primary_light">#32a8da</color>
+    <color name="on_primary_light">#FFFFFF</color>
+    <color name="secondary_light">#56c596</color>
+    <color name="on_secondary_light">#FFFFFF</color>
+    <color name="background_light">#FAFAFA</color>
+    <color name="on_background_light">#212121</color>
     <color name="surface_light">#FFFFFF</color>
-    <color name="on_surface_light">#000000</color>
+    <color name="on_surface_light">#212121</color>
+    <color name="error_light">#e53935</color>
+    <color name="warning_light">#ffc107</color>
 
-    <color name="primary_dark">#CF6679</color>
-    <color name="primary_variant_dark">#B44256</color>
-    <color name="secondary_dark">#03DAC6</color>
-    <color name="secondary_variant_dark">#03DAC6</color>
+    <color name="primary_dark">#32a8da</color>
+    <color name="on_primary_dark">#FFFFFF</color>
+    <color name="secondary_dark">#56c596</color>
+    <color name="on_secondary_dark">#FFFFFF</color>
     <color name="background_dark">#121212</color>
-    <color name="surface_dark">#121212</color>
+    <color name="on_background_dark">#E0E0E0</color>
+    <color name="surface_dark">#1E1E1E</color>
     <color name="on_surface_dark">#FFFFFF</color>
+    <color name="error_dark">#CF6679</color>
+    <color name="warning_dark">#E9CE46</color>
 
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>

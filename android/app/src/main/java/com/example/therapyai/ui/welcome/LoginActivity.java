@@ -31,7 +31,7 @@ public class LoginActivity extends AppCompatActivity {
     private TextInputEditText emailEditText, passwordEditText;
     private CheckBox stayLoggedInCheckBox;
     private MaterialButton loginButton;
-    private TextView goToSignUpTextView, loginTermsTextView, forgotPasswordTextView;
+    private TextView loginTermsTextView, forgotPasswordTextView;
     private ProgressBar loginProgressBar;
 
     @Override
@@ -51,7 +51,6 @@ public class LoginActivity extends AppCompatActivity {
         passwordEditText = findViewById(R.id.loginPasswordEditText);
         stayLoggedInCheckBox = findViewById(R.id.stayLoggedInCheckBox);
         loginButton = findViewById(R.id.loginButton);
-        goToSignUpTextView = findViewById(R.id.goToSignUpTextView);
         loginTermsTextView = findViewById(R.id.loginTermsTextView);
         forgotPasswordTextView = findViewById(R.id.forgotPasswordTextView);
         loginProgressBar    = findViewById(R.id.loginProgressBar);
@@ -64,12 +63,6 @@ public class LoginActivity extends AppCompatActivity {
             boolean stayLoggedIn = stayLoggedInCheckBox.isChecked();
 
             logInUser(email, password, stayLoggedIn);
-        });
-
-        // Navigate to SignUpActivity
-        goToSignUpTextView.setOnClickListener(v -> {
-            Intent intent = new Intent(LoginActivity.this, SignUpActivity.class);
-            startActivity(intent);
         });
 
         // Show Terms and Conditions in a dialog

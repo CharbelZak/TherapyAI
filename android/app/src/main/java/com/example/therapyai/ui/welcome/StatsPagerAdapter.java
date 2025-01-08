@@ -54,3 +54,5 @@ public class StatsPagerAdapter extends RecyclerView.Adapter<StatsPagerAdapter.St
         }
     }
 }
+
+

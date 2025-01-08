@@ -18,7 +18,7 @@
     <string name="loginButton_LoginLayout">Login</string>
     <string name="goToSignUp_LoginLayout">Don’t have an account? Sign Up</string>
     <string name="forgotPassword_LoginLayout">Forgot Password?</string>
-    <string name="loginTerms_LoginLayout">View Terms &amp; Conditions</string>
+    <string name="loginTerms_LoginLayout">By Logging In You Accept The Terms &amp; Conditions</string>
 
 
     <string-array name="roles_array">

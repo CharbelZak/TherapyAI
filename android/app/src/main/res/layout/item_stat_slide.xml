@@ -1,31 +1,42 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:gravity="center"
     android:padding="16dp">
 
-    <ImageView
-        android:id="@+id/statIcon"
-        android:layout_width="120dp"
-        android:layout_height="120dp"
-        android:layout_gravity="center"
-        android:scaleType="centerCrop" />
-
+    <!-- Title at the top -->
     <TextView
         android:id="@+id/statTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:textSize="18sp"
-        android:textStyle="bold"
-        android:gravity="center" />
+        android:text="Title"
+        android:textAppearance="@style/TextAppearance.AppCompat.Large"
+        android:layout_marginBottom="8dp"
+        android:layout_gravity="center_horizontal"/>
 
+    <!-- Image in the middle.
+         Using 0dp for height with weight=1 ensures it expands to fill available space.
+         scaleType can be 'fitCenter' or 'centerCrop' depending on how you want the image to fill the width. -->
+    <ImageView
+        android:id="@+id/statIcon"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:adjustViewBounds="true"
+        android:scaleType="fitCenter"
+        android:contentDescription="@string/app_name"/>
+
+    <!-- Additional text at the bottom -->
     <TextView
         android:id="@+id/statValue"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:text="Value"
+        android:textAppearance="@style/TextAppearance.AppCompat.Medium"
         android:layout_marginTop="8dp"
-        android:textSize="16sp"
-        android:gravity="center" />
+        android:layout_gravity="center_horizontal"/>
+
 </LinearLayout>

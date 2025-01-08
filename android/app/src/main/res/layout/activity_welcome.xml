@@ -26,7 +26,7 @@
             android:adjustViewBounds="false"
             android:contentDescription="@string/app_logo"
             android:scaleType="centerCrop"
-            android:src="@mipmap/app_icon"
+            android:src="@mipmap/therapy_ai_logo_squircle"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintHorizontal_bias="0.498"
             app:layout_constraintStart_toStartOf="parent"
@@ -38,8 +38,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/app_name"
-            android:textColor="@android:color/black"
+            android:textColor="?attr/colorOnSurface"
             android:textSize="20sp"
+            android:textStyle="bold"
             android:layout_gravity="center" />
 
 
@@ -71,6 +72,8 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginBottom="16dp"
+        app:selectedDotColor="?attr/colorPrimary"
+        app:dotsColor="?attr/colorOnPrimaryBackground"
         app:layout_constraintBottom_toTopOf="@id/loginButton"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
@@ -79,23 +82,28 @@
         android:id="@+id/loginButton"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginStart="24dp"
+        android:layout_marginEnd="24dp"
         android:layout_marginBottom="8dp"
-        app:layout_constraintHorizontal_bias="0.47"
         android:padding="12dp"
         android:text="@string/login"
+        android:background="?attr/colorPrimary"
+        app:layout_constraintBottom_toTopOf="@id/moreAboutSpanish"
+        app:layout_constraintEnd_toEndOf="parent"
         style="@style/Widget.MaterialComponents.Button"
-        app:layout_constraintBottom_toTopOf="@id/signUpButton" />
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/signUpButton"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="8dp"
-        app:layout_constraintHorizontal_bias="0.47"
-        android:padding="12dp"
-        android:text="@string/sign_up"
-        style="@style/Widget.MaterialComponents.Button"
-        app:layout_constraintBottom_toTopOf="@id/moreAboutSpanish" />
+        app:layout_constraintStart_toStartOf="parent" />
+
+<!--    <com.google.android.material.button.MaterialButton-->
+<!--        android:id="@+id/signUpButton"-->
+<!--        android:layout_width="match_parent"-->
+<!--        android:layout_height="wrap_content"-->
+<!--        android:layout_marginBottom="8dp"-->
+<!--        app:layout_constraintHorizontal_bias="0.47"-->
+<!--        android:padding="12dp"-->
+<!--        android:text="@string/sign_up"-->
+<!--        style="@style/Widget.MaterialComponents.Button"-->
+<!--        app:layout_constraintBottom_toTopOf="@id/moreAboutSpanish" />-->
 
     <TextView
         android:id="@+id/moreAboutSpanish"
@@ -105,6 +113,7 @@
         android:gravity="center"
         android:text="@string/moreAboutSpanish"
         android:textSize="12sp"
+        android:textColor="?attr/colorOnSurface"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
