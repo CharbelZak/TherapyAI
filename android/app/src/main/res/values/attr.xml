@@ -3,5 +3,6 @@
     <attr name="colorPrimaryBackground" format="reference|color" />
     <attr name="colorButton" format="reference|color" />
     <attr name="colorOnPrimaryBackground" format="reference|color" />
+    <attr name="colorSecondaryBackground" format="reference|color" />
 
 </resources>

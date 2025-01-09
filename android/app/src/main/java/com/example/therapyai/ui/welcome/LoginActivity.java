@@ -42,8 +42,8 @@ public class LoginActivity extends AppCompatActivity {
         Toolbar toolbar = findViewById(R.id.childToolbar);
         setSupportActionBar(toolbar);
         if (getSupportActionBar() != null) {
-            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
             getSupportActionBar().setTitle("Login");
+            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         }
 
         // Initialize Views

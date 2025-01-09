@@ -17,30 +17,8 @@
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        >
-
-<!--        &lt;!&ndash; Up Button &ndash;&gt;-->
-<!--        <ImageButton-->
-<!--            android:id="@+id/upButton"-->
-<!--            android:layout_width="wrap_content"-->
-<!--            android:layout_height="wrap_content"-->
-<!--            android:background="?attr/selectableItemBackgroundBorderless"-->
-<!--            android:src="@drawable/baseline_arrow_back_24"-->
-<!--            android:contentDescription="@string/up_button_description"-->
-<!--            android:visibility="gone"-->
-<!--            android:layout_gravity="start|center_vertical" />-->
-
-<!--        &lt;!&ndash; Title Text &ndash;&gt;-->
-<!--        <TextView-->
-<!--            android:id="@+id/toolbarTitle"-->
-<!--            android:layout_width="wrap_content"-->
-<!--            android:layout_height="wrap_content"-->
-<!--            android:text="@string/toolbarMainTitle"-->
-<!--            android:textColor="@android:color/black"-->
-<!--            android:textSize="20sp"-->
-<!--             />-->
-
-    </androidx.appcompat.widget.Toolbar>
+        app:titleTextColor="?attr/colorOnPrimary"
+    />
 
     <!-- Fragment or container below the Toolbar -->
     <FrameLayout
@@ -57,11 +35,13 @@
         android:id="@+id/bottomNavigation"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:background="?attr/colorPrimaryBackground"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:menu="@menu/menu_bottom_nav"
-        android:background="?android:attr/windowBackground"
+        app:itemIconTint="@drawable/bottom_nav_selector"
+        app:itemTextColor="@drawable/bottom_nav_selector"
         />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

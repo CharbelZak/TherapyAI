@@ -6,49 +6,58 @@
     android:id="@+id/loginRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    tools:context=".ui.welcome.LoginActivity">
+    tools:context=".ui.welcome.LoginActivity"
+    android:background="?attr/colorSecondaryBackground"
+    >
 
-    <!-- Top Toolbar -->
+
     <androidx.appcompat.widget.Toolbar
         android:id="@+id/childToolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="?attr/colorSecondary"
+        android:background="?attr/colorSecondaryBackground"
+        app:titleTextColor="?attr/colorOnPrimary"
         app:layout_constraintTop_toTopOf="parent" >
-
-<!--        &lt;!&ndash; Up Button &ndash;&gt;-->
-<!--        <ImageButton-->
-<!--            android:id="@+id/upButton"-->
-<!--            android:layout_width="48dp"-->
-<!--            android:layout_height="48dp"-->
-<!--            android:background="?attr/selectableItemBackgroundBorderless"-->
-<!--            android:src="@drawable/baseline_arrow_back_24"-->
-<!--            android:contentDescription="@string/up_button_description"-->
-<!--            android:layout_gravity="start|center_vertical" />-->
-
-<!--        &lt;!&ndash; Title &ndash;&gt;-->
-<!--        <TextView-->
-<!--            android:id="@+id/loginTitle"-->
-<!--            android:layout_width="wrap_content"-->
-<!--            android:layout_height="wrap_content"-->
-<!--            android:text="@string/title_LoginLayout"-->
-<!--            android:textSize="24sp"-->
-<!--            android:textStyle="bold"-->
-<!--            />-->
     </androidx.appcompat.widget.Toolbar>
+
+    <!-- Top illustration -->
+
+
+    <!-- White form container with rounded top corners -->
+    <ImageView
+        android:id="@+id/topIllustration"
+        android:layout_width="match_parent"
+        android:layout_height="200dp"
+        android:adjustViewBounds="true"
+        android:scaleType="fitCenter"
+        android:src="@drawable/undraw_quiet_street"
+        app:layout_behavior="@string/appbar_scrolling_view_behavior"
+        app:layout_constraintBottom_toTopOf="@id/formContainer"
+        app:layout_constraintTop_toBottomOf="@id/childToolbar"
+        tools:layout_editor_absoluteX="0dp" />
+
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/formContainer"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintTop_toBottomOf="@id/topIllustration"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+
+        app:cardBackgroundColor="?attr/colorPrimaryBackground"
+        app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.RoundedOnlyTop"
+        >
 
 
     <!-- Center content in the middle, using a LinearLayout in ConstraintLayout -->
     <LinearLayout
-        android:id="@+id/centeredLayout"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
         android:orientation="vertical"
         android:gravity="center_horizontal"
-        app:layout_constraintTop_toBottomOf="@id/childToolbar"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
+        android:padding="16dp"
+        >
 
 
         <!-- Email Input -->
@@ -57,13 +66,16 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            android:hint="@string/email_LoginLayout">
+            android:hint="@string/email_LoginLayout"
+            >
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/loginEmailEditText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:inputType="textEmailAddress" />
+                android:inputType="textEmailAddress"
+                android:background="@drawable/field_pill"
+                />
         </com.google.android.material.textfield.TextInputLayout>
 
         <!-- Password Input -->
@@ -78,17 +90,11 @@
                 android:id="@+id/loginPasswordEditText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:inputType="textPassword" />
+                android:inputType="textPassword"
+                android:background="@drawable/field_pill"
+                />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <!-- Don’t have an account? Sign Up -->
-        <TextView
-            android:id="@+id/forgotPasswordTextView"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/forgotPassword_LoginLayout"
-            android:textColor="?attr/colorPrimary"
-            android:layout_marginBottom="16dp" />
 
         <!-- Stay Logged In Checkbox -->
         <CheckBox
@@ -106,11 +112,10 @@
             android:text="@string/loginButton_LoginLayout"
             android:textAllCaps="false"
             android:layout_marginBottom="16dp"
-            android:backgroundTint="?attr/colorPrimary"
+            android:background="@drawable/btn_pill_gradient"
             android:textColor="?attr/colorOnPrimary"
+            android:textSize="20sp"
             app:cornerRadius="8dp"/>
-
-        <!-- Don’t have an account? Sign Up -->
 
         <!-- Terms and Conditions Link -->
         <TextView
@@ -123,14 +128,27 @@
             android:clickable="true"
             android:focusable="true" />
 
-    <ProgressBar
-        android:id="@+id/loginProgressBar"
-        style="?android:attr/progressBarStyleLarge"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:visibility="gone" />
+        <TextView
+            android:id="@+id/forgotPasswordTextView"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/forgotPassword_LoginLayout"
+            android:textColor="?attr/colorPrimary"
+            android:layout_marginBottom="16dp" />
+
+
+
+
+
+        <ProgressBar
+            android:id="@+id/loginProgressBar"
+            style="?android:attr/progressBarStyleLarge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
 
     </LinearLayout>
 
 
+    </com.google.android.material.card.MaterialCardView>
 </androidx.constraintlayout.widget.ConstraintLayout>
