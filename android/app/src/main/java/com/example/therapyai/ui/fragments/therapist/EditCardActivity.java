@@ -1,0 +1,50 @@
+package com.example.therapyai.ui.fragments.therapist;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.widget.Button;
+import android.widget.EditText;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.example.therapyai.R;
+
+public class EditCardActivity extends AppCompatActivity {
+
+    private EditText titleEditText, descEditText;
+    private Button updateButton;
+    private int position = -1;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_edit_card);
+
+        titleEditText = findViewById(R.id.titleEditText);
+        descEditText = findViewById(R.id.descEditText);
+        updateButton = findViewById(R.id.updateButton);
+
+        // Get data from intent
+        Intent intent = getIntent();
+        if (intent != null) {
+            String oldTitle = intent.getStringExtra("title");
+            String oldDesc = intent.getStringExtra("description");
+            position = intent.getIntExtra("position", -1);
+
+            titleEditText.setText(oldTitle);
+            descEditText.setText(oldDesc);
+        }
+
+        updateButton.setOnClickListener(v -> {
+            String newTitle = titleEditText.getText().toString().trim();
+            String newDesc = descEditText.getText().toString().trim();
+
+            Intent data = new Intent();
+            data.putExtra("position", position);
+            data.putExtra("title", newTitle);
+            data.putExtra("description", newDesc);
+            setResult(RESULT_OK, data);
+            finish();
+        });
+    }
+}

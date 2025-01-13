@@ -66,7 +66,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            android:hint="@string/email_LoginLayout"
+            style="@style/NoUnderlineTextInputLayout"
+            app:hintEnabled="false"
             >
 
             <com.google.android.material.textfield.TextInputEditText
@@ -75,6 +76,7 @@
                 android:layout_height="wrap_content"
                 android:inputType="textEmailAddress"
                 android:background="@drawable/field_pill"
+                android:hint="@string/email_LoginLayout"
                 />
         </com.google.android.material.textfield.TextInputLayout>
 
@@ -84,7 +86,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:hint="@string/password_LoginLayout">
+            style="@style/NoUnderlineTextInputLayout"
+            app:hintEnabled="false"
+            >
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/loginPasswordEditText"
@@ -92,6 +96,7 @@
                 android:layout_height="wrap_content"
                 android:inputType="textPassword"
                 android:background="@drawable/field_pill"
+                android:hint="@string/password_LoginLayout"
                 />
         </com.google.android.material.textfield.TextInputLayout>
 
@@ -102,7 +107,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/stayLoggedIn_LoginLayout"
-            android:layout_marginBottom="16dp"/>
+            android:layout_marginBottom="8dp"/>
 
         <!-- Login Button -->
         <com.google.android.material.button.MaterialButton

@@ -15,6 +15,7 @@ import com.example.therapyai.R;
 
 import com.example.therapyai.ui.fragments.patient.PatientSearchFragment;
 import com.example.therapyai.ui.fragments.patient.PatientSessionFragment;
+import com.example.therapyai.ui.fragments.therapist.CardListFragment;
 import com.example.therapyai.ui.fragments.therapist.TherapistSearchFragment;
 import com.example.therapyai.ui.fragments.therapist.TherapistSessionFragment;
 import com.example.therapyai.ui.fragments.worker.WorkerSearchFragment;
@@ -88,7 +89,8 @@ public class MainActivity extends AppCompatActivity {
 //                fragment = new PatientSessionFragment();
 //                break;
             case LocalStorageManager.THERAPIST_INT:
-                fragment = new TherapistSessionFragment();
+//                fragment = new TherapistSessionFragment();
+                fragment = new CardListFragment();
                 break;
             case LocalStorageManager.WORKER_INT:
                 fragment = new WorkerSessionFragment();

@@ -41,8 +41,13 @@
     <string name="close">Close</string>
 
 
-<!--    card_session_item.xml-->
+    <!--    fragment_session_therapist.xml-->
+    <string name="add_card">Add Card</string>
+
+    <!--    item_card_session.xml-->
     <string name="edit_card">Edit</string>
     <string name="delete_card">Delete</string>
+    <string name="edit_mode">Edit Mode</string>
+    <string name="card_selected">Card Selected</string>
 
 </resources>

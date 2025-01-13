@@ -1,4 +1,4 @@
-package com.example.therapyai.ui.welcome;
+package com.example.therapyai.data.models;
 
 public class StatsItem {
     private String title;
