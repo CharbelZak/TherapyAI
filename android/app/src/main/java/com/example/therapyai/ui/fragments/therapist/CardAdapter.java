@@ -2,19 +2,11 @@ package com.example.therapyai.ui.fragments.therapist;
 
 import android.content.Context;
 import android.content.res.Resources;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.PorterDuff;
-import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.Drawable;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.Animation;
-import android.view.animation.TranslateAnimation;
 import android.widget.CheckBox;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -22,21 +14,18 @@ import android.widget.TextView;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
-import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.therapyai.R;
-import com.example.therapyai.data.models.CardItem;
-import com.google.android.material.card.MaterialCardView;
+import com.example.therapyai.data.local.models.CardItem;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Iterator;
 import java.util.List;
 
 public class CardAdapter extends RecyclerView.Adapter<CardAdapter.CardViewHolder> {
     private List<CardItem> cardItems;
+    private List<CardItem> allCardItems;
     private Context context;
     private boolean isEditMode = false;
 
@@ -53,6 +42,7 @@ public class CardAdapter extends RecyclerView.Adapter<CardAdapter.CardViewHolder
     public CardAdapter(Context context, OnCardInteractionListener listener) {
         this.context = context;
         this.cardItems = new ArrayList<>();
+        this.allCardItems = new ArrayList<>();
         this.listener = listener;
     }
 
@@ -84,6 +74,19 @@ public class CardAdapter extends RecyclerView.Adapter<CardAdapter.CardViewHolder
         @ColorInt int colorPriBackground = typedValue.data;
         theme.resolveAttribute(R.attr.colorSecondaryBackground, typedValue, true);
         @ColorInt int colorSecBackground = typedValue.data;
+        theme.resolveAttribute(R.attr.colorOnPrimaryBackground, typedValue, true);
+        @ColorInt int colorOnPrimaryBackground = typedValue.data;
+
+
+        if (holder.dragHandle.getDrawable() != null) {
+            holder.dragHandle.getDrawable().setTint(colorOnPrimaryBackground);
+        }
+        if (holder.editButton.getDrawable() != null) {
+            holder.editButton.getDrawable().setTint(colorOnPrimaryBackground);
+        }
+        if (holder.deleteButton.getDrawable() != null) {
+            holder.deleteButton.getDrawable().setTint(colorOnPrimaryBackground);
+        }
 
         // Set selection state
         holder.checkBox.setChecked(item.isSelected());
@@ -193,12 +196,7 @@ public class CardAdapter extends RecyclerView.Adapter<CardAdapter.CardViewHolder
         }
     }
 
-    public void removeItem(int position) {
-        if (position < cardItems.size()) {
-            cardItems.remove(position);
-            notifyItemRemoved(position);
-        }
-    }
+
 
     public void swapItems(int fromPosition, int toPosition) {
         if (fromPosition < toPosition) {
@@ -213,10 +211,54 @@ public class CardAdapter extends RecyclerView.Adapter<CardAdapter.CardViewHolder
         notifyItemMoved(fromPosition, toPosition);
     }
 
+    public void filter(String query) {
+        cardItems.clear();
+        if (query == null || query.trim().isEmpty()) {
+            // show all
+            cardItems.addAll(allCardItems);
+        } else {
+            String lowerCaseQuery = query.toLowerCase();
+            for (CardItem item : allCardItems) {
+                if (item.getTitle().toLowerCase().contains(lowerCaseQuery)
+                        || item.getDescription().toLowerCase().contains(lowerCaseQuery)) {
+                    cardItems.add(item);
+                }
+            }
+        }
+        notifyDataSetChanged();
+    }
+
+    public void filterCategory(String query) {
+        cardItems.clear();
+        if (query == null || query.trim().isEmpty()) {
+            // show all
+            cardItems.addAll(allCardItems);
+        } else {
+            String lowerCaseQuery = query.toLowerCase();
+            for (CardItem item : allCardItems) {
+                if (item.getCategory().toLowerCase().contains(lowerCaseQuery)) {
+                    cardItems.add(item);
+                }
+            }
+        }
+        notifyDataSetChanged();
+    }
+
     public void addItem(CardItem item) {
+        allCardItems.add(item);
         cardItems.add(item);
         notifyItemInserted(cardItems.size() - 1);
     }
+
+    public void removeItem(int position) {
+        if (position < cardItems.size()) {
+            CardItem item = cardItems.get(position);
+            allCardItems.remove(item);
+            cardItems.remove(position);
+            notifyItemRemoved(position);
+        }
+    }
+
 
     public CardItem getItem(int position) {
         return position < cardItems.size() ? cardItems.get(position) : null;
@@ -238,6 +280,7 @@ public class CardAdapter extends RecyclerView.Adapter<CardAdapter.CardViewHolder
             editButton = itemView.findViewById(R.id.editButton);
             deleteButton = itemView.findViewById(R.id.deleteButton);
             checkBox = itemView.findViewById(R.id.checkBox);
+
         }
     }
 }

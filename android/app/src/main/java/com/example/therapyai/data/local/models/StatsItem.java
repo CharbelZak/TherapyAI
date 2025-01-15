@@ -1,4 +1,4 @@
-package com.example.therapyai.data.models;
+package com.example.therapyai.data.local.models;
 
 public class StatsItem {
     private String title;

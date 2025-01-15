@@ -1,6 +1,6 @@
 package com.example.therapyai.data.repository;
 
-import com.example.therapyai.data.models.User;
+import com.example.therapyai.data.local.models.User;
 import com.example.therapyai.data.remote.AuthService;
 
 public class AuthRepository {

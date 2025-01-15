@@ -15,6 +15,10 @@ public class EditCardActivity extends AppCompatActivity {
     private Button updateButton;
     private int position = -1;
 
+    // TODO: add relevant data to edit
+    public static final String EXTRA_TITLE = "extra_title";
+    public static final String EXTRA_DESCRIPTION = "extra_description";
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);

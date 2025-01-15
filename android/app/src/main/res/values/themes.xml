@@ -10,20 +10,32 @@
         <item name="colorSecondary">@color/secondary_light</item>
         <item name="colorOnSecondary">@color/on_secondary_light</item>
 
-        <!-- Status Bar -->
-        <item name="android:statusBarColor">@color/background_light</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <!-- Phone Items -->
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:windowTranslucentNavigation">false</item>
 
-        <!-- Navigation Bar -->
+        <!-- Dark icons on status bar (API 23+) -->
+        <item name="android:windowLightStatusBar">true</item>
+        <!-- Dark icons on navigation bar (API 27+) -->
+        <item name="android:windowLightNavigationBar">true</item>
+
         <item name="android:navigationBarColor">@color/background_light</item>
+        <item name="android:windowBackground">@color/background_light</item>
+        <item name="android:statusBarColor">@color/background_light</item>
+
+
 
         <!-- Background colors -->
         <item name="colorPrimaryBackground">@color/background_light</item>
         <item name="colorOnPrimaryBackground">@color/on_background_light</item>
-        <item name="android:windowBackground">@color/background_light</item>
         <item name="colorSurface">@color/surface_light</item>
         <item name="colorOnSurface">@color/on_surface_light</item>
         <item name="colorSecondaryBackground">@color/secondaryBackground_light</item>
+
+        <item name="colorGreyBtn">@color/greyBtn_light</item>
+        <item name="colorSelectedGreyBtn">@color/selectedGreyBtn_light</item>
+        <item name="colorOnGreyBtnText">@color/onGreyBtn_light</item>
+
 
 
     </style>

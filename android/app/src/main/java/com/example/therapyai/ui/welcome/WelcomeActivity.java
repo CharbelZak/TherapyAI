@@ -8,7 +8,7 @@ import android.os.Bundle;
 import android.widget.TextView;
 
 import com.example.therapyai.R;
-import com.example.therapyai.data.models.StatsItem;
+import com.example.therapyai.data.local.models.StatsItem;
 import com.google.android.material.button.MaterialButton;
 import com.tbuonomo.viewpagerdotsindicator.DotsIndicator;
 

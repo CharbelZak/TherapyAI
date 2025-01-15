@@ -39,13 +39,10 @@
 
         <activity
             android:name=".ui.welcome.LoginActivity"
+            android:parentActivityName=".ui.welcome.WelcomeActivity"
             android:theme="@style/Theme.TherapyAI"
             android:exported="true" />
 
-        <activity
-            android:name=".ui.welcome.SignUpActivity"
-            android:theme="@style/Theme.TherapyAI"
-            android:exported="true" />
 
         <!-- If you have the new settings or menu Activities: -->
         <activity
@@ -99,10 +96,11 @@
             tools:replace="android:screenOrientation"/>
 
         <activity
-            android:name=".ui.sessions.AudioRecordActivity"
+            android:name=".ui.sessions.defaultAudio.AudioRecordActivity"
             android:exported="true" />
         <activity
             android:name=".ui.sessions.FormActivity"
+            android:parentActivityName=".ui.MainActivity"
             android:exported="true" />
 
 

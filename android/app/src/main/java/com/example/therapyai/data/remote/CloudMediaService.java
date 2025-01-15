@@ -1,6 +1,6 @@
 package com.example.therapyai.data.remote;
 
-import com.example.therapyai.data.models.Recording;
+import com.example.therapyai.data.local.models.Recording;
 
 // will handle uploading/downloading large files
 public class CloudMediaService {

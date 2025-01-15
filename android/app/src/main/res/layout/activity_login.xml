@@ -85,7 +85,7 @@
             android:id="@+id/passwordInputLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
+            android:layout_marginBottom="16dp"
             style="@style/NoUnderlineTextInputLayout"
             app:hintEnabled="false"
             >
@@ -101,13 +101,13 @@
         </com.google.android.material.textfield.TextInputLayout>
 
 
-        <!-- Stay Logged In Checkbox -->
-        <CheckBox
-            android:id="@+id/stayLoggedInCheckBox"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/stayLoggedIn_LoginLayout"
-            android:layout_marginBottom="8dp"/>
+<!--        &lt;!&ndash; Stay Logged In Checkbox &ndash;&gt;-->
+<!--        <CheckBox-->
+<!--            android:id="@+id/stayLoggedInCheckBox"-->
+<!--            android:layout_width="wrap_content"-->
+<!--            android:layout_height="wrap_content"-->
+<!--            android:text="@string/stayLoggedIn_LoginLayout"-->
+<!--            android:layout_marginBottom="8dp"/>-->
 
         <!-- Login Button -->
         <com.google.android.material.button.MaterialButton
@@ -122,16 +122,16 @@
             android:textSize="20sp"
             app:cornerRadius="8dp"/>
 
-        <!-- Terms and Conditions Link -->
-        <TextView
-            android:id="@+id/loginTermsTextView"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/loginTerms_LoginLayout"
-            android:textColor="?attr/colorPrimary"
-            android:layout_marginBottom="16dp"
-            android:clickable="true"
-            android:focusable="true" />
+<!--        &lt;!&ndash; Terms and Conditions Link &ndash;&gt;-->
+<!--        <TextView-->
+<!--            android:id="@+id/loginTermsTextView"-->
+<!--            android:layout_width="wrap_content"-->
+<!--            android:layout_height="wrap_content"-->
+<!--            android:text="@string/loginTerms_LoginLayout"-->
+<!--            android:textColor="?attr/colorPrimary"-->
+<!--            android:layout_marginBottom="16dp"-->
+<!--            android:clickable="true"-->
+<!--            android:focusable="true" />-->
 
         <TextView
             android:id="@+id/forgotPasswordTextView"

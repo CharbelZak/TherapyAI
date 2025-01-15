@@ -1,8 +1,14 @@
-package com.example.therapyai.data.models;
+package com.example.therapyai.data.local.models;
 
 import java.util.List;
 
+import androidx.room.Entity;
+import androidx.room.PrimaryKey;
+import androidx.annotation.NonNull;
+@Entity(tableName = "profiles")
 public class Profile {
+    @PrimaryKey
+    @NonNull
     private String id;      // email? ID?
     private String name;
     private int age;
@@ -13,7 +19,7 @@ public class Profile {
     private String field4;
 
     // Constructors, getters, and setters
-    public Profile(String id, String name, int age, String nationalId,
+    public Profile(@NonNull String id, String name, int age, String nationalId,
                    String f1, String f2, String f3, String f4) {
         this.id = id;
         this.name = name;

@@ -1,4 +1,4 @@
-package com.example.therapyai.ui.sessions;
+package com.example.therapyai.ui.sessions.defaultAudio;
 
 import android.Manifest;
 import android.content.Context;
@@ -205,9 +205,6 @@ public class AudioRecordActivity extends AppCompatActivity {
                 uploadDataToCloud(null);
             }
         }
-        Intent intent = new Intent(AudioRecordActivity.this, MainActivity.class);
-        startActivity(intent);
-        finish();
     }
 
     /**
@@ -250,6 +247,12 @@ public class AudioRecordActivity extends AppCompatActivity {
 
         // If successful:
         Toast.makeText(this, "Data uploaded!", Toast.LENGTH_SHORT).show();
+
+
+        // Go back to the main activity
+        Intent intent = new Intent(AudioRecordActivity.this, MainActivity.class);
+        startActivity(intent);
+        finish();
     }
 
     /**

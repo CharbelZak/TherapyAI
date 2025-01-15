@@ -2,6 +2,7 @@ package com.example.therapyai.data.local;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.util.Log;
 
 import androidx.appcompat.app.AppCompatDelegate;
@@ -12,13 +13,21 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+import android.app.Activity;
+import android.os.Build;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
+import androidx.core.view.WindowInsetsControllerCompat;
+
+import com.example.therapyai.R;
+
 public class LocalStorageManager {
     private static final String PREF_NAME = "UserSession";
     private static final String KEY_IS_LOGGED_IN = "isLoggedIn";
     private static final String KEY_USER_ID = "userId"; // email for now
     private static final String KEY_USER_PASSWORD = "userPassword";
 //    private static final String KEY_USER_EMAIL = "userEmail";
-    private static final String KEY_REMEMBER_ME = "rememberMe";
     private static final String KEY_USER_TYPE = "userType";
     private static final String KEY_THEME_MODE = "themeMode";
 
@@ -49,13 +58,12 @@ public class LocalStorageManager {
         executorService = Executors.newSingleThreadExecutor();
     }
 
-    public void createLoginSession(String userId, String userPassword, boolean rememberMe, String userType) {
+    public void createLoginSession(String userId, String userPassword, String userType) {
         editor.putBoolean(KEY_IS_LOGGED_IN, false);
-        editor.putBoolean(KEY_REMEMBER_ME, rememberMe);
         editor.putString(KEY_USER_ID, userId);
         editor.putString(KEY_USER_PASSWORD, userPassword); // TODO: Store hashed password
         editor.putString(KEY_USER_TYPE, userType); // TODO: Implement user type selection
-        editor.commit();
+        editor.apply();
     }
 
     // Check if user is logged in
@@ -63,10 +71,6 @@ public class LocalStorageManager {
         return prefs.getBoolean(KEY_IS_LOGGED_IN, false);
     }
 
-    // Check if 'Remember Me' is enabled
-    public boolean isRememberMeEnabled() {
-        return prefs.getBoolean(KEY_REMEMBER_ME, false);
-    }
 
     // Get user ID
     public String getUserId() {
@@ -130,21 +134,15 @@ public class LocalStorageManager {
     }
 
 
-    public void logout() { // TODO: Implement actual logout logic with session clearance ( if needed )
+    public void logout() { // TODO: Implement actual logout logic with session clearance (if needed)
         editor.remove(KEY_IS_LOGGED_IN);
-        editor.remove(KEY_REMEMBER_ME);
         editor.remove(KEY_USER_ID);
         editor.remove(KEY_USER_PASSWORD);
         editor.remove(KEY_USER_TYPE);
-        editor.commit();
         editor.apply();
     }
 
     public void destroy() {
-        if(isRememberMeEnabled()){
-            editor.putBoolean(KEY_IS_LOGGED_IN, false);
-            return;
-        }
         logout();
     }
 
@@ -161,8 +159,7 @@ public class LocalStorageManager {
      * Save theme mode (true for dark, false for light)
      * */
     public void setApplyTheme(int mode) {
-        editor.putInt(KEY_THEME_MODE, mode);
-        editor.apply();
+        editor.putInt(KEY_THEME_MODE, mode).apply();
         switch (mode) {
             case 2: // Dark Mode
                 AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
@@ -181,7 +178,13 @@ public class LocalStorageManager {
      * Retrieve theme mode
      * */
     public int getThemeMode() {
-        return prefs.getInt(KEY_THEME_MODE, -1); // -1 is default value, system default
+        int mode = prefs.getInt(KEY_THEME_MODE, -400);
+        if (mode == -400) {
+            // Set default theme mode
+            editor.putInt(KEY_THEME_MODE, -1).apply();
+            return -1;
+        }
+        return mode; // -1 is default value, system default
     }
 
     public void applyThemeFromPreferences() {
@@ -214,5 +217,42 @@ public class LocalStorageManager {
             default:
                 return 1;
         }
+    }
+
+    public static void setNavigationBarStyle(Activity activity, boolean isLightTheme) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) { // API 26+
+            Window window = activity.getWindow();
+
+            // Set navigation bar color
+            if (isLightTheme) {
+                window.setNavigationBarColor(activity.getResources().getColor(R.color.background_light));
+            } else {
+                window.setNavigationBarColor(activity.getResources().getColor(R.color.background_dark));
+            }
+
+            // Use WindowInsetsControllerCompat for consistent behavior
+            View decorView = window.getDecorView();
+            WindowInsetsControllerCompat insetsController = new WindowInsetsControllerCompat(window, decorView);
+            if (isLightTheme) {
+                insetsController.setAppearanceLightNavigationBars(true); // Dark icons for light theme
+            } else {
+                insetsController.setAppearanceLightNavigationBars(false); // Light icons for dark theme
+            }
+        } else {
+            // Fallback for older APIs
+            Window window = activity.getWindow();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) { // API 21+
+                if (isLightTheme) {
+                    window.setNavigationBarColor(activity.getResources().getColor(R.color.background_light));
+                } else {
+                    window.setNavigationBarColor(activity.getResources().getColor(R.color.background_dark));
+                }
+            }
+        }
+    }
+
+    public static boolean isSystemInDarkTheme(Context context) {
+        int nightModeFlags = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        return nightModeFlags == Configuration.UI_MODE_NIGHT_YES;
     }
 }

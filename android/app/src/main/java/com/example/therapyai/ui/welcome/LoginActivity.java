@@ -5,6 +5,11 @@ import static com.example.therapyai.data.local.LocalStorageManager.THERAPIST;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.TextPaint;
+import android.text.method.LinkMovementMethod;
+import android.text.style.ClickableSpan;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.CheckBox;
@@ -16,6 +21,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
+import androidx.core.content.ContextCompat;
 
 import com.example.therapyai.ui.MainActivity;
 import com.example.therapyai.R;
@@ -29,9 +35,8 @@ import java.util.Objects;
 public class LoginActivity extends AppCompatActivity {
 
     private TextInputEditText emailEditText, passwordEditText;
-    private CheckBox stayLoggedInCheckBox;
     private MaterialButton loginButton;
-    private TextView loginTermsTextView, forgotPasswordTextView;
+    private TextView forgotPasswordTextView;
     private ProgressBar loginProgressBar;
 
     @Override
@@ -49,38 +54,69 @@ public class LoginActivity extends AppCompatActivity {
         // Initialize Views
         emailEditText = findViewById(R.id.loginEmailEditText);
         passwordEditText = findViewById(R.id.loginPasswordEditText);
-        stayLoggedInCheckBox = findViewById(R.id.stayLoggedInCheckBox);
         loginButton = findViewById(R.id.loginButton);
-        loginTermsTextView = findViewById(R.id.loginTermsTextView);
         forgotPasswordTextView = findViewById(R.id.forgotPasswordTextView);
-        loginProgressBar    = findViewById(R.id.loginProgressBar);
+        loginProgressBar = findViewById(R.id.loginProgressBar);
 
 
         // Handle Login
         loginButton.setOnClickListener(v -> {
             String email = Objects.requireNonNull(emailEditText.getText()).toString().trim();
             String password = Objects.requireNonNull(passwordEditText.getText()).toString().trim();
-            boolean stayLoggedIn = stayLoggedInCheckBox.isChecked();
 
-            logInUser(email, password, stayLoggedIn);
+            showLoginTermsDialog(email, password);
         });
 
-        // Show Terms and Conditions in a dialog
-        loginTermsTextView.setOnClickListener(v -> showTermsDialog());
         // Show Forgot Password in a dialog
         forgotPasswordTextView.setOnClickListener(v -> showForgotPasswordDialog());
     }
 
-    private void showTermsDialog() {
-        // For simplicity, an AlertDialog.
-        // Or we could use a custom layout in a Dialog/Fragment.
-        // idk either way, change later according to HIPAA and more
-        new AlertDialog.Builder(this)
-                .setTitle("Terms & Conditions")
-                .setMessage("Here are the terms and conditions of our app...")
-                .setPositiveButton("OK", (dialog, which) -> dialog.dismiss())
+    private void showLoginTermsDialog(String email, String password) {
+        // Create a SpannableString for clickable terms and conditions link
+        SpannableString termsText = new SpannableString("By logging in, you agree to our Terms and Conditions.");
+        ClickableSpan clickableSpan = new ClickableSpan() {
+            @Override
+            public void onClick(View widget) {
+                // Open the full-screen dialog or activity for terms and conditions
+                openTermsAndConditions();
+            }
+
+            @Override
+            public void updateDrawState(TextPaint ds) {
+                super.updateDrawState(ds);
+                ds.setColor(ContextCompat.getColor(LoginActivity.this, R.color.primary_dark)); // Change link color
+                ds.setUnderlineText(true); // Underline the text
+            }
+        };
+
+        // Make "Terms and Conditions" clickable
+        termsText.setSpan(clickableSpan, 32, 52, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+
+        // Add the terms text in a TextView to AlertDialog
+        TextView textView = new TextView(this);
+        textView.setText(termsText);
+        textView.setMovementMethod(LinkMovementMethod.getInstance());
+        textView.setPadding(50, 20, 50, 20);
+        textView.setTextSize(16);
+
+        // Build the AlertDialog
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Terms and Conditions")
+                .setView(textView)
+                .setPositiveButton("Login", (dialog, which) -> {
+                    // User accepts the terms
+                    logInUser(email, password);
+                })
+                .setNegativeButton("Cancel", (dialog, which) -> dialog.dismiss())
+                .create()
                 .show();
     }
+
+    private void openTermsAndConditions() {
+        FullScreenTermsDialogFragment dialog = new FullScreenTermsDialogFragment();
+        dialog.show(getSupportFragmentManager(), "TermsDialog");
+    }
+
 
     private void showForgotPasswordDialog() {
         // same idea as the terms dialog
@@ -106,7 +142,7 @@ public class LoginActivity extends AppCompatActivity {
         return super.onOptionsItemSelected(item);
     }
 
-    public void logInUser(String email, String password, boolean stayLoggedIn) {
+    public void logInUser(String email, String password) {
         loginProgressBar.setVisibility(View.VISIBLE);
 
         new Thread(() -> {
@@ -117,7 +153,7 @@ public class LoginActivity extends AppCompatActivity {
 
                 if (userType != null) {
                     // TODO: remove this later
-                    runOnUiThread(() -> showUserTypeDialog(email, password, stayLoggedIn));
+                    runOnUiThread(() -> showUserTypeDialog(email, password));
 
                     // TODO: uncomment when VerifyLogin is implemented
 //                    UserManager userManager = TherapyAIApp.getInstance().getUserManager();
@@ -162,15 +198,15 @@ public class LoginActivity extends AppCompatActivity {
         return null;
     }
 
-    private void showUserTypeDialog(String email, String password, boolean stayLoggedIn) {
+    private void showUserTypeDialog(String email, String password) {
         new AlertDialog.Builder(this)
                 .setTitle("User Type")
                 .setMessage("Please select your user type")
                 .setPositiveButton("Patient", (dialog, which) -> {
-                    saveUserTypeAndNavigate(email, password, stayLoggedIn, PATIENT);
+                    saveUserTypeAndNavigate(email, password, PATIENT);
                 })
                 .setNegativeButton("Therapist", (dialog, which) -> {
-                    saveUserTypeAndNavigate(email, password, stayLoggedIn, THERAPIST);
+                    saveUserTypeAndNavigate(email, password, THERAPIST);
                 })
                 .setOnCancelListener(dialog -> {
                     // Optional: Handle case if user cancels dialog
@@ -179,9 +215,9 @@ public class LoginActivity extends AppCompatActivity {
                 .show();
     }
 
-    private void saveUserTypeAndNavigate(String email, String password, boolean stayLoggedIn, String userType) {
+    private void saveUserTypeAndNavigate(String email, String password, String userType) {
         LocalStorageManager localStorageManager = TherapyAIApp.getInstance().getUserManager();
-        localStorageManager.createLoginSession(email, password, stayLoggedIn, userType);
+        localStorageManager.createLoginSession(email, password, userType);
 
         // Navigate to MainActivity
         navigateToMainActivity();

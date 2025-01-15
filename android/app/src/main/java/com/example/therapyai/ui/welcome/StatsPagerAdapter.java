@@ -10,7 +10,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.therapyai.R;
-import com.example.therapyai.data.models.StatsItem;
+import com.example.therapyai.data.local.models.StatsItem;
 
 import java.util.List;
 

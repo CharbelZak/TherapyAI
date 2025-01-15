@@ -1,6 +1,4 @@
-package com.example.therapyai.data.models;
-
-import com.example.therapyai.data.models.Profile;
+package com.example.therapyai.data.local.models;
 
 public class User {
     private String uid;         // Unique user ID (Firebase or israeli id or whatever)

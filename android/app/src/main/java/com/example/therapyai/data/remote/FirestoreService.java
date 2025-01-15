@@ -2,7 +2,7 @@ package com.example.therapyai.data.remote;
 
 // for firestore operations, might be redundant
 
-import com.example.therapyai.data.models.User;
+import com.example.therapyai.data.local.models.User;
 
 import java.util.List;
 

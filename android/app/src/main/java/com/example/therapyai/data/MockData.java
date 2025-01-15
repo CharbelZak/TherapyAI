@@ -1,7 +1,7 @@
 package com.example.therapyai.data;
 
-import com.example.therapyai.data.models.DataEntry;
-import com.example.therapyai.data.models.Profile;
+import com.example.therapyai.data.local.models.DataEntry;
+import com.example.therapyai.data.local.models.Profile;
 
 import java.util.ArrayList;
 import java.util.List;

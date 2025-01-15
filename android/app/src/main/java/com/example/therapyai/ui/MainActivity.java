@@ -15,11 +15,10 @@ import com.example.therapyai.R;
 
 import com.example.therapyai.ui.fragments.patient.PatientSearchFragment;
 import com.example.therapyai.ui.fragments.patient.PatientSessionFragment;
-import com.example.therapyai.ui.fragments.therapist.CardListFragment;
-import com.example.therapyai.ui.fragments.therapist.TherapistSearchFragment;
 import com.example.therapyai.ui.fragments.therapist.TherapistSessionFragment;
-import com.example.therapyai.ui.fragments.worker.WorkerSearchFragment;
-import com.example.therapyai.ui.fragments.worker.WorkerSessionFragment;
+import com.example.therapyai.ui.fragments.therapist.TherapistSearchFragment;
+//import com.example.therapyai.ui.fragments.worker.WorkerSearchFragment;
+//import com.example.therapyai.ui.fragments.worker.WorkerSessionFragment;
 import com.example.therapyai.TherapyAIApp;
 import com.example.therapyai.data.local.LocalStorageManager;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
@@ -80,8 +79,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void loadSessionFragment() {
+        int fUserType = localStorageManager.getUserTypeInt();
         Fragment fragment;
-        switch (userType) {
+        switch (fUserType) {
             case LocalStorageManager.PATIENT_INT: // UserManager.APOTROPOS_INT == UserManager.PATIENT_INT
                 fragment = new PatientSessionFragment();
                 break;
@@ -90,11 +90,11 @@ public class MainActivity extends AppCompatActivity {
 //                break;
             case LocalStorageManager.THERAPIST_INT:
 //                fragment = new TherapistSessionFragment();
-                fragment = new CardListFragment();
+                fragment = new TherapistSessionFragment();
                 break;
-            case LocalStorageManager.WORKER_INT:
-                fragment = new WorkerSessionFragment();
-                break;
+//            case LocalStorageManager.WORKER_INT:
+//                fragment = new WorkerSessionFragment();
+//                break;
             default:
                 fragment = new PatientSessionFragment(); // TODO: replace with error
                 break;
@@ -104,8 +104,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void loadDataFragment() {
+        int fUserType = localStorageManager.getUserTypeInt();
         Fragment fragment;
-        switch (userType) {
+        switch (fUserType) {
             case LocalStorageManager.PATIENT_INT: // UserManager.APOTROPOS_INT == UserManager.PATIENT_INT
                 fragment = new PatientSearchFragment();
                 break;
@@ -115,9 +116,9 @@ public class MainActivity extends AppCompatActivity {
             case LocalStorageManager.THERAPIST_INT:
                 fragment = new TherapistSearchFragment();
                 break;
-            case LocalStorageManager.WORKER_INT:
-                fragment = new WorkerSearchFragment();
-                break;
+//            case LocalStorageManager.WORKER_INT:
+//                fragment = new WorkerSearchFragment();
+//                break;
             default:
                 fragment = new PatientSearchFragment(); // TODO: replace with error
                 break;
@@ -140,14 +141,23 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        localStorageManager.destroy();
         super.onDestroy();
+        if (!isChangingConfigurations()) { // if activity is being destroyed and not recreated
+            localStorageManager.logout();
+        }
     }
+//
+//    @Override
+//    protected void onPause() {
+//        localStorageManager.destroy();
+//        super.onPause();
+//    }
 
     @Override
-    protected void onPause() {
-        localStorageManager.destroy();
-        super.onPause();
+    protected void onResume() {
+        super.onResume();
+        userType = localStorageManager.getUserTypeInt();
+        Log.d("UserType", "Updated user type in onResume: " + userType);
     }
 
 

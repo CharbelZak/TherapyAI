@@ -1,6 +1,6 @@
 package com.example.therapyai.data.repository;
 
-import com.example.therapyai.data.models.Recording;
+import com.example.therapyai.data.local.models.Recording;
 import com.example.therapyai.data.remote.CloudMediaService;
 
 public class MediaRepository {

@@ -1,7 +1,7 @@
 package com.example.therapyai.data.remote;
 
 // will handle sign in, sign up, etc.
-import com.example.therapyai.data.models.User;
+import com.example.therapyai.data.local.models.User;
 
 // This is a mock version. In real code, you'd implement Firebase or an HTTP API call.
 public class AuthService {

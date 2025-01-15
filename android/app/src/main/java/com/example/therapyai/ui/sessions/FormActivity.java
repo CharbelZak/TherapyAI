@@ -14,8 +14,10 @@ import android.widget.RadioGroup;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.Toolbar;
 
 import com.example.therapyai.R;
+import com.example.therapyai.ui.sessions.defaultAudio.AudioRecordActivity;
 import com.github.gcacace.signaturepad.views.SignaturePad;
 
 public class FormActivity extends AppCompatActivity {
@@ -38,10 +40,29 @@ public class FormActivity extends AppCompatActivity {
     // Common
     private Button btnStartSession;
 
+    // TODO: set to valid values, passed from SessionActivity
+    // TODO: add note adding / taking option, display taken notes
+    //       for relevant sessions
+    public static final String EXTRA_TITLE = "extra_title";
+    public static final String EXTRA_DESCRIPTION = "extra_description";
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_session_form);
+
+        // Get the title and description from the intent
+        String title = getIntent().getStringExtra(EXTRA_TITLE);
+        String description = getIntent().getStringExtra(EXTRA_DESCRIPTION);
+
+        Toolbar toolbar = findViewById(R.id.childToolbar);
+        setSupportActionBar(toolbar);
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().setTitle(title);
+            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+        }
+
+
 
         // Init references
         radioGroup = findViewById(R.id.radioGroup);

@@ -13,17 +13,29 @@
         <!-- Background colors -->
         <item name="colorPrimaryBackground">@color/background_dark</item>
         <item name="colorOnPrimaryBackground">@color/on_background_dark</item>
-        <item name="android:windowBackground">@color/background_dark</item>
         <item name="colorSurface">@color/surface_dark</item>
         <item name="colorOnSurface">@color/on_surface_dark</item>
         <item name="colorSecondaryBackground">@color/secondaryBackground_dark</item>
 
-        <!-- Status Bar -->
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:windowTranslucentNavigation">false</item>
+
+        <!-- Dark icons on status bar (API 23+) -->
+        <item name="android:windowLightStatusBar">false</item>
+        <!-- Dark icons on navigation bar (API 27+) -->
+        <item name="android:windowLightNavigationBar">false</item>
+
         <item name="android:statusBarColor">@color/background_dark</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@color/background_dark</item>
+        <item name="android:windowBackground">@color/background_dark</item>
+
+
 
         <!-- Navigation Bar -->
-        <item name="android:navigationBarColor">@color/background_dark</item>
+
+        <item name="colorGreyBtn">@color/greyBtn_dark</item>
+        <item name="colorSelectedGreyBtn">@color/selectedGreyBtn_dark</item>
+        <item name="colorOnGreyBtnText">@color/onGreyBtn_dark</item>
 
     </style>
 </resources>
