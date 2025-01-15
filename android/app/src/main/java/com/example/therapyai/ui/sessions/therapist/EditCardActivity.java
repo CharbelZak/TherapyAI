@@ -1,4 +1,4 @@
-package com.example.therapyai.ui.fragments.therapist;
+package com.example.therapyai.ui.sessions.therapist;
 
 import android.content.Intent;
 import android.os.Bundle;
@@ -6,6 +6,7 @@ import android.widget.Button;
 import android.widget.EditText;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.Toolbar;
 
 import com.example.therapyai.R;
 
@@ -27,6 +28,18 @@ public class EditCardActivity extends AppCompatActivity {
         titleEditText = findViewById(R.id.titleEditText);
         descEditText = findViewById(R.id.descEditText);
         updateButton = findViewById(R.id.updateButton);
+
+        // Get the title and description from the intent
+        String title = getIntent().getStringExtra(EXTRA_TITLE);
+        String description = getIntent().getStringExtra(EXTRA_DESCRIPTION);
+
+        Toolbar toolbar = findViewById(R.id.childToolbar);
+        setSupportActionBar(toolbar);
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().setTitle(title);
+            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+        }
+
 
         // Get data from intent
         Intent intent = getIntent();

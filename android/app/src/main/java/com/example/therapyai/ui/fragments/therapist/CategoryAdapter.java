@@ -65,11 +65,11 @@ public class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.Catego
         holder.categoryBtn.setText(item.getName());
         TypedValue typedValue = new TypedValue();
         Resources.Theme theme = context.getTheme();
-        theme.resolveAttribute(R.attr.colorGreyBtn, typedValue, true);
+        theme.resolveAttribute(R.attr.colorGrayBtn, typedValue, true);
         @ColorInt int colorGreyBtn = typedValue.data;
-        theme.resolveAttribute(R.attr.colorSelectedGreyBtn, typedValue, true);
+        theme.resolveAttribute(R.attr.colorSelectedGrayBtn, typedValue, true);
         @ColorInt int colorSelectedGreyBtn = typedValue.data;
-        theme.resolveAttribute(R.attr.colorOnGreyBtnText, typedValue, true);
+        theme.resolveAttribute(R.attr.colorOnGrayBtnText, typedValue, true);
         @ColorInt int colorOnGreyBtnText = typedValue.data;
 
         if (item.isSelected()) {

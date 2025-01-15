@@ -31,9 +31,9 @@
     </style>
 
     <style name="CustomCategoryButtonStyle" parent="Widget.MaterialComponents.Button">
-        <item name="backgroundTint">?attr/colorGreyBtn</item>
-        <item name="android:state_pressed">?attr/colorSelectedGreyBtn</item>
-        <item name="android:textColor">?attr/colorOnGreyBtnText</item>
+        <item name="backgroundTint">?attr/colorGrayBtn</item>
+        <item name="android:state_pressed">?attr/colorSelectedGrayBtn</item>
+        <item name="android:textColor">?attr/colorOnGrayBtnText</item>
 
 
 

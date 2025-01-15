@@ -32,7 +32,7 @@ public class PatientSearchFragment extends Fragment {
     @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container,
                              Bundle savedInstanceState) {
-        View root = inflater.inflate(R.layout.fragment_therapist_data, container, false);
+        View root = inflater.inflate(R.layout.fragment_therapist_search, container, false);
 
         etSearch = root.findViewById(R.id.etSearch);
         rvSearchResults = root.findViewById(R.id.rvSearchResults);

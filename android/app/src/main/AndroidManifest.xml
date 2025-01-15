@@ -102,6 +102,14 @@
             android:name=".ui.sessions.FormActivity"
             android:parentActivityName=".ui.MainActivity"
             android:exported="true" />
+        <activity
+            android:name=".ui.sessions.therapist.EditCardActivity"
+            android:parentActivityName=".ui.MainActivity"
+            android:exported="true" />
+        <activity
+            android:name=".ui.sessions.therapist.AddCardActivity"
+            android:parentActivityName=".ui.MainActivity"
+            android:exported="true" />
 
 
 

@@ -18,6 +18,8 @@ public class Profile {
     private String field3;
     private String field4;
 
+    private int position;
+
     // Constructors, getters, and setters
     public Profile(@NonNull String id, String name, int age, String nationalId,
                    String f1, String f2, String f3, String f4) {
@@ -39,4 +41,20 @@ public class Profile {
     public String getField2() { return field2; }
     public String getField3() { return field3; }
     public String getField4() { return field4; }
+
+    public void setId(@NonNull String id) { this.id = id; }
+    public void setName(String name) { this.name = name; }
+    public void setAge(int age) { this.age = age; }
+    public void setNationalId(String nationalId) { this.nationalId = nationalId; }
+    public void setField1(String field1) { this.field1 = field1; }
+    public void setField2(String field2) { this.field2 = field2; }
+    public void setField3(String field3) { this.field3 = field3; }
+    public void setField4(String field4) { this.field4 = field4; }
+
+    public int getPosition() {
+        return position;
+    }
+    public void setPosition(int position) {
+        this.position = position;
+    }
 }

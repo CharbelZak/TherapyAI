@@ -4,8 +4,8 @@
     <attr name="colorButton" format="reference|color" />
     <attr name="colorOnPrimaryBackground" format="reference|color" />
     <attr name="colorSecondaryBackground" format="reference|color" />
-    <attr name="colorGreyBtn" format="reference|color" />
-    <attr name="colorSelectedGreyBtn" format="reference|color" />
-    <attr name="colorOnGreyBtnText" format="reference|color" />
+    <attr name="colorGrayBtn" format="reference|color" />
+    <attr name="colorSelectedGrayBtn" format="reference|color" />
+    <attr name="colorOnGrayBtnText" format="reference|color" />
 
 </resources>

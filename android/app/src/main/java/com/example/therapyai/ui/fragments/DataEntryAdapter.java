@@ -1,0 +1,93 @@
+package com.example.therapyai.ui.fragments;
+
+
+import android.content.Context;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.CheckBox;
+import android.widget.ImageButton;
+import android.widget.ImageView;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.example.therapyai.R;
+import com.example.therapyai.data.local.models.DataEntry;
+import com.example.therapyai.data.local.models.Profile;
+
+import java.util.ArrayList;
+import java.util.List;
+
+
+public class DataEntryAdapter extends RecyclerView.Adapter<DataEntryAdapter.DataViewHolder> {
+    private List<DataEntry> dataEntryItems;
+    private List<DataEntry> allDataEntryItems;
+    private Context context;
+
+    public interface OnEntryInteractionListener {
+        void onDataEntryClick(int position);
+    }
+
+    private OnEntryInteractionListener listener;
+
+    public DataEntryAdapter(Context context, OnEntryInteractionListener listener) {
+        this.context = context;
+        this.dataEntryItems = new ArrayList<>();
+        this.allDataEntryItems = new ArrayList<>();
+
+    }
+
+    @NonNull
+    @Override
+    public DataViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        View view = LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.item_data_search, parent, false);
+        return new DataViewHolder(view);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull DataViewHolder holder, int position) {
+        DataEntry item = dataEntryItems.get(position);
+
+    }
+
+    @Override
+    public int getItemCount() {
+        return dataEntryItems.size();
+    }
+
+    public void setDataEntries(List<DataEntry> cardItems) {
+        this.dataEntryItems = cardItems;
+        this.allDataEntryItems = new ArrayList<>(cardItems);
+        notifyDataSetChanged();
+    }
+
+    public void quary(String query) { // implement cloud api logic
+
+        notifyDataSetChanged();
+    }
+
+    static class DataViewHolder extends RecyclerView.ViewHolder {
+        TextView tvSessionName;
+        TextView tvSessionDate;
+        TextView tvEntryName;
+        TextView tvEntryId;
+        TextView tvField1;
+        TextView tvField2;
+
+
+        public DataViewHolder(@NonNull View itemView) {
+            super(itemView);
+            tvSessionName = itemView.findViewById(R.id.tvSessionName);
+            tvSessionDate = itemView.findViewById(R.id.tvSessionDate);
+            tvEntryName = itemView.findViewById(R.id.tvEntryName);
+            tvEntryId = itemView.findViewById(R.id.tvEntryId);
+            tvField1 = itemView.findViewById(R.id.tvField1);
+            tvField2 = itemView.findViewById(R.id.tvField2);
+
+
+        }
+    }
+}

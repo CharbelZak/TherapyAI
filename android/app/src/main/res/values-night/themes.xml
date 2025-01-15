@@ -33,9 +33,9 @@
 
         <!-- Navigation Bar -->
 
-        <item name="colorGreyBtn">@color/greyBtn_dark</item>
-        <item name="colorSelectedGreyBtn">@color/selectedGreyBtn_dark</item>
-        <item name="colorOnGreyBtnText">@color/onGreyBtn_dark</item>
+        <item name="colorGrayBtn">@color/grayBtn_dark</item>
+        <item name="colorSelectedGrayBtn">@color/selectedGrayBtn_dark</item>
+        <item name="colorOnGrayBtnText">@color/onGrayBtn_dark</item>
 
     </style>
 </resources>

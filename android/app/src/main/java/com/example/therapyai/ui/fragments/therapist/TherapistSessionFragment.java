@@ -36,6 +36,8 @@ import com.example.therapyai.data.local.db.AppDatabase;
 import com.example.therapyai.data.local.models.CardItem;
 import com.example.therapyai.data.local.models.CategoryItem;
 import com.example.therapyai.ui.sessions.FormActivity;
+import com.example.therapyai.ui.sessions.therapist.AddCardActivity;
+import com.example.therapyai.ui.sessions.therapist.EditCardActivity;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 
 import java.util.ArrayList;
@@ -174,6 +176,26 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
                 return false;
             }
 
+//            @Override
+//            public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
+//                int position = viewHolder.getAdapterPosition();
+//
+//                // Only allow swipe actions in non-edit mode
+//                if (!isEditMode) {
+//                    if (direction == ItemTouchHelper.LEFT) {
+//                        // Show delete confirmation
+//                        showDeleteDialog(position);
+//                    } else if (direction == ItemTouchHelper.RIGHT) {
+//                        // Archive action
+//                        editItem(position);
+//                    }
+//                } else {
+//                    // Reset the swipe if in edit mode
+//                    cardAdapter.notifyItemChanged(position);
+//                }
+//
+//            }
+
             @Override
             public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
                 int position = viewHolder.getAdapterPosition();
@@ -183,16 +205,20 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
                     if (direction == ItemTouchHelper.LEFT) {
                         // Show delete confirmation
                         showDeleteDialog(position);
+                        // Reset the swiped item if not deleted within the dialog
+                        cardAdapter.notifyItemChanged(position);
                     } else if (direction == ItemTouchHelper.RIGHT) {
-                        // Archive action
+                        // Archive action or edit action
                         editItem(position);
+                        // Reset the swiped item immediately after starting the edit activity
+                        cardAdapter.notifyItemChanged(position);
                     }
                 } else {
                     // Reset the swipe if in edit mode
                     cardAdapter.notifyItemChanged(position);
                 }
-
             }
+
 
             @Override
             public void onChildDraw(@NonNull Canvas c, @NonNull RecyclerView recyclerView,
@@ -294,7 +320,7 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
         menuHost.addMenuProvider(new MenuProvider() {
             @Override
             public void onCreateMenu(@NonNull Menu menu, @NonNull MenuInflater menuInflater) {
-                menuInflater.inflate(R.menu.menu_card_fragment, menu);
+                menuInflater.inflate(R.menu.menu_session_fragment, menu);
 
                 final Menu finalMenu = menu;
 
@@ -445,7 +471,7 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
         CardItem item = cardAdapter.getItem(position);
         if (item == null) return;
 
-        // Launch an ArchiveActivity and pass the card info
+        // Launch an EditActivity and pass the card info
         Intent intent = new Intent(requireContext(), EditCardActivity.class);
         intent.putExtra(EditCardActivity.EXTRA_TITLE, item.getTitle());
         intent.putExtra(EditCardActivity.EXTRA_DESCRIPTION, item.getDescription());
@@ -542,7 +568,7 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
     }
 
     @Override
-    public void onCategorySelected(String categoryName) {
+    public void onCategorySelected(String categoryName) { // probably can be optimized
         if (isEditMode){
             return;
         }
@@ -558,7 +584,9 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
                     cat.setSelected(cat.getName().equals(categoryName));
                 }
             }
-            allCategoryItem.setSelected(selectedFlag);
+            if (!categoryName.equalsIgnoreCase("All")) {
+                allCategoryItem.setSelected(selectedFlag);
+            }
 
             categoryAdapter.notifyDataSetChanged();
 
@@ -684,7 +712,6 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
         requireContext().getTheme().resolveAttribute(attr, typedValue, true);
         return typedValue.data;
     }
-
 
 
 }

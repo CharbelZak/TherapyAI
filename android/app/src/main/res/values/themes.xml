@@ -32,9 +32,9 @@
         <item name="colorOnSurface">@color/on_surface_light</item>
         <item name="colorSecondaryBackground">@color/secondaryBackground_light</item>
 
-        <item name="colorGreyBtn">@color/greyBtn_light</item>
-        <item name="colorSelectedGreyBtn">@color/selectedGreyBtn_light</item>
-        <item name="colorOnGreyBtnText">@color/onGreyBtn_light</item>
+        <item name="colorGrayBtn">@color/grayBtn_light</item>
+        <item name="colorSelectedGrayBtn">@color/selectedGrayBtn_light</item>
+        <item name="colorOnGrayBtnText">@color/onGrayBtn_light</item>
 
 
 

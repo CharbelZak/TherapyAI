@@ -14,6 +14,9 @@ public class DataEntry {
     private String summary;
     private String notes;
     private String profileId;  // if associated with a specific user; null/empty if none
+    private int position;
+
+
 
     // Constructors, getters, and setters
     public DataEntry(String patientId, String title, String summary, String notes, String profileId) {
@@ -40,4 +43,11 @@ public class DataEntry {
     public String getSummary() { return summary; }
     public String getNotes() { return notes; }
     public String getProfileId() { return profileId; }
+
+    public int getPosition() {
+        return position;
+    }
+    public void setPosition(int position) {
+        this.position = position;
+    }
 }
