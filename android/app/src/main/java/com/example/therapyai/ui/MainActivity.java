@@ -1,35 +1,34 @@
 package com.example.therapyai.ui;
 
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 import androidx.fragment.app.Fragment;
 
 import android.annotation.SuppressLint;
+import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.WindowManager;
 
 
+import com.example.therapyai.BaseSignedActivity;
 import com.example.therapyai.R;
 
 
+import com.example.therapyai.data.local.SessionManager;
 import com.example.therapyai.ui.fragments.patient.PatientSearchFragment;
 import com.example.therapyai.ui.fragments.patient.PatientSessionFragment;
 import com.example.therapyai.ui.fragments.therapist.TherapistSessionFragment;
 import com.example.therapyai.ui.fragments.therapist.TherapistSearchFragment;
-//import com.example.therapyai.ui.fragments.worker.WorkerSearchFragment;
-//import com.example.therapyai.ui.fragments.worker.WorkerSessionFragment;
-import com.example.therapyai.TherapyAIApp;
-import com.example.therapyai.data.local.LocalStorageManager;
+
+import com.example.therapyai.ui.welcome.WelcomeActivity;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 
 import com.example.therapyai.ui.fragments.BrowseFragment;
 
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends BaseSignedActivity {
 
-    private int userType;
-    private LocalStorageManager localStorageManager;
+    private SessionManager.UserType currentType;
 
     @SuppressLint("NonConstantResourceId")
     @Override
@@ -43,10 +42,18 @@ public class MainActivity extends AppCompatActivity {
         );
 
         setContentView(R.layout.activity_main);
-        localStorageManager = TherapyAIApp.getInstance().getUserManager();
-        userType = localStorageManager.getUserTypeInt();
+
+        currentType = SessionManager.getInstance().getUserType();
+        if (currentType == null) {
+            Intent intent = new Intent(this, WelcomeActivity.class);
+            startActivity(intent);
+            finish();
+            return;
+        }
+
+
         // log with logcat usertype
-        Log.d("UserType", "Use Type: " + userType);
+        Log.d("UserType", "Use Type: " + currentType);
 
 
         BottomNavigationView bottomNavigation = findViewById(R.id.bottomNavigation);
@@ -79,52 +86,37 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void loadSessionFragment() {
-        int fUserType = localStorageManager.getUserTypeInt();
-        Fragment fragment;
-        switch (fUserType) {
-            case LocalStorageManager.PATIENT_INT: // UserManager.APOTROPOS_INT == UserManager.PATIENT_INT
-                fragment = new PatientSessionFragment();
+        currentType = SessionManager.getInstance().getUserType();
+        switch (currentType) {
+            case PATIENT:
+                replaceFragment(new PatientSessionFragment(), "SessionFragment");
                 break;
-//            case UserManager.APOTROPOS_INT:
-//                fragment = new PatientSessionFragment();
-//                break;
-            case LocalStorageManager.THERAPIST_INT:
-//                fragment = new TherapistSessionFragment();
-                fragment = new TherapistSessionFragment();
+            case THERAPIST:
+                replaceFragment(new TherapistSessionFragment(), "SessionFragment");
                 break;
-//            case LocalStorageManager.WORKER_INT:
-//                fragment = new WorkerSessionFragment();
-//                break;
             default:
-                fragment = new PatientSessionFragment(); // TODO: replace with error
+                Intent intent = new Intent(this, WelcomeActivity.class);
+                startActivity(intent);
+                finish();
                 break;
-
         }
-        replaceFragment(fragment, "SessionFragment");
     }
 
     private void loadDataFragment() {
-        int fUserType = localStorageManager.getUserTypeInt();
-        Fragment fragment;
-        switch (fUserType) {
-            case LocalStorageManager.PATIENT_INT: // UserManager.APOTROPOS_INT == UserManager.PATIENT_INT
-                fragment = new PatientSearchFragment();
+        currentType = SessionManager.getInstance().getUserType();
+        switch (currentType) {
+            case PATIENT:
+                replaceFragment(new PatientSearchFragment(), "SessionFragment");
                 break;
-//            case UserManager.APOTROPOS_INT:
-//                fragment = new PatientSessionFragment();
-//                break;
-            case LocalStorageManager.THERAPIST_INT:
-                fragment = new TherapistSearchFragment();
+            case THERAPIST:
+                replaceFragment(new TherapistSearchFragment(), "SessionFragment");
                 break;
-//            case LocalStorageManager.WORKER_INT:
-//                fragment = new WorkerSearchFragment();
-//                break;
             default:
-                fragment = new PatientSearchFragment(); // TODO: replace with error
+                Intent intent = new Intent(this, WelcomeActivity.class);
+                startActivity(intent);
+                finish();
                 break;
-
         }
-        replaceFragment(fragment, "DataFragment");
     }
 
     private void loadBrowseFragment() {
@@ -138,35 +130,5 @@ public class MainActivity extends AppCompatActivity {
             .replace(R.id.fragmentContainer, fragment, tag)
             .commit();
     }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        if (!isChangingConfigurations()) { // if activity is being destroyed and not recreated
-            localStorageManager.logout();
-        }
-    }
-//
-//    @Override
-//    protected void onPause() {
-//        localStorageManager.destroy();
-//        super.onPause();
-//    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        userType = localStorageManager.getUserTypeInt();
-        Log.d("UserType", "Updated user type in onResume: " + userType);
-    }
-
-
-//    @Override
-//    public void onBackPressed() {
-//        // Prevent going back to the splash screen
-//        super.onBackPressed();
-//        moveTaskToBack(true);
-//        super.onDestroy();
-//    }
 
 }

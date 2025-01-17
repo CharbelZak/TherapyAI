@@ -10,13 +10,10 @@ import com.example.therapyai.data.remote.models.ProfileResponse;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.atomic.AtomicReference;
 public class SearchRepository {
 
     private static SearchRepository instance;
     private final TherapyApiImpl apiImpl;
-
 
 
     private SearchRepository(TherapyApiImpl apiImpl) {

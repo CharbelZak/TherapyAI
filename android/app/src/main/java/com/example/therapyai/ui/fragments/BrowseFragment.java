@@ -15,6 +15,7 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
 import com.example.therapyai.R;
+import com.example.therapyai.data.local.SessionManager;
 import com.example.therapyai.ui.welcome.WelcomeActivity;
 import com.example.therapyai.TherapyAIApp;
 import com.example.therapyai.data.local.LocalStorageManager;
@@ -50,7 +51,7 @@ public class BrowseFragment extends Fragment {
             logoutButton.setOnClickListener(v -> {
                 // Logout the user
                 Toast.makeText(getContext(), "Logging out...", Toast.LENGTH_SHORT).show();
-                localStorageManager.logout();
+                SessionManager.getInstance().logout();
 
                 // move to welcome activity
                 Intent welcomeIntent = new Intent(requireContext(), WelcomeActivity.class);

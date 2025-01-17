@@ -3,7 +3,7 @@ package com.example.therapyai.data.remote.models;
 public class LoginResponse {
     private String token;
     private String userId;
-    private String role;
+    private String userType;
 
     public String getToken() {
         return token;
@@ -21,11 +21,11 @@ public class LoginResponse {
         this.userId = userId;
     }
 
-    public String getRole() {
-        return role;
+    public String getUserType() {
+        return userType;
     }
 
-    public void setRole(String role) {
-        this.role = role;
+    public void setUserType(String userType) {
+        this.userType = userType;
     }
 }

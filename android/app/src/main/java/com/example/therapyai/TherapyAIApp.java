@@ -5,10 +5,12 @@ import android.app.Application;
 import androidx.room.Room;
 
 import com.example.therapyai.data.local.LocalStorageManager;
+import com.example.therapyai.data.local.SessionManager;
 import com.example.therapyai.data.local.dao.CategoryDao;
 import com.example.therapyai.data.local.db.AppDatabase;
 import com.example.therapyai.data.local.models.CategoryItem;
 import com.example.therapyai.data.remote.TherapyApiImpl;
+import com.example.therapyai.data.repository.AuthRepository;
 import com.example.therapyai.data.repository.SearchRepository;
 
 import java.util.List;
@@ -18,6 +20,7 @@ public class TherapyAIApp extends Application {
     private LocalStorageManager localStorageManager;
     private AppDatabase db;
     private SearchRepository searchRepository;
+    private AuthRepository authRepository;
 
     @Override
     public void onCreate() {
@@ -30,6 +33,9 @@ public class TherapyAIApp extends Application {
         localStorageManager.applyThemeFromPreferences();
 
         searchRepository = SearchRepository.getInstance(true); // TODO: change when adding api source
+        authRepository = AuthRepository.getInstance(true); // TODO: change when adding api source
+
+        SessionManager.init(this);
 
         db = Room.databaseBuilder(getApplicationContext(),
                 AppDatabase.class, "app-database").allowMainThreadQueries().build(); // TODO: change later to background
@@ -50,7 +56,11 @@ public class TherapyAIApp extends Application {
     }
 
     public SearchRepository getSearchRepository() {
-        return SearchRepository.getInstance(true); // flag here doesnt matter
+        return SearchRepository.getInstance(true); // flag here doesnt matter, prob can pass field
+    }
+
+    public AuthRepository getAuthRepository() {
+        return AuthRepository.getInstance(true); // flag here doesnt matter, prob can pass field
     }
 
     private void addDefaultEntries() {
@@ -68,6 +78,7 @@ public class TherapyAIApp extends Application {
         }
 
     }
+
 
 
 }

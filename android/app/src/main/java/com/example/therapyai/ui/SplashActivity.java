@@ -3,6 +3,7 @@ package com.example.therapyai.ui;
 import android.content.Intent;
 import android.os.Bundle;
 
+import android.view.View;
 import android.view.animation.Animation;
 import android.view.animation.AnimationUtils;
 import android.widget.ImageView;
@@ -13,20 +14,22 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.therapyai.R;
-import com.example.therapyai.data.local.AuthCallback;
 import com.example.therapyai.TherapyAIApp;
 import com.example.therapyai.data.local.LocalStorageManager;
+import com.example.therapyai.data.local.SessionManager;
+import com.example.therapyai.data.repository.AuthRepository;
+import com.example.therapyai.ui.welcome.LoginActivity;
 import com.example.therapyai.ui.welcome.WelcomeActivity;
 
-public class SplashActivity extends AppCompatActivity {
-    private LocalStorageManager localStorageManager;
-    private static final int SPLASH_DISPLAY_LENGTH = 2000; // 2 seconds
+public class SplashActivity extends AppCompatActivity { // TODO: might be redundant
+    private AuthRepository authRepository;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_splash);
-        localStorageManager = TherapyAIApp.getInstance().getUserManager();
+        authRepository = TherapyAIApp.getInstance().getAuthRepository();
+
 
         // Initialize UI elements
         ImageView splashLogo = findViewById(R.id.splashLogo);
@@ -39,9 +42,6 @@ public class SplashActivity extends AppCompatActivity {
         appName.startAnimation(fadeIn);
         loadingIndicator.startAnimation(fadeIn);
 
-        // Initialize SessionManager
-//        userManager = new UserManager(this);
-
 
 
         // Optional: Hide Action Bar
@@ -49,36 +49,27 @@ public class SplashActivity extends AppCompatActivity {
             getSupportActionBar().hide();
         }
 
-        // Start authentication verification
-        localStorageManager.verifyLoginStatus(new AuthCallback() {
+        if (SessionManager.getInstance().isSessionValid()) {
+            logInUser(SessionManager.getInstance().getUserEmail(),
+                    SessionManager.getInstance().getUserPassword());
+        } else {
+            navigateToWelcomeActivity();
+        }
+    }
+
+    public void logInUser(String email, String password) {
+        authRepository.login(email, password, new AuthRepository.LoginCallback() {
             @Override
-            public void onAuthSuccess() {
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        navigateToMainActivity();
-                    }
+            public void onSuccess(boolean success) {
+                runOnUiThread(() -> {
+                    navigateToMainActivity();
                 });
             }
 
             @Override
-            public void onAuthFailure() {
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        navigateToWelcomeActivity();
-                    }
-                });
-            }
-
-            @Override
-            public void onAuthError(final Exception e) {
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        Toast.makeText(SplashActivity.this, "Error verifying login. Please try again.", Toast.LENGTH_LONG).show();
-                        navigateToWelcomeActivity();
-                    }
+            public void onError(String error) {
+                runOnUiThread(() -> {
+                    navigateToWelcomeActivity();
                 });
             }
         });
@@ -95,13 +86,4 @@ public class SplashActivity extends AppCompatActivity {
         startActivity(welcomeIntent);
         finish();
     }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        if (localStorageManager != null) {
-            localStorageManager.shutdown();
-        }
-    }
-
 }

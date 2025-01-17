@@ -57,7 +57,6 @@ public class SearchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
         }
     }
 
-    // Or you can do partial inserts, etc.
 
     @Override
     public int getItemViewType(int position) {

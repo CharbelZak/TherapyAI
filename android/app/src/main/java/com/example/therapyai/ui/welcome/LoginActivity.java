@@ -1,8 +1,9 @@
 package com.example.therapyai.ui.welcome;
 
-import static com.example.therapyai.data.local.LocalStorageManager.PATIENT;
-import static com.example.therapyai.data.local.LocalStorageManager.THERAPIST;
+import static com.example.therapyai.data.local.SessionManager.UserType.PATIENT;
+import static com.example.therapyai.data.local.SessionManager.UserType.THERAPIST;
 
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.SpannableString;
@@ -12,7 +13,8 @@ import android.text.method.LinkMovementMethod;
 import android.text.style.ClickableSpan;
 import android.view.MenuItem;
 import android.view.View;
-import android.widget.CheckBox;
+
+import android.view.inputmethod.InputMethodManager;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -23,10 +25,11 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.content.ContextCompat;
 
+import com.example.therapyai.data.local.SessionManager;
+import com.example.therapyai.data.repository.AuthRepository;
 import com.example.therapyai.ui.MainActivity;
 import com.example.therapyai.R;
 import com.example.therapyai.TherapyAIApp;
-import com.example.therapyai.data.local.LocalStorageManager;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 
@@ -38,6 +41,8 @@ public class LoginActivity extends AppCompatActivity {
     private MaterialButton loginButton;
     private TextView forgotPasswordTextView;
     private ProgressBar loginProgressBar;
+
+    private AuthRepository authRepository;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -51,6 +56,8 @@ public class LoginActivity extends AppCompatActivity {
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         }
 
+        authRepository = TherapyAIApp.getInstance().getAuthRepository();
+
         // Initialize Views
         emailEditText = findViewById(R.id.loginEmailEditText);
         passwordEditText = findViewById(R.id.loginPasswordEditText);
@@ -61,6 +68,7 @@ public class LoginActivity extends AppCompatActivity {
 
         // Handle Login
         loginButton.setOnClickListener(v -> {
+            hideKeyboard();
             String email = Objects.requireNonNull(emailEditText.getText()).toString().trim();
             String password = Objects.requireNonNull(passwordEditText.getText()).toString().trim();
 
@@ -72,7 +80,6 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     private void showLoginTermsDialog(String email, String password) {
-        // Create a SpannableString for clickable terms and conditions link
         SpannableString termsText = new SpannableString("By logging in, you agree to our Terms and Conditions.");
         ClickableSpan clickableSpan = new ClickableSpan() {
             @Override
@@ -145,37 +152,24 @@ public class LoginActivity extends AppCompatActivity {
     public void logInUser(String email, String password) {
         loginProgressBar.setVisibility(View.VISIBLE);
 
-        new Thread(() -> {
-            try {
-                String userType = VerifyLogin(email, password);
-
-                Thread.sleep(1500); // Simulating network delay, TODO: remove this
-
-                if (userType != null) {
-                    // TODO: remove this later
-                    runOnUiThread(() -> showUserTypeDialog(email, password));
-
-                    // TODO: uncomment when VerifyLogin is implemented
-//                    UserManager userManager = TherapyAIApp.getInstance().getUserManager();
-//                    userManager.createLoginSession(email, password, stayLoggedIn, userType);
-//
-//                    // Navigate to MainActivity
-//                    runOnUiThread(this::navigateToMainActivity);
-                } else {
-                    // Invalid credentials
-                    runOnUiThread(() ->
-                            Toast.makeText(this,
-                                    "Invalid credentials. Please try again.",
-                                    Toast.LENGTH_LONG).show()
-                    );
-                }
-            } catch (Exception e) { // TODO: check why InterruptedException doesnt work
-                e.printStackTrace();
-            } finally {
-                // Hide the ProgressBar on the main (UI) thread
-                runOnUiThread(() -> loginProgressBar.setVisibility(View.GONE));
+        authRepository.login(email, password, new AuthRepository.LoginCallback() {
+            @Override
+            public void onSuccess(boolean success) {
+                runOnUiThread(() -> {
+                    loginProgressBar.setVisibility(View.GONE);
+                    showUserTypeDialog(); // TODO: remove later
+                    // e.g., store token or open next screen
+                });
             }
-        }).start();
+
+            @Override
+            public void onError(String error) {
+                runOnUiThread(() -> {
+                    loginProgressBar.setVisibility(View.GONE);
+                    Toast.makeText(LoginActivity.this, "Login error: " + error, Toast.LENGTH_SHORT).show();
+                });
+            }
+        });
     }
 
     private void navigateToMainActivity() {
@@ -185,28 +179,23 @@ public class LoginActivity extends AppCompatActivity {
         finish(); // close LoginActivity
     }
 
-    /**
-     * verifies with remote Data base the user's credentials.
-     * @param email
-     * @param password
-     * @return the user type if the user is valid, -1 otherwise
-     * */
-    private String VerifyLogin(String email, String password) { // TODO: Implement actual verification logic with our cloud database
-        if (email.equals("admin") && password.equals("admin")) {
+    // TODO: Implement actual verification logic with our cloud database
+    private SessionManager.UserType VerifyLogin(String email, String password) {
+        if (email != null && password != null && !email.isEmpty() && !password.isEmpty()) {
             return PATIENT;
         }
         return null;
     }
 
-    private void showUserTypeDialog(String email, String password) {
+    private void showUserTypeDialog() { // TODO: remove later
         new AlertDialog.Builder(this)
                 .setTitle("User Type")
                 .setMessage("Please select your user type")
                 .setPositiveButton("Patient", (dialog, which) -> {
-                    saveUserTypeAndNavigate(email, password, PATIENT);
+                    saveUserTypeAndNavigate(PATIENT);
                 })
                 .setNegativeButton("Therapist", (dialog, which) -> {
-                    saveUserTypeAndNavigate(email, password, THERAPIST);
+                    saveUserTypeAndNavigate(THERAPIST);
                 })
                 .setOnCancelListener(dialog -> {
                     // Optional: Handle case if user cancels dialog
@@ -215,13 +204,18 @@ public class LoginActivity extends AppCompatActivity {
                 .show();
     }
 
-    private void saveUserTypeAndNavigate(String email, String password, String userType) {
-        LocalStorageManager localStorageManager = TherapyAIApp.getInstance().getUserManager();
-        localStorageManager.createLoginSession(email, password, userType);
-
-        // Navigate to MainActivity
+    private void saveUserTypeAndNavigate(SessionManager.UserType userType) {
+        SessionManager.getInstance().setUserType(userType);
         navigateToMainActivity();
     }
 
+    private void hideKeyboard() {
+        View view = this.getCurrentFocus();
+        if (view != null) {
+            InputMethodManager imm = (InputMethodManager)
+                    getSystemService(Context.INPUT_METHOD_SERVICE);
+            imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
+        }
+    }
 
 }
