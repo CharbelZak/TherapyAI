@@ -1,5 +1,6 @@
 package com.example.therapyai.ui.fragments.therapist;
 
+import android.content.Intent;
 import android.os.Bundle;
 
 import androidx.annotation.NonNull;
@@ -10,9 +11,6 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import android.text.Editable;
-import android.text.TextWatcher;
-import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -20,22 +18,25 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ProgressBar;
+import android.widget.Toast;
 
 import com.example.therapyai.R;
-import com.example.therapyai.TherapyAIApp;
-import com.example.therapyai.data.MockData;
-import com.example.therapyai.data.local.db.AppDatabase;
-import com.example.therapyai.data.local.models.CardItem;
 import com.example.therapyai.data.local.models.DataEntry;
 import com.example.therapyai.data.local.models.Profile;
+import com.example.therapyai.data.repository.DataRepository;
+import com.example.therapyai.data.repository.SearchRepository;
 import com.example.therapyai.ui.fragments.DataEntryAdapter;
 import com.example.therapyai.ui.fragments.ProfileAdapter;
+import com.example.therapyai.ui.search.DataEntryActivity;
+import com.example.therapyai.ui.search.ProfileActivity;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public class TherapistSearchFragment extends Fragment implements ProfileAdapter.OnEntryInteractionListener, DataEntryAdapter.OnEntryInteractionListener {
 
+    private SearchRepository searchRepository;
+    private DataRepository dataRepository;
     private RecyclerView rvProfiles, rvDataEntries;
     private ProfileAdapter profileAdapter;
     private DataEntryAdapter dataEntryAdapter;
@@ -60,7 +61,13 @@ public class TherapistSearchFragment extends Fragment implements ProfileAdapter.
     private void setupProfileRecyclerView() {
         rvProfiles.setLayoutManager(new LinearLayoutManager(requireContext()));
         profileAdapter = new ProfileAdapter(requireContext(), position -> {
-            // Handle profile click
+            // When a profile is clicked:
+            Profile clickedProfile = profileAdapter.getProfiles().get(position);
+
+            // Launch ProfileActivity
+            Intent intent = new Intent(requireContext(), ProfileActivity.class);
+            intent.putExtra("PATIENT_ID", clickedProfile.getId());
+            startActivity(intent);
         });
         rvProfiles.setAdapter(profileAdapter);
     }
@@ -68,7 +75,14 @@ public class TherapistSearchFragment extends Fragment implements ProfileAdapter.
     private void setupDataRecyclerView() {
         rvDataEntries.setLayoutManager(new LinearLayoutManager(requireContext()));
         dataEntryAdapter = new DataEntryAdapter(requireContext(), position -> {
-            // Handle data entry click
+            // When a data entry is clicked:
+            DataEntry clickedData = dataEntryAdapter.getDataEntries().get(position);
+
+            // Launch DataEntryActivity
+            Intent intent = new Intent(requireContext(), DataEntryActivity.class);
+            intent.putExtra("DATA_ENTRY_ID", clickedData.getId());
+            intent.putExtra("PATIENT_ID", clickedData.getPatientId());
+            startActivity(intent);
         });
         rvDataEntries.setAdapter(dataEntryAdapter);
     }
@@ -120,30 +134,29 @@ public class TherapistSearchFragment extends Fragment implements ProfileAdapter.
     }
 
     private void performSearch(String query) {
-        // Show ProgressBar
         progressBar.setVisibility(View.VISIBLE);
 
-        // Simulate API calls for profiles and data entries
-        fetchProfiles(query, profiles -> {
-            profileAdapter.setProfiles(profiles);
-            checkIfSearchComplete();
-        });
+        searchRepository.performSearch(query, new SearchRepository.SearchCallback() {
+            @Override
+            public void onSearchComplete(List<Profile> profiles, List<DataEntry> dataEntries) {
+                requireActivity().runOnUiThread(() -> {
+                    profileAdapter.setProfiles(profiles);
+                    dataEntryAdapter.setDataEntries(dataEntries);
+                    progressBar.setVisibility(View.GONE);
+                });
+            }
 
-        fetchDataEntries(query, dataEntries -> {
-            dataEntryAdapter.setDataEntries(dataEntries);
-            checkIfSearchComplete();
+            @Override
+            public void onError(String error) {
+                requireActivity().runOnUiThread(() -> {
+                    Toast.makeText(requireContext(), error, Toast.LENGTH_SHORT).show();
+                    progressBar.setVisibility(View.GONE);
+                });
+            }
         });
-    }
-
-    private void checkIfSearchComplete() {
-        // If both datasets are loaded, hide the ProgressBar
-        if (profileAdapter.getItemCount() > 0 || dataEntryAdapter.getItemCount() > 0) {
-            progressBar.setVisibility(View.GONE);
-        }
     }
 
     private void fetchProfiles(String query, Callback<List<Profile>> callback) {
-        // Simulate an asynchronous API call for profiles
         new Thread(() -> {
             try {
                 Thread.sleep(2000); // Simulate network delay

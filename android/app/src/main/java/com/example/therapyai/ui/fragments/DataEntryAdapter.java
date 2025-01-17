@@ -64,6 +64,10 @@ public class DataEntryAdapter extends RecyclerView.Adapter<DataEntryAdapter.Data
         notifyDataSetChanged();
     }
 
+    public List<DataEntry> getDataEntries() {
+        return dataEntryItems;
+    }
+
     public void quary(String query) { // implement cloud api logic
 
         notifyDataSetChanged();

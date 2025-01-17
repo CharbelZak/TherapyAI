@@ -50,6 +50,21 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.ProfileV
     @Override
     public void onBindViewHolder(@NonNull ProfileViewHolder holder, int position) {
         Profile item = profileItems.get(position);
+        holder.tvProfileName.setText(item.getName());
+        holder.tvProfileId.setText(item.getId());
+
+
+        holder.itemView.setOnClickListener(v -> {
+            if (listener != null) {
+                listener.onProfileClick(position);
+            }
+        });
+
+        // TODO: Load profile picture using Glide or similar library
+//        Glide.with(context)
+//                .load(item.getPictureUrl())
+//                .placeholder(R.drawable.default_profile_picture)
+//                .into(holder.ivProfilePicture);
     }
 
     @Override
@@ -63,8 +78,9 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.ProfileV
         notifyDataSetChanged();
     }
 
-
-
+    public List<Profile> getProfiles() {
+        return profileItems;
+    }
 
     public void quary(String query) { // implement cloud api logic
         notifyDataSetChanged();

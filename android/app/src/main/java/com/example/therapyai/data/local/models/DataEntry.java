@@ -1,48 +1,102 @@
 package com.example.therapyai.data.local.models;
 
-import androidx.room.Entity;
-import androidx.room.PrimaryKey;
-import androidx.annotation.NonNull;
-@Entity(tableName = "data_entries")
+import com.example.therapyai.data.AudioGraphPoint;
+
+import java.util.List;
+
 public class DataEntry {
 
-    @PrimaryKey
-    @NonNull
-    private String id;        // email? ID?
-    private String patientId;        // email? ID?
-    private String title;
-    private String summary;
-    private String notes;
-    private String profileId;  // if associated with a specific user; null/empty if none
+    private String id;
+    private String name;
+    private String patientId;
+    private String therapistId;
+    private String title;        // for listing/search
+    private String description;  // for listing/search
+    private String date;
+    private String sessionType; // for listing/search
     private int position;
 
-
-
-    // Constructors, getters, and setters
-    public DataEntry(String patientId, String title, String summary, String notes, String profileId) {
+    public DataEntry(String id,
+                     String name,
+                     String patientId,
+                     String therapistId,
+                     String title,
+                     String description,
+                     String date,
+                     String sessionType) {
+        this.id = id;
+        this.name = name;
         this.patientId = patientId;
+        this.therapistId = therapistId;
         this.title = title;
-        this.summary = summary;
-        this.notes = notes;
-        this.profileId = profileId;
+        this.description = description;
+        this.date = date;
+        this.sessionType = sessionType;
     }
 
-    public void setId(@NonNull String id) { this.id = id; }
-    public void setPatientId(String patientId) { this.patientId = patientId; }
-    public void setTitle(String title) { this.title = title; }
-    public void setSummary(String summary) { this.summary = summary; }
-    public void setNotes(String notes) { this.notes = notes; }
-    public void setProfileId(String profileId) { this.profileId = profileId; }
+    public void setId(String id) {
+        this.id = id;
+    }
 
+    public void setName(String name) {
+        this.name = name;
+    }
 
+    public void setPatientId(String patientId) {
+        this.patientId = patientId;
+    }
 
-    @NonNull
-    public String getId() { return id; }
-    public String getPatientId() { return patientId; }
-    public String getTitle() { return title; }
-    public String getSummary() { return summary; }
-    public String getNotes() { return notes; }
-    public String getProfileId() { return profileId; }
+    public void setTherapistId(String therapistId) {
+        this.therapistId = therapistId;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    public void setDate(String date) {
+        this.date = date;
+    }
+
+    public void setSessionType(String sessionType) {
+        this.sessionType = sessionType;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public String getPatientId() {
+        return patientId;
+    }
+
+    public String getTherapistId() {
+        return therapistId;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public String getDate() {
+        return date;
+    }
+
+    public String getSessionType() {
+        return sessionType;
+    }
 
     public int getPosition() {
         return position;

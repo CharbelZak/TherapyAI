@@ -4,14 +4,8 @@ import androidx.room.Database;
 import androidx.room.RoomDatabase;
 import com.example.therapyai.data.local.dao.CardDao;
 import com.example.therapyai.data.local.dao.CategoryDao;
-import com.example.therapyai.data.local.dao.DataEntryDao;
-import com.example.therapyai.data.local.dao.ProfileDao;
-import com.example.therapyai.data.local.dao.RecordingDao;
 import com.example.therapyai.data.local.models.CardItem;
 import com.example.therapyai.data.local.models.CategoryItem;
-import com.example.therapyai.data.local.models.DataEntry;
-import com.example.therapyai.data.local.models.Profile;
-import com.example.therapyai.data.local.models.Recording;
 
 @Database(entities = {
         CardItem.class,

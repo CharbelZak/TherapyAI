@@ -45,10 +45,26 @@ dependencies {
     implementation(libs.navigation.fragment)
     implementation(libs.navigation.ui)
     implementation(libs.core)
+
+    // ZXing barcode scanner
     implementation(libs.zxing.android.embedded)
+
+    // Room local db
     implementation(libs.room.runtime)
-    implementation ("com.github.gcacace:signature-pad:1.3.1")
     annotationProcessor(libs.room.compiler)
+
+    // api calls
+    implementation(libs.retrofit)
+    implementation(libs.converter.gson)
+
+    // Signature pad
+    implementation ("com.github.gcacace:signature-pad:1.3.1")
+
+    // For charting - maybe theres something else
+    implementation ("com.github.PhilJay:MPAndroidChart:3.1.0")
+
+//    implementation(libs.glide) // TODO: maybe use this for profile pictures
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)

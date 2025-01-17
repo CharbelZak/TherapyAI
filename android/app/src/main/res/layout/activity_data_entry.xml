@@ -1,81 +1,75 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView
+<LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/activityDataEntryRoot"
+    android:orientation="vertical"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="#303030"
-    android:padding="8dp">
+    android:layout_height="match_parent">
 
+    <!-- A "mini-profile" card that shows who owns this DataEntry -->
     <LinearLayout
+        android:id="@+id/llOwnerProfileCard"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:padding="16dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:orientation="horizontal" >
 
-        <androidx.appcompat.widget.Toolbar
-            android:id="@+id/toolbarDataEntry"
-            android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
-            android:background="#212121"/>
+        <ImageView
+            android:id="@+id/ivProfilePic"
+            android:layout_width="50dp"
+            android:layout_height="50dp"
+            android:src="@drawable/baseline_account_circle_24" />
 
-        <!-- Title -->
-        <TextView
-            android:id="@+id/tvDataEntryTitle"
+        <LinearLayout
+            android:orientation="vertical"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="#FFFFFF"
-            android:textSize="18sp"
-            android:layout_marginTop="8dp"
-            android:text="Data Entry Title" />
-
-        <!-- Graph section (mock). Could be a custom view or library chart -->
-        <TextView
-            android:id="@+id/tvGraphPlaceholder"
-            android:layout_width="match_parent"
-            android:layout_height="100dp"
-            android:layout_marginTop="8dp"
-            android:gravity="center"
-            android:textColor="#FFFFFF"
-            android:text="(Graph Placeholder)"
-            android:background="#444444"/>
-
-        <!-- Summary -->
-        <TextView
-            android:id="@+id/tvDataEntrySummary"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp"
-            android:layout_marginTop="8dp"
-            android:text="Summary here" />
-
-        <!-- Notes -->
-        <TextView
-            android:id="@+id/tvDataEntryNotes"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp"
-            android:layout_marginTop="8dp"
-            android:text="Notes here" />
-
-        <!-- If there's a known user, show a link button. Otherwise show user info inline. -->
-        <TextView
-            android:id="@+id/tvUserInfoInline"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="(User Info Inline if no profile ID...)"
-            android:textColor="#FFFFFF"
-            android:visibility="gone"
-            android:layout_marginTop="8dp"/>
-
-        <Button
-            android:id="@+id/btnGoToProfile"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Go to Profile"
-            android:layout_marginTop="8dp"
-            android:visibility="gone"/>
-
+            android:layout_marginStart="16dp">
+            <TextView
+                android:id="@+id/tvProfileName"
+                android:text="Owner Name"
+                android:textStyle="bold"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"/>
+            <TextView
+                android:id="@+id/tvProfileExtra"
+                android:text="(Some extra info here)"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"/>
+        </LinearLayout>
     </LinearLayout>
-</ScrollView>
+
+    <!-- Data Entry Title & Description -->
+    <TextView
+        android:id="@+id/tvDataEntryTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="DataEntry Title"
+        android:textSize="18sp"
+        android:textStyle="bold"
+        android:layout_margin="16dp"/>
+
+    <TextView
+        android:id="@+id/tvDataEntryDescription"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="DataEntry Description"
+        android:layout_marginHorizontal="16dp"/>
+
+    <!-- Some placeholder for the graph (if you choose MPAndroidChart, for instance) -->
+    <com.github.mikephil.charting.charts.LineChart
+        android:id="@+id/lineChart"
+        android:layout_width="match_parent"
+        android:layout_height="200dp"
+        android:layout_margin="16dp"/>
+
+    <!-- Audio controls -->
+    <Button
+        android:id="@+id/btnPlayPause"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Play/Pause"
+        android:layout_margin="16dp"/>
+
+</LinearLayout>
