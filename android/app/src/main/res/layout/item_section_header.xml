@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="horizontal"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:padding="8dp" >
+
+    <TextView
+        android:id="@+id/tvHeaderTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Section Title"
+        android:textStyle="bold"
+        android:textSize="18sp"
+        android:layout_gravity="center_vertical"
+        />
+
+    <ProgressBar
+        android:id="@+id/pbHeader"
+        style="?android:attr/progressBarStyleSmall"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:indeterminate="true"
+        android:visibility="gone"
+        android:layout_gravity="center_vertical"
+        android:layout_marginStart="16dp" />
+
+<!--    horizontal line. E.g.:-->
+     <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/Gray"
+        android:layout_marginTop="4dp" />
+
+</LinearLayout>

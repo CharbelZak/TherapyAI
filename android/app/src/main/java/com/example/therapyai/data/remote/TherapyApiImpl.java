@@ -1,6 +1,8 @@
 package com.example.therapyai.data.remote;
 
 
+import android.util.Log;
+
 import com.example.therapyai.data.remote.models.AudioDataResponse;
 import com.example.therapyai.data.remote.models.DataEntryResponse;
 import com.example.therapyai.data.remote.models.FormSubmissionRequest;
@@ -18,14 +20,22 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
 public class TherapyApiImpl {
+    private static TherapyApiImpl instance;
     private final TherapyApiService apiService;
     private final boolean useMockData;
     private final Executor executor;
 
-    public TherapyApiImpl(TherapyApiService apiService, boolean useMockData) {
+    private TherapyApiImpl(TherapyApiService apiService, boolean useMockData) {
         this.apiService = apiService;
         this.useMockData = useMockData;
-        this.executor = Executors.newFixedThreadPool(2); // Pool for parallel execution
+        this.executor = Executors.newFixedThreadPool(2);
+    }
+
+    public static synchronized TherapyApiImpl getInstance(boolean useMockData) {
+        if (instance == null) {
+            instance = new TherapyApiImpl(ApiServiceProvider.getInstance(), useMockData);
+        }
+        return instance;
     }
 
     public interface ApiCallback<T> {
@@ -165,6 +175,10 @@ public class TherapyApiImpl {
     public void searchProfiles(String query, ApiCallback<List<ProfileResponse>> callback) {
         executor.execute(() -> {
             if (useMockData) {
+                Log.d("TherapyApiImpl", "Using mock Profile for search");
+                Log.d("TherapyApiImpl", "Query: " + query);
+                Log.d("TherapyApiImpl", "Callback: " + callback);
+                Log.d("TherapyApiImpl", "Mock Profile entries: " + getMockDataEntries(query));
                 callback.onSuccess(getMockProfiles(query));
                 return;
             }
@@ -185,6 +199,10 @@ public class TherapyApiImpl {
     public void searchDataEntries(String query, ApiCallback<List<DataEntryResponse>> callback) {
         executor.execute(() -> {
             if (useMockData) {
+                Log.d("TherapyApiImpl", "Using mock data for search");
+                Log.d("TherapyApiImpl", "Query: " + query);
+                Log.d("TherapyApiImpl", "Callback: " + callback);
+                Log.d("TherapyApiImpl", "Mock data entries: " + getMockDataEntries(query));
                 callback.onSuccess(getMockDataEntries(query));
                 return;
             }
@@ -205,7 +223,6 @@ public class TherapyApiImpl {
 
 
     // Mock data generators
-
     private List<ProfileResponse> getMockProfiles(String query) {
         List<ProfileResponse> mockProfiles = new ArrayList<>();
         // Add mock profile data

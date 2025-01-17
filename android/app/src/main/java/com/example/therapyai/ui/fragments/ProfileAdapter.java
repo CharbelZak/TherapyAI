@@ -82,10 +82,6 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.ProfileV
         return profileItems;
     }
 
-    public void quary(String query) { // implement cloud api logic
-        notifyDataSetChanged();
-    }
-
     static class ProfileViewHolder extends RecyclerView.ViewHolder {
         ImageView ivProfilePicture;
         TextView tvProfileName;

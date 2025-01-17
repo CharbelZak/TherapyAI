@@ -8,6 +8,8 @@ import com.example.therapyai.data.local.LocalStorageManager;
 import com.example.therapyai.data.local.dao.CategoryDao;
 import com.example.therapyai.data.local.db.AppDatabase;
 import com.example.therapyai.data.local.models.CategoryItem;
+import com.example.therapyai.data.remote.TherapyApiImpl;
+import com.example.therapyai.data.repository.SearchRepository;
 
 import java.util.List;
 
@@ -15,6 +17,7 @@ public class TherapyAIApp extends Application {
     private static TherapyAIApp instance;
     private LocalStorageManager localStorageManager;
     private AppDatabase db;
+    private SearchRepository searchRepository;
 
     @Override
     public void onCreate() {
@@ -26,10 +29,13 @@ public class TherapyAIApp extends Application {
         // Apply theme mode from preferences
         localStorageManager.applyThemeFromPreferences();
 
+        searchRepository = SearchRepository.getInstance(true); // TODO: change when adding api source
+
         db = Room.databaseBuilder(getApplicationContext(),
                 AppDatabase.class, "app-database").allowMainThreadQueries().build(); // TODO: change later to background
 
         addDefaultEntries();
+
     }
 
     public static TherapyAIApp getInstance() {
@@ -41,6 +47,10 @@ public class TherapyAIApp extends Application {
     }
     public AppDatabase getDb() {
         return db;
+    }
+
+    public SearchRepository getSearchRepository() {
+        return SearchRepository.getInstance(true); // flag here doesnt matter
     }
 
     private void addDefaultEntries() {

@@ -25,17 +25,18 @@ public class DataEntryAdapter extends RecyclerView.Adapter<DataEntryAdapter.Data
     private List<DataEntry> dataEntryItems;
     private List<DataEntry> allDataEntryItems;
     private Context context;
+    private OnEntryInteractionListener listener;
 
     public interface OnEntryInteractionListener {
         void onDataEntryClick(int position);
     }
 
-    private OnEntryInteractionListener listener;
 
     public DataEntryAdapter(Context context, OnEntryInteractionListener listener) {
         this.context = context;
         this.dataEntryItems = new ArrayList<>();
         this.allDataEntryItems = new ArrayList<>();
+        this.listener = listener;
 
     }
 
@@ -50,6 +51,16 @@ public class DataEntryAdapter extends RecyclerView.Adapter<DataEntryAdapter.Data
     @Override
     public void onBindViewHolder(@NonNull DataViewHolder holder, int position) {
         DataEntry item = dataEntryItems.get(position);
+        holder.tvSessionName.setText(item.getSessionType());
+        holder.tvSessionDate.setText(item.getDate());
+        holder.tvEntryName.setText(item.getName());
+        holder.tvEntryId.setText(item.getId());
+
+        holder.itemView.setOnClickListener(v -> {
+            if (listener != null) {
+                listener.onDataEntryClick(position);
+            }
+        });
 
     }
 
@@ -68,10 +79,6 @@ public class DataEntryAdapter extends RecyclerView.Adapter<DataEntryAdapter.Data
         return dataEntryItems;
     }
 
-    public void quary(String query) { // implement cloud api logic
-
-        notifyDataSetChanged();
-    }
 
     static class DataViewHolder extends RecyclerView.ViewHolder {
         TextView tvSessionName;

@@ -44,13 +44,14 @@
             android:exported="true" />
 
 
-        <!-- If you have the new settings or menu Activities: -->
         <activity
             android:name=".ui.browse.AccountActivity"
+            android:parentActivityName=".ui.MainActivity"
             android:exported="true" />
 
         <activity
             android:name=".ui.browse.SettingsActivity"
+            android:parentActivityName=".ui.MainActivity"
             android:exported="true" />
 
 <!--        <activity-->
@@ -59,27 +60,32 @@
 
         <activity
             android:name=".ui.browse.CalendarActivity"
+            android:parentActivityName=".ui.MainActivity"
             android:exported="true" />
 
         <activity
             android:name=".ui.browse.InboxActivity"
+            android:parentActivityName=".ui.MainActivity"
             android:exported="true" />
 
         <activity
             android:name=".ui.browse.AboutActivity"
+            android:parentActivityName=".ui.MainActivity"
             android:exported="true" />
 
         <activity
             android:name=".ui.browse.SupportActivity"
+            android:parentActivityName=".ui.MainActivity"
             android:exported="true" />
 
-        <!-- If you’re using the newly added Profile and Data Entry Activities: -->
         <activity
             android:name=".ui.search.ProfileActivity"
+            android:parentActivityName=".ui.MainActivity"
             android:exported="true" />
 
         <activity
             android:name=".ui.search.DataEntryActivity"
+            android:parentActivityName=".ui.MainActivity"
             android:exported="true" />
 
         <activity

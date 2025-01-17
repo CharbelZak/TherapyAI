@@ -16,7 +16,6 @@ import android.widget.TextView;
 
 import com.example.therapyai.R;
 import com.example.therapyai.data.AudioGraphPoint;
-import com.example.therapyai.data.MockData;
 import com.example.therapyai.data.local.models.DataEntry;
 import com.example.therapyai.data.local.models.DataEntryMetadata;
 import com.example.therapyai.data.local.models.Profile;
@@ -74,8 +73,7 @@ public class DataEntryActivity extends AppCompatActivity {
         fetchDataEntry(dataEntryId);
     }
 
-    private void fetchDataEntry(String entryId) {
-        // Example of an async load
+    private void fetchDataEntry(String entryId) { // TODO: add logic later
         new Thread(() -> {
             try {
                 Thread.sleep(1000); // simulate network

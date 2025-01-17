@@ -11,7 +11,6 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import com.example.therapyai.R;
-import com.example.therapyai.data.MockData;
 import com.example.therapyai.data.local.models.DataEntry;
 import com.example.therapyai.data.local.models.Profile;
 import com.example.therapyai.ui.fragments.DataEntryAdapter;
