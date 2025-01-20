@@ -65,6 +65,9 @@ dependencies {
 
 //    implementation(libs.glide) // TODO: maybe use this for profile pictures
 
+    // for audio visualizer
+    implementation("com.cleveroad:audiovisualization:1.0.1")
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)

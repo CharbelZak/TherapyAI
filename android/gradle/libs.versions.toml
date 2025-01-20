@@ -1,5 +1,6 @@
 [versions]
 agp = "8.7.3"
+audiovisualization = "1.0.1"
 core = "3.4.1"
 dotsindicator = "4.3"
 glide = "4.12.0"
@@ -21,6 +22,7 @@ roomRuntime = "2.6.1"
 zxingAndroidEmbedded = "4.3.0"
 
 [libraries]
+audiovisualization = { module = "com.cleveroad:audiovisualization", version.ref = "audiovisualization" }
 converter-gson = { module = "com.squareup.retrofit2:converter-gson", version.ref = "retrofit" }
 core = { module = "com.google.zxing:core", version.ref = "core" }
 dotsindicator = { module = "com.tbuonomo:dotsindicator", version.ref = "dotsindicator" }

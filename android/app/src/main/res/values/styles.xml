@@ -34,10 +34,16 @@
         <item name="backgroundTint">?attr/colorGrayBtn</item>
         <item name="android:state_pressed">?attr/colorSelectedGrayBtn</item>
         <item name="android:textColor">?attr/colorOnGrayBtnText</item>
-
-
-
     </style>
 
+    <array name="rainbow">
+        <item>#FF0000</item>
+        <item>#FF7F00</item>
+        <item>#FFFF00</item>
+        <item>#00FF00</item>
+        <item>#0000FF</item>
+        <item>#4B0082</item>
+        <item>#8F00FF</item>
+    </array>
 
 </resources>

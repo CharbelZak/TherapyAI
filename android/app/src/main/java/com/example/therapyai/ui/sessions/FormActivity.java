@@ -19,6 +19,7 @@ import androidx.appcompat.widget.Toolbar;
 
 import com.example.therapyai.R;
 import com.example.therapyai.ui.sessions.defaultAudio.AudioRecordActivity;
+import com.example.therapyai.ui.sessions.defaultAudio.Temp;
 import com.github.gcacace.signaturepad.views.SignaturePad;
 
 public class FormActivity extends AppCompatActivity {
@@ -229,7 +230,7 @@ public class FormActivity extends AppCompatActivity {
     private void goToAudioRecordingActivity() {
         // Save or pass any relevant data from form
         // Then start the AudioRecordActivity
-        Intent intent = new Intent(FormActivity.this, AudioRecordActivity.class);
+        Intent intent = new Intent(FormActivity.this, Temp.class);
         startActivity(intent);
     }
 
