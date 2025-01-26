@@ -20,9 +20,15 @@ public class SearchRepository {
         this.apiImpl = apiImpl;
     }
 
-    public static synchronized SearchRepository getInstance(boolean useMockData) {
+    public static synchronized void init(boolean useMockData) {
         if (instance == null) {
             instance = new SearchRepository(TherapyApiImpl.getInstance(useMockData));
+        }
+    }
+
+    public static synchronized SearchRepository getInstance() {
+        if (instance == null) {
+            throw new IllegalStateException("SearchRepository not initialized!");
         }
         return instance;
     }

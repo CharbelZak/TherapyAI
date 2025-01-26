@@ -1,6 +1,5 @@
 package com.example.therapyai.data.repository;
 
-import android.se.omapi.Session;
 
 import com.example.therapyai.data.local.SessionManager;
 import com.example.therapyai.data.remote.TherapyApiImpl;
@@ -25,9 +24,15 @@ public class AuthRepository {
      * Get a singleton instance of AuthRepository.
      * @param useMockData whether to use mock data or real network calls
      */
-    public static synchronized AuthRepository getInstance(boolean useMockData) {
+    public static synchronized void init(boolean useMockData) {
         if (instance == null) {
             instance = new AuthRepository(TherapyApiImpl.getInstance(useMockData));
+        }
+    }
+
+    public static synchronized AuthRepository getInstance() {
+        if (instance == null) {
+            throw new IllegalStateException("AuthRepository not initialized!");
         }
         return instance;
     }
@@ -121,6 +126,8 @@ public class AuthRepository {
             }
         });
     }
+
+
 
     // maybe store token or user info in session manager
 

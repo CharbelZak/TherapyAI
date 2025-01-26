@@ -1,13 +1,17 @@
 package com.example.therapyai.ui.sessions.defaultAudio;
 
 import android.Manifest;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.media.MediaRecorder;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.IBinder;
 import android.os.PowerManager;
+import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -18,16 +22,26 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 
 import com.example.therapyai.ui.MainActivity;
 import com.example.therapyai.R;
 
+import java.io.File;
 import java.io.IOException;
 
 
-public class AudioRecordActivity extends AppCompatActivity {
 
-    private static final int REQUEST_RECORD_AUDIO_PERMISSION = 200;
+public class AudioRecordActivity extends AppCompatActivity {
+    private static final String TAG = "AudioRecordActivity";
+    private static final int REQUEST_RECORD_AUDIO_PERMISSION = 101;
+
+    private AudioVisualizerView waveView;
+    private Button btnStart, btnPauseResume, btnStop;
+
+    private RecordingService recordingService;
+    private boolean isBound = false;
+
 
     private TextView tvRecordingStatus;
     private Button btnStartRecording, btnPauseResumeRecording, btnStopRecording;
@@ -39,10 +53,31 @@ public class AudioRecordActivity extends AppCompatActivity {
     private boolean isPaused = false;
 
     private boolean permissionToRecordAccepted = false;
-    private String[] permissions = { Manifest.permission.RECORD_AUDIO };
-
     // WakeLock to keep CPU on (and allow screen dimming)
     private PowerManager.WakeLock wakeLock;
+
+
+    private ServiceConnection serviceConnection = new ServiceConnection() {
+        @Override
+        public void onServiceConnected(ComponentName componentName, IBinder iBinder) {
+            RecordingService.LocalBinder binder = (RecordingService.LocalBinder) iBinder;
+            recordingService = binder.getService();
+            isBound = true;
+
+            // Listen for amplitude changes
+            recordingService.setAmplitudeListener(amplitude -> {
+                // Update the wave view
+                runOnUiThread(() -> {
+                    waveView.updateAmplitude(amplitude);
+                });
+            });
+        }
+
+        @Override
+        public void onServiceDisconnected(ComponentName componentName) {
+            isBound = false;
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -55,7 +90,7 @@ public class AudioRecordActivity extends AppCompatActivity {
         btnStopRecording = findViewById(R.id.btnStopRecording);
 
         // Request permissions
-        ActivityCompat.requestPermissions(this, permissions, REQUEST_RECORD_AUDIO_PERMISSION);
+        checkAudioPermission();
 
         // Create or locate the audio file path
         // For large recordings, you might store in:
@@ -301,5 +336,43 @@ public class AudioRecordActivity extends AppCompatActivity {
         if (isRecording) {
             stopRecording(false);  // stop & auto-upload, no note prompt
         }
+    }
+
+    // Request RECORD_AUDIO permission
+    private void checkAudioPermission() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this,
+                    new String[]{Manifest.permission.RECORD_AUDIO},
+                    REQUEST_RECORD_AUDIO_PERMISSION);
+        }
+    }
+
+
+    /**
+     * Placeholder method to upload the file to Google Drive.
+     */
+    private void uploadToGoogleDrive(File file) {
+        // In a real implementation, you need either:
+        // 1) The Google Drive REST API and the relevant OAuth2 flow, or
+        // 2) The Android Google Drive API (deprecated but still in use for some).
+        // For brevity, we show a dummy method call:
+        new Thread(() -> {
+            try {
+                // Simulate network upload
+                Thread.sleep(3000);
+                Log.d(TAG, "File " + file.getName() + " uploaded to Google Drive successfully.");
+                // Optionally delete the local file after upload:
+                file.delete();
+
+                runOnUiThread(() -> {
+                    Toast.makeText(AudioRecordActivity.this,
+                            "Upload finished (dummy). Local file deleted.",
+                            Toast.LENGTH_LONG).show();
+                });
+            } catch (InterruptedException e) {
+                e.printStackTrace();
+            }
+        }).start();
     }
 }

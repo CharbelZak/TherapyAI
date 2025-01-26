@@ -1,116 +1,199 @@
 package com.example.therapyai.data.local;
 
 import android.content.Context;
-import android.content.SharedPreferences;
+import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
 
-public class SessionManager { // in memory session manager
-    // TODO: add timeout logic
+import com.example.therapyai.ui.welcome.WelcomeActivity;
+
+/**
+ * SessionManager handles user session state, timeouts, and forced logout.
+ *
+ * - Inactivity Timeout: 14 minutes -> show warning
+ * - Absolute Timeout: 15 minutes -> force logout
+ */
+public class SessionManager {
+    private static final String TAG = "SessionManager";
+
+    // Time thresholds
+    private static final long INACTIVITY_TIMEOUT = 14 * 60 * 1000; // 14 minutes
+    private static final long ABSOLUTE_TIMEOUT   = 15 * 60 * 1000; // 15 minutes
+
     private static SessionManager instance;
-    public enum UserType { PATIENT, THERAPIST }
-    private UserType userType;
-    private String userId;
-    private String userPassword;
-    private String userEmail;
-    private long backgroundTime;
-    private Context context;
-    private static final String PREFS_NAME = "AppPrefs";
-    private static final String KEY_USER_TYPE = "key_user_type";
-    private SharedPreferences prefs;
 
-    private SessionManager(Context context) {
-//        // Use application context to avoid leaks
-//        prefs = context.getApplicationContext()
-//                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-//
-//        // Read from SharedPreferences
-//        String storedValue = prefs.getString(KEY_USER_TYPE, null);
-//        if (storedValue != null) {
-//            userType = UserType.valueOf(storedValue);
-//        }
-    }
+    private final Context appContext;
+    private final Handler handler;
+    private Runnable inactivityRunnable;
+
+    private long lastActivityTime;   // tracks last user interaction
+    private long backgroundTime;     // tracks when app went to background
+
+    private SessionTimeoutListener timeoutListener;
+
+    // The userType used by the UI. We'll store it in ephemeral to survive process kills.
+    public enum UserType { PATIENT, THERAPIST }
 
     /**
-     * Initialize once in Application or somewhere central.
+     * For the Activity/Fragment to receive a "time to warn user" event.
      */
-    public static void init(Context context) {
+    public interface SessionTimeoutListener {
+        void onSessionTimeoutWarning(); // show a warning dialog or some UI
+    }
+
+    private SessionManager(Context context) {
+        this.appContext = context.getApplicationContext();
+        this.handler = new Handler(Looper.getMainLooper());
+    }
+
+    public static synchronized void init(Context context) {
         if (instance == null) {
             instance = new SessionManager(context);
         }
     }
 
-    /**
-     * Get the singleton instance. Make sure you have called init() first!
-     */
-    public static SessionManager getInstance() {
+    public static synchronized SessionManager getInstance() {
         if (instance == null) {
-            throw new IllegalStateException("SessionManager not initialized. Call init(context) first.");
+            throw new IllegalStateException("SessionManager not initialized!");
         }
         return instance;
     }
 
     /**
-     * Get current user type (null if not set).
+     * Called whenever the user interacts with the app (key press, touch, etc.).
+     * Resets the inactivity timer.
      */
-    public UserType getUserType() {
-//        if (userType == null) {
-//            String storedValue = prefs.getString(KEY_USER_TYPE, null);
-//            userType = UserType.valueOf(storedValue);
-//        }
-        return userType;
+    public void updateLastActivityTime() {
+        lastActivityTime = System.currentTimeMillis();
+        resetInactivityTimer();
     }
 
     /**
-     * Set user type and persist it.
+     * Check if the session is valid:
+     * - 1) The user data is still present in EphemeralPrefs
+     * - 2) The user hasn't exceeded the absolute timeout (15min)
      */
+    public boolean isSessionValid() {
+        // If userType or userId in ephemeral is null => not logged in
+        if (getUserType() == null || getUserId() == null) {
+            return false;
+        }
+        long inactiveDuration = System.currentTimeMillis() - lastActivityTime;
+        return (inactiveDuration <= ABSOLUTE_TIMEOUT);
+    }
+
+    /**
+     * Inactivity Timer:
+     * After 14 minutes of inactivity, we post a warning via the listener.
+     * We then schedule a forced logout in 1 minute if user does nothing.
+     */
+    private void resetInactivityTimer() {
+        handler.removeCallbacks(inactivityRunnable);
+        inactivityRunnable = () -> {
+            long inactiveDuration = System.currentTimeMillis() - lastActivityTime;
+            if (inactiveDuration >= INACTIVITY_TIMEOUT) {
+                Log.d(TAG, "Inactivity threshold reached. Warning user...");
+                notifyTimeoutWarning();
+            }
+        };
+        // Post the check 14 minutes from now
+        handler.postDelayed(inactivityRunnable, INACTIVITY_TIMEOUT);
+    }
+
+    /**
+     * Called when user has been idle for 14 minutes.
+     * We warn them, and schedule a forced logout in 1 minute.
+     */
+    private void notifyTimeoutWarning() {
+        if (timeoutListener != null) {
+            timeoutListener.onSessionTimeoutWarning();
+        }
+        // Force logout in 1 minute if user doesn’t do anything
+        handler.postDelayed(this::forceLogout, 60_000);
+    }
+
+    /**
+     * Called from onPause() in the activity to record background time and
+     * cancel the inactivity check while in background.
+     */
+    public void setBackgroundTime() {
+        backgroundTime = System.currentTimeMillis();
+        handler.removeCallbacks(inactivityRunnable);
+    }
+
+    /**
+     * Called from onResume() in the activity:
+     * If the app was in background > 15 minutes => immediate logout
+     * Otherwise, reset inactivity time (user has returned)
+     */
+    public void checkForegroundStatus() {
+        long backgroundDuration = System.currentTimeMillis() - backgroundTime;
+        if (backgroundDuration > ABSOLUTE_TIMEOUT) {
+            // Exceeded absolute timeout in background
+            Log.d(TAG, "App in background > 15 minutes. Forcing logout...");
+            forceLogout();
+        } else {
+            // User is back. Consider them active right now.
+            updateLastActivityTime();
+        }
+    }
+
+    /**
+     * Clears ephemeral data and navigates to the welcome screen.
+     */
+    public void forceLogout() {
+        // Clean ephemeral data
+        EphemeralPrefs.getInstance().clearAll();
+        // Cancel any queued warnings
+        handler.removeCallbacks(inactivityRunnable);
+
+        // Navigate to login/welcome
+        Intent intent = new Intent(appContext, WelcomeActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        appContext.startActivity(intent);
+    }
+
+    /**
+     * Public method to manually logout user (e.g. from a logout button).
+     */
+    public void logout() {
+        forceLogout();
+    }
+
+    /**
+     * For the activity to listen for inactivity warnings.
+     */
+    public void setSessionTimeoutListener(SessionTimeoutListener listener) {
+        this.timeoutListener = listener;
+    }
+
+    // -------------------------
+    //  Ephemeral-based user data
+    // -------------------------
     public void setUserType(UserType userType) {
-        this.userType = userType;
-//        prefs.edit().putString(KEY_USER_TYPE, userType.name()).apply();
+        if (userType == null) {
+            EphemeralPrefs.getInstance().storeUserType(null);
+        } else {
+            EphemeralPrefs.getInstance().storeUserType(userType.name());
+        }
     }
 
-
-    public static void setInstance(SessionManager instance) {
-        SessionManager.instance = instance;
-    }
-
-    public String getUserId() {
-        return userId;
+    public UserType getUserType() {
+        String stored = EphemeralPrefs.getInstance().getUserType();
+        if (stored == null) return null;
+        try {
+            return UserType.valueOf(stored);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     public void setUserId(String userId) {
-        this.userId = userId;
+        EphemeralPrefs.getInstance().storeUserId(userId);
     }
 
-    public String getUserPassword() {
-        return userPassword;
+    public String getUserId() {
+        return EphemeralPrefs.getInstance().getUserId();
     }
-
-    public void setUserPassword(String userPassword) {
-        this.userPassword = userPassword;
-    }
-
-    public String getUserEmail() {
-        return userEmail;
-    }
-
-    public void setUserEmail(String userEmail) {
-        this.userEmail = userEmail;
-    }
-
-    public long getBackgroundTime() {
-        return backgroundTime;
-    }
-
-    public void setBackgroundTime(long backgroundTime) {
-        this.backgroundTime = backgroundTime;
-    }
-
-    public void logout() {
-        userType = null;
-    }
-
-    public boolean isSessionValid() {
-        return userType != null;
-    }
-
-
 }

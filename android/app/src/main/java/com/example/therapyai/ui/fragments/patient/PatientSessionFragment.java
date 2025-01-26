@@ -22,7 +22,7 @@ import java.security.SecureRandom;
 import java.util.Calendar;
 import java.util.Locale;
 
-import com.example.therapyai.util.AESUtil;
+import com.example.therapyai.utils.AESUtil;
 
 import android.view.WindowManager;
 

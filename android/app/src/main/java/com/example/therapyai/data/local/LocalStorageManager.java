@@ -12,7 +12,6 @@ import android.app.Activity;
 import android.os.Build;
 import android.view.View;
 import android.view.Window;
-import android.view.WindowManager;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.example.therapyai.R;
@@ -20,23 +19,31 @@ import com.example.therapyai.R;
 public class LocalStorageManager {
     private static final String PREF_NAME = "LocalStorage";
     private static final String KEY_THEME_MODE = "themeMode";
-    private static final int TIME_OUT = 10; // 10 seconds
-
-    private SharedPreferences prefs;
-    private SharedPreferences.Editor editor;
+    private static LocalStorageManager instance;
+    private final SharedPreferences prefs;
 
     public LocalStorageManager(Context context) {
         prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
-        editor = prefs.edit();
     }
 
+    public static synchronized void init(Context context) {
+        if (instance == null) {
+            instance = new LocalStorageManager(context);
+        }
+    }
 
+    public static synchronized LocalStorageManager getInstance() {
+        if (instance == null) {
+            throw new IllegalStateException("LocalStorageManager not initialized!");
+        }
+        return instance;
+    }
 
     /**
      * Save theme mode (true for dark, false for light)
      * */
     public void setApplyTheme(int mode) {
-        editor.putInt(KEY_THEME_MODE, mode).apply();
+        prefs.edit().putInt(KEY_THEME_MODE, mode).apply();
         switch (mode) {
             case 2: // Dark Mode
                 AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
@@ -58,7 +65,7 @@ public class LocalStorageManager {
         int mode = prefs.getInt(KEY_THEME_MODE, -400);
         if (mode == -400) {
             // Set default theme mode
-            editor.putInt(KEY_THEME_MODE, -1).apply();
+            prefs.edit().putInt(KEY_THEME_MODE, -1).apply();
             return -1;
         }
         return mode; // -1 is default value, system default

@@ -50,4 +50,9 @@
     <string name="edit_mode">Edit Mode</string>
     <string name="card_selected">Card Selected</string>
 
+    <!--    BaseSignedActivity.xml-->
+    <string name="session_timeout_title">Session About to Expire</string>
+    <string name="session_timeout_message">You will be logged out in 1 minute due to inactivity. Touch the screen to remain logged in.</string>
+    <string name="stay_logged_in">Stay Logged In</string>
+
 </resources>

@@ -1,18 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+<manifest
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:name=".TherapyAIApp"
-        android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
-        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/app_logo"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/app_logo"
         android:supportsRtl="true"
         android:theme="@style/Theme.TherapyAI"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
         tools:targetApi="31">
+<!--        android:allowBackup="true"-->
+<!--        android:fullBackupContent="@xml/backup_rules"-->
 
         <!-- SplashActivity is the single launcher activity -->
         <activity
@@ -29,30 +32,30 @@
         <activity
             android:name=".ui.MainActivity"
             android:theme="@style/Theme.TherapyAI"
-            android:exported="true" />
+            android:exported="false" />
 
         <!-- WelcomeActivity, LoginActivity, SignUpActivity can be launched internally -->
         <activity
             android:name=".ui.welcome.WelcomeActivity"
             android:theme="@style/Theme.TherapyAI"
-            android:exported="true" />
+            android:exported="false" />
 
         <activity
             android:name=".ui.welcome.LoginActivity"
             android:parentActivityName=".ui.welcome.WelcomeActivity"
             android:theme="@style/Theme.TherapyAI"
-            android:exported="true" />
+            android:exported="false" />
 
 
         <activity
             android:name=".ui.browse.AccountActivity"
             android:parentActivityName=".ui.MainActivity"
-            android:exported="true" />
+            android:exported="false" />
 
         <activity
             android:name=".ui.browse.SettingsActivity"
             android:parentActivityName=".ui.MainActivity"
-            android:exported="true" />
+            android:exported="false" />
 
 <!--        <activity-->
 <!--            android:name=".browse.ThemeActivity"-->
@@ -61,40 +64,40 @@
         <activity
             android:name=".ui.browse.CalendarActivity"
             android:parentActivityName=".ui.MainActivity"
-            android:exported="true" />
+            android:exported="false" />
 
         <activity
             android:name=".ui.browse.InboxActivity"
             android:parentActivityName=".ui.MainActivity"
-            android:exported="true" />
+            android:exported="false" />
 
         <activity
             android:name=".ui.browse.AboutActivity"
             android:parentActivityName=".ui.MainActivity"
-            android:exported="true" />
+            android:exported="false" />
 
         <activity
             android:name=".ui.browse.SupportActivity"
             android:parentActivityName=".ui.MainActivity"
-            android:exported="true" />
+            android:exported="false" />
 
         <activity
             android:name=".ui.search.ProfileActivity"
             android:parentActivityName=".ui.MainActivity"
-            android:exported="true" />
+            android:exported="false" />
 
         <activity
             android:name=".ui.search.DataEntryActivity"
             android:parentActivityName=".ui.MainActivity"
-            android:exported="true" />
+            android:exported="false" />
 
         <activity
             android:name=".ui.sessions.ScanQRActivity"
-            android:exported="true" />
+            android:exported="false" />
 
         <activity
             android:name=".ui.sessions.QRResultActivity"
-            android:exported="true" />
+            android:exported="false" />
 
         <activity
             android:name="com.journeyapps.barcodescanner.CaptureActivity"
@@ -103,7 +106,7 @@
 
         <activity
             android:name=".ui.sessions.defaultAudio.AudioRecordActivity"
-            android:exported="true" />
+            android:exported="false" />
         <activity
             android:name=".ui.sessions.FormActivity"
             android:parentActivityName=".ui.MainActivity">
@@ -115,19 +118,19 @@
         <activity
             android:name=".ui.sessions.therapist.EditCardActivity"
             android:parentActivityName=".ui.MainActivity"
-            android:exported="true" />
+            android:exported="false" />
         <activity
             android:name=".ui.sessions.therapist.AddCardActivity"
             android:parentActivityName=".ui.MainActivity"
-            android:exported="true" />
+            android:exported="false" />
         <activity
             android:name=".ui.sessions.defaultAudio.Temp"
             android:parentActivityName=".ui.MainActivity"
-            android:exported="true" />
+            android:exported="false" />
         <activity
             android:name=".ui.sessions.defaultAudio.SummaryActivity"
             android:parentActivityName=".ui.MainActivity"
-            android:exported="true" />
+            android:exported="false" />
 
 
 

@@ -1,23 +1,22 @@
 package com.example.therapyai.ui.sessions.defaultAudio;
 
+
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.util.AttributeSet;
 import android.view.View;
-import androidx.core.content.ContextCompat;
 
-import com.example.therapyai.R;
-
-import java.util.ArrayList;
-import java.util.List;
-
+// A simple wave view that draws amplitude values in a scrolling manner.
 public class AudioVisualizerView extends View {
-    private static final int MAX_AMPLITUDES = 100;
-    private List<Float> amplitudes;
+
+    private static final int MAX_POINTS = 200; // number of points to draw
+
+    private float[] amplitudes;  // circular buffer
+    private int index = 0;
+
     private Paint paint;
-    private Path path;
 
     public AudioVisualizerView(Context context) {
         super(context);
@@ -30,52 +29,54 @@ public class AudioVisualizerView extends View {
     }
 
     private void init() {
-        amplitudes = new ArrayList<>();
+        amplitudes = new float[MAX_POINTS];
         paint = new Paint();
-        paint.setColor(ContextCompat.getColor(getContext(), R.color.primary_dark));
-        paint.setStyle(Paint.Style.STROKE);
+        paint.setColor(Color.RED);
         paint.setStrokeWidth(2f);
-        paint.setAntiAlias(true);
-        path = new Path();
+        paint.setStyle(Paint.Style.STROKE);
     }
 
-    public void addAmplitude(float amplitude) {
-        float scaledAmplitude = amplitude / 32767.0f; // Normalize amplitude
-        amplitudes.add(scaledAmplitude);
-
-        if (amplitudes.size() > MAX_AMPLITUDES) {
-            amplitudes.remove(0);
+    /**
+     * Update wave with a new amplitude value
+     * @param amplitude the new amplitude (0 - 32767 range typical)
+     */
+    public void updateAmplitude(float amplitude) {
+        // Convert to a scale for display
+        float scaled = Math.min(amplitude / 200.0f, 100f);
+        amplitudes[index] = scaled;
+        index++;
+        if (index >= MAX_POINTS) {
+            index = 0;
         }
-        invalidate();
+        invalidate(); // redraw
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
 
-        if (amplitudes.isEmpty()) return;
-
         float width = getWidth();
         float height = getHeight();
-        float midHeight = height / 2;
-        float xStep = width / MAX_AMPLITUDES;
+        float centerY = height / 2;
 
-        path.reset();
-        path.moveTo(0, midHeight);
+        // We'll draw the wave as a path across the view
+        float spacing = width / (float)MAX_POINTS;
 
-        for (int i = 0; i < amplitudes.size(); i++) {
-            float x = i * xStep;
-            float amplitude = amplitudes.get(i) * midHeight;
-            path.lineTo(x, midHeight + amplitude);
+        float x = 0;
+        // Start drawing from the 'index' as the latest point
+        int currentIndex = index;
+        for (int i = 0; i < MAX_POINTS; i++) {
+            int drawIndex = (currentIndex + i) % MAX_POINTS;
+            float y = amplitudes[drawIndex];
+            // We offset y from center
+            float posY = centerY - y;
+            if (i > 0) {
+                // Draw line from previous x,y to current
+                float prevX = x - spacing;
+                float prevY = centerY - amplitudes[(drawIndex - 1 + MAX_POINTS) % MAX_POINTS];
+                canvas.drawLine(prevX, prevY, x, posY, paint);
+            }
+            x += spacing;
         }
-
-        for (int i = amplitudes.size() - 1; i >= 0; i--) {
-            float x = i * xStep;
-            float amplitude = amplitudes.get(i) * midHeight;
-            path.lineTo(x, midHeight - amplitude);
-        }
-
-        path.close();
-        canvas.drawPath(path, paint);
     }
 }

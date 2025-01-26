@@ -1,0 +1,137 @@
+package com.example.therapyai.data.local;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.util.Base64;
+import android.util.Log;
+
+import com.example.therapyai.utils.AESUtil;
+import com.example.therapyai.utils.HIPAAKeyManager;
+
+import javax.crypto.SecretKey;
+
+public class EphemeralPrefs {
+    private static final String TAG = "EphemeralPrefs";
+    private static final String PREF_NAME = "ephemeral_prefs";
+
+    // Keys for tokens
+    private static final String KEY_SESSION_TOKEN = "encrypted_session_token";
+    private static final String KEY_REFRESH_TOKEN = "encrypted_refresh_token";
+
+    // Keys for user data
+    private static final String KEY_USER_TYPE = "encrypted_user_type";
+    private static final String KEY_USER_ID   = "encrypted_user_id";
+
+    private static EphemeralPrefs instance;
+    private final SharedPreferences sharedPreferences;
+
+    private EphemeralPrefs(Context context) {
+        sharedPreferences = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+    }
+
+    public static synchronized void init(Context context) {
+        if (instance == null) {
+            instance = new EphemeralPrefs(context);
+        }
+    }
+
+    public static synchronized EphemeralPrefs getInstance() {
+        if (instance == null) {
+            throw new IllegalStateException("EphemeralPrefs not initialized!");
+        }
+        return instance;
+    }
+
+
+    public void putEncrypted(String key, String plainValue) {
+        if (plainValue == null) {
+            // remove key if plainValue is null
+            sharedPreferences.edit().remove(key).apply();
+            return;
+        }
+
+        try {
+            SecretKey ephemeralKey = getMasterKey();
+            if (ephemeralKey == null) {
+                Log.e(TAG, "No ephemeral key available. Cannot encrypt.\nLogging out.");
+                SessionManager.getInstance().forceLogout();
+                return;
+            }
+            byte[] encrypted = AESUtil.encryptAesGcm(plainValue.getBytes("UTF-8"), ephemeralKey);
+            String base64 = Base64.encodeToString(encrypted, Base64.NO_WRAP);
+            sharedPreferences.edit().putString(key, base64).apply();
+        } catch (Exception e) {
+            Log.e(TAG, "Encryption failed: " + e.getMessage() + "\nLogging out", e);
+            SessionManager.getInstance().forceLogout();
+        }
+    }
+
+    public String getDecrypted(String key) {
+        String base64 = sharedPreferences.getString(key, null);
+        if (base64 == null) return null;
+
+        try {
+            SecretKey ephemeralKey = getMasterKey();
+            if (ephemeralKey == null) {
+                // Process was killed. The ephemeral key is lost => can't decrypt.
+                Log.e(TAG, "No ephemeral key found. Decryption not possible.\nLogging out.");
+                SessionManager.getInstance().forceLogout();
+                return null;
+            }
+            byte[] cipherData = Base64.decode(base64, Base64.NO_WRAP);
+            byte[] decrypted = AESUtil.decryptAesGcm(cipherData, ephemeralKey);
+            return new String(decrypted, "UTF-8");
+        } catch (Exception e) {
+            Log.e(TAG, "Decryption failed: " + e.getMessage() +"\nLogging out.", e);
+            SessionManager.getInstance().forceLogout();
+            return null;
+        }
+    }
+    /**
+     * Master Key from Keystore
+     */
+    private static SecretKey getMasterKey() throws Exception {
+        return HIPAAKeyManager.getOrCreateKey();
+    }
+
+    // Token helpers
+    public void storeSessionToken(String token) {
+        putEncrypted(KEY_SESSION_TOKEN, token);
+    }
+
+    public String getSessionToken() {
+        return getDecrypted(KEY_SESSION_TOKEN);
+    }
+
+    public void storeRefreshToken(String token) {
+        putEncrypted(KEY_REFRESH_TOKEN, token);
+    }
+
+    public String getRefreshToken() {
+        return getDecrypted(KEY_REFRESH_TOKEN);
+    }
+
+    // User data helpers
+    public void storeUserType(String userType) {
+        putEncrypted(KEY_USER_TYPE, userType);
+    }
+
+    public String getUserType() {
+        return getDecrypted(KEY_USER_TYPE);
+    }
+
+    public void storeUserId(String userId) {
+        putEncrypted(KEY_USER_ID, userId);
+    }
+
+    public String getUserId() {
+        return getDecrypted(KEY_USER_ID);
+    }
+
+    /**
+     * Clear everything stored
+     */
+    public void clearAll() {
+        sharedPreferences.edit().clear().apply();
+    }
+}
