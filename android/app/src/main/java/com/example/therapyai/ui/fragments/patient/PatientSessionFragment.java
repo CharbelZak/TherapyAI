@@ -44,7 +44,7 @@ public class PatientSessionFragment extends Fragment {
         passphraseTextView = DialogView.findViewById(R.id.passphraseTextView);
 
         acceptButton.setOnClickListener(v -> onAcceptClicked());
-        localStorageManager = TherapyAIApp.getInstance().getUserManager();
+        localStorageManager = LocalStorageManager.getInstance();
 
         // block screen shots
         if (getActivity() != null) {

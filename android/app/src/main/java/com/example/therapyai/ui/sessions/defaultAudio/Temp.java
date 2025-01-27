@@ -24,6 +24,7 @@ import android.util.Log;
 import android.widget.Toast;
 
 import com.example.therapyai.utils.AESUtil;
+import com.example.therapyai.utils.HIPAAKeyManager;
 
 import javax.crypto.SecretKey;
 
@@ -72,7 +73,7 @@ public class Temp extends AppCompatActivity {
 
         // Generate an AES key for this session (demo purposes)
         try {
-            sessionKey = AESUtil.generateKey();
+            sessionKey = HIPAAKeyManager.getOrCreateKey();
         } catch (Exception e) {
             e.printStackTrace();
             Toast.makeText(this, "Failed to generate encryption key", Toast.LENGTH_LONG).show();

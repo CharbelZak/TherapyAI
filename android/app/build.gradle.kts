@@ -51,6 +51,7 @@ dependencies {
 
     // Room local db
     implementation(libs.room.runtime)
+    implementation(libs.biometric)
     annotationProcessor(libs.room.compiler)
 
     // api calls

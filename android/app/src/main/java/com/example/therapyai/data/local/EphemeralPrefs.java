@@ -2,6 +2,7 @@ package com.example.therapyai.data.local;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.security.keystore.UserNotAuthenticatedException;
 import android.util.Base64;
 import android.util.Log;
 
@@ -62,8 +63,11 @@ public class EphemeralPrefs {
             byte[] encrypted = AESUtil.encryptAesGcm(plainValue.getBytes("UTF-8"), ephemeralKey);
             String base64 = Base64.encodeToString(encrypted, Base64.NO_WRAP);
             sharedPreferences.edit().putString(key, base64).apply();
+        } catch (UserNotAuthenticatedException unae) {
+            Log.e(TAG, "User not authenticated. Requesting re-auth instead of logout.", unae);
+            SessionManager.getInstance().requestReAuthentication();
         } catch (Exception e) {
-            Log.e(TAG, "Encryption failed: " + e.getMessage() + "\nLogging out", e);
+            Log.e(TAG, "Encryption failed: " + e.getMessage(), e);
             SessionManager.getInstance().forceLogout();
         }
     }
@@ -83,8 +87,12 @@ public class EphemeralPrefs {
             byte[] cipherData = Base64.decode(base64, Base64.NO_WRAP);
             byte[] decrypted = AESUtil.decryptAesGcm(cipherData, ephemeralKey);
             return new String(decrypted, "UTF-8");
+        } catch (UserNotAuthenticatedException unae) {
+            Log.e(TAG, "User not authenticated. Requesting re-auth instead of logout.", unae);
+            SessionManager.getInstance().requestReAuthentication();
+            return null;
         } catch (Exception e) {
-            Log.e(TAG, "Decryption failed: " + e.getMessage() +"\nLogging out.", e);
+            Log.e(TAG, "Encryption failed: " + e.getMessage(), e);
             SessionManager.getInstance().forceLogout();
             return null;
         }

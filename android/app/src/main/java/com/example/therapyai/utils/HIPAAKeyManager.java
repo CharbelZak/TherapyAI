@@ -26,7 +26,7 @@ public class HIPAAKeyManager {
                     .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                     .setKeySize(256)
                     .setUserAuthenticationRequired(true)
-                    .setUserAuthenticationValidityDurationSeconds(900) // 15 minutes
+                    .setUserAuthenticationValidityDurationSeconds(60 * 60 * 12) // 12 hours - workday
                     .build());
 
             return keyGenerator.generateKey();

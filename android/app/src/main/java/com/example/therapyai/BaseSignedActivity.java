@@ -1,9 +1,13 @@
 package com.example.therapyai;
 
+import android.app.KeyguardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -13,22 +17,29 @@ import com.example.therapyai.data.local.SessionManager;
 import com.example.therapyai.ui.welcome.WelcomeActivity;
 
 public abstract class BaseSignedActivity extends AppCompatActivity
-        implements SessionManager.SessionTimeoutListener {
+        implements SessionManager.SessionTimeoutListener,
+        SessionManager.ReAuthListener  {
 
+    private static final int REQUEST_CODE_REAUTH = 1001;
     private AlertDialog warningDialog;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+
         // If session is not valid, redirect immediately
         if (!SessionManager.getInstance().isSessionValid()) {
+            Log.d("BaseSignedActivity", "Session is not valid, navigating to WelcomeActivity");
             navigateToWelcome();
             return;
         }
 
-        // We become the listener for session timeouts
+        // become the listener for session timeouts
         SessionManager.getInstance().setSessionTimeoutListener(this);
+
+        // become the listener for re-authentication
+        SessionManager.getInstance().setReAuthListener(this);
     }
 
     /**
@@ -110,6 +121,57 @@ public abstract class BaseSignedActivity extends AppCompatActivity
                 .setCancelable(false)
                 .show();
     }
+
+    /**
+     * This is called whenever a piece of code in the app
+     * hits UserNotAuthenticatedException and calls requestReauthentication().
+     * Show a device credential or BiometricPrompt without killing the Activity.
+     * */
+    @Override
+    public void onReAuthRequested() {
+        runOnUiThread(() -> {
+            showReAuthPrompt();
+        });
+    }
+
+
+    private void showReAuthPrompt() {
+        KeyguardManager keyguardManager = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+        if (keyguardManager != null && keyguardManager.isKeyguardSecure()) {
+            Intent authIntent = keyguardManager.createConfirmDeviceCredentialIntent(
+                    "Re-authentication required",
+                    "Please unlock to continue"
+            );
+            startActivityForResult(authIntent, REQUEST_CODE_REAUTH);
+        } else {
+            // we should not reach here, but in case:
+            // If no lock screen is set, we can’t re-auth
+            // You can force logout or ask user to set a screen lock
+            SessionManager.getInstance().forceLogout();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_CODE_REAUTH) {
+            if (resultCode == RESULT_OK) {
+                // User re-authenticated successfully
+                Log.d("BaseSignedActivity", "User re-authenticated successfully. Key should be unlocked now.");
+                //TODO: maybe implement a retry of last action with something like a callback
+                //      where we call the last action that failed due to UserNotAuthenticatedException
+                //      might be an over kill. idk.
+
+                // we will use toast to alert the user to try last action again.
+                Toast.makeText(this, "Re-Authed, Try last action again", Toast.LENGTH_SHORT).show();
+
+            } else {
+                // User canceled or failed
+                SessionManager.getInstance().forceLogout();
+            }
+        }
+    }
+
 
     /**
      * Dismiss the warning dialog, if any

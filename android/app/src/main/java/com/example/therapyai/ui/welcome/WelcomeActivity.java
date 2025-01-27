@@ -3,6 +3,9 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager2.widget.ViewPager2;
 
+import android.app.AlertDialog;
+import android.app.KeyguardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.widget.TextView;
@@ -43,7 +46,23 @@ public class WelcomeActivity extends AppCompatActivity {
 
 
         // Setup click listeners
-        loginButton.setOnClickListener(v -> startActivity(new Intent(this, LoginActivity.class)));
+        loginButton.setOnClickListener(v -> {
+            KeyguardManager keyguardManager = (KeyguardManager) this.getSystemService(KEYGUARD_SERVICE);
+            if (keyguardManager.isKeyguardSecure()) {
+                startActivity(new Intent(this, LoginActivity.class));
+            } else {
+                AlertDialog.Builder builder = new AlertDialog.Builder(this);
+                builder.setTitle("Forgot Password")
+                        .setMessage("Secure lock screen hasn't been set up.\n"
+                        + "Go to 'Settings -> Security -> Screen lock' to set up a lock screen");
+                builder.setPositiveButton("Settings", (dialog, which) -> {
+                    Intent intent = new Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS);
+                    startActivity(intent);
+                });
+                builder.setNegativeButton("Cancel", (dialog, which) -> dialog.dismiss());
+                builder.show();
+            }
+        });
 //        signUpButton.setOnClickListener(v -> startActivity(new Intent(this, SignUpActivity.class)));
 
         moreAbout = findViewById(R.id.moreAboutSpanish);

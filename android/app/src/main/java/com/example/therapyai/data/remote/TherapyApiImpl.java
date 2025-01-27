@@ -66,7 +66,7 @@ public class TherapyApiImpl {
     // ----------------------------------------------------------------
     public void loginUser(String username, String password, ApiCallback<LoginResponse> callback) {
         if (useMockData) {
-            callback.onSuccess(getMockLoginResponse());
+            callback.onSuccess(getMockLoginResponse(username));
             return;
         }
 
@@ -295,11 +295,19 @@ public class TherapyApiImpl {
     // ================================================================
     // MOCK DATA UTILS
     // ================================================================
-    private LoginResponse getMockLoginResponse() {
+
+
+    private LoginResponse getMockLoginResponse(String username) {
         LoginResponse response = new LoginResponse();
         response.setToken("mock_token_123");
         response.setUserId("mock_user_1");
-        response.setUserType("THERAPIST");
+        if (username.startsWith("pa")){
+            response.setUserType("PATIENT");
+        } else {
+            response.setUserType("THERAPIST");
+        }
+        response.setRefreshToken("mock_refresh_token_456");
+        response.setToken("mock_token_123");
         return response;
     }
 
@@ -326,7 +334,7 @@ public class TherapyApiImpl {
         for (int i = 1; i <= 5; i++) {
             ProfileResponse profile = new ProfileResponse();
             profile.setId("mockProfile_" + i);
-            profile.setName("Therapist " + i);
+            profile.setName("Patient " + i);
             profile.setPictureUrl("https://example.com/pic" + i + ".jpg");
             profile.setAge(30 + i);
             profile.setNationalId("1234567" + i);

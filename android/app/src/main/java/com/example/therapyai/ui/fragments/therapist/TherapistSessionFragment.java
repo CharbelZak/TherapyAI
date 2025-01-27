@@ -66,7 +66,7 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_therapist_session, container, false);
-
+        Log.d("TherapistSessionFragment", "onCreateView: ");
         db = TherapyAIApp.getInstance().getDb();
 
         setupCardRecyclerView(view);

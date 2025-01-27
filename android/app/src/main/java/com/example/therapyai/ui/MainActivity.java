@@ -34,6 +34,7 @@ public class MainActivity extends BaseSignedActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Log.d("MainActivity", "onCreate");
 
         // block screen shots
         getWindow().setFlags(
@@ -45,6 +46,8 @@ public class MainActivity extends BaseSignedActivity {
 
         currentType = SessionManager.getInstance().getUserType();
         if (currentType == null) {
+            Log.d("UserType", "Use Type is null, logging out");
+            SessionManager.getInstance().forceLogout();
             Intent intent = new Intent(this, WelcomeActivity.class);
             startActivity(intent);
             finish();
@@ -87,6 +90,7 @@ public class MainActivity extends BaseSignedActivity {
 
     private void loadSessionFragment() {
         currentType = SessionManager.getInstance().getUserType();
+        Log.d("UserType", "loadSessionFragment - Use Type: " + currentType);
         switch (currentType) {
             case PATIENT:
                 replaceFragment(new PatientSessionFragment(), "SessionFragment");
@@ -131,4 +135,12 @@ public class MainActivity extends BaseSignedActivity {
             .commit();
     }
 
+    @Override
+    public void onReAuthRequested() {
+    }
+
+    @Override
+    public void onPointerCaptureChanged(boolean hasCapture) {
+        super.onPointerCaptureChanged(hasCapture);
+    }
 }

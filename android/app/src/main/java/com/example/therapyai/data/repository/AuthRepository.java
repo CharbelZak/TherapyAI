@@ -70,6 +70,8 @@ public class AuthRepository {
 
                 EphemeralPrefs.getInstance().storeSessionToken(result.getToken());
                 EphemeralPrefs.getInstance().storeRefreshToken(result.getRefreshToken());
+                result.setToken(null); // clear token from memory
+                result.setRefreshToken(null); // clear refresh token from memory
                 loginToSessionManager(result, email, password); // TODO: maybe remove password storage, all it does is to handle re-login
                 callback.onSuccess(true);
             }

@@ -16,6 +16,8 @@ import com.example.therapyai.ui.welcome.WelcomeActivity;
  */
 public class SessionManager {
     private static final String TAG = "SessionManager";
+    private Runnable delayedLogoutRunnable; // Add this line
+
 
     // Time thresholds
     private static final long INACTIVITY_TIMEOUT = 14 * 60 * 1000; // 14 minutes
@@ -30,6 +32,7 @@ public class SessionManager {
     private long lastActivityTime;   // tracks last user interaction
     private long backgroundTime;     // tracks when app went to background
 
+    private ReAuthListener reauthListener;
     private SessionTimeoutListener timeoutListener;
 
     // The userType used by the UI. We'll store it in ephemeral to survive process kills.
@@ -41,6 +44,21 @@ public class SessionManager {
     public interface SessionTimeoutListener {
         void onSessionTimeoutWarning(); // show a warning dialog or some UI
     }
+
+    public interface ReAuthListener {
+        void onReAuthRequested();
+    }
+
+    public void setReAuthListener(ReAuthListener listener) {
+        this.reauthListener = listener;
+    }
+
+    public void requestReAuthentication() {
+        if (reauthListener != null) {
+            reauthListener.onReAuthRequested();
+        }
+    }
+
 
     private SessionManager(Context context) {
         this.appContext = context.getApplicationContext();
@@ -66,6 +84,7 @@ public class SessionManager {
      */
     public void updateLastActivityTime() {
         lastActivityTime = System.currentTimeMillis();
+        cancelDelayedLogout(); // Cancel pending delayed logout
         resetInactivityTimer();
     }
 
@@ -109,8 +128,17 @@ public class SessionManager {
         if (timeoutListener != null) {
             timeoutListener.onSessionTimeoutWarning();
         }
-        // Force logout in 1 minute if user doesn’t do anything
-        handler.postDelayed(this::forceLogout, 60_000);
+        // Cancel any existing delayed logout
+        cancelDelayedLogout();
+        delayedLogoutRunnable = this::delayedLogout;
+        handler.postDelayed(delayedLogoutRunnable, 65_000); // Updated line
+    }
+
+    public void cancelDelayedLogout() { // Add this method
+        if (delayedLogoutRunnable != null) {
+            handler.removeCallbacks(delayedLogoutRunnable);
+            delayedLogoutRunnable = null;
+        }
     }
 
     /**
@@ -183,7 +211,7 @@ public class SessionManager {
         String stored = EphemeralPrefs.getInstance().getUserType();
         if (stored == null) return null;
         try {
-            return UserType.valueOf(stored);
+            return UserType.valueOf(stored.toUpperCase());
         } catch (IllegalArgumentException e) {
             return null;
         }
@@ -197,11 +225,20 @@ public class SessionManager {
         return EphemeralPrefs.getInstance().getUserId();
     }
 
+    public void delayedLogout(){
+        if (System.currentTimeMillis() - lastActivityTime >= INACTIVITY_TIMEOUT) {
+            forceLogout();
+        }
+    }
+
     public void setLoginUser(String email, String id, String password, UserType userType) {
         EphemeralPrefs ephemeralPrefs = EphemeralPrefs.getInstance();
         ephemeralPrefs.storeUserEmail(email);
         ephemeralPrefs.storeUserId(id);
         ephemeralPrefs.storeUserPassword(password);
         ephemeralPrefs.storeUserType(userType.name());
+
+        updateLastActivityTime();
+        setBackgroundTime();
     }
 }

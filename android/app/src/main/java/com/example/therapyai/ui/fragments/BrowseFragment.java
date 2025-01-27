@@ -46,7 +46,7 @@ public class BrowseFragment extends Fragment {
             RadioButton lightModeRadioButton = view.findViewById(R.id.lightModeRadioButton);
             RadioButton systemModeRadioButton = view.findViewById(R.id.systemModeRadioButton);
 
-            localStorageManager = TherapyAIApp.getInstance().getUserManager();
+            localStorageManager = LocalStorageManager.getInstance();
 
             logoutButton.setOnClickListener(v -> {
                 // Logout the user
