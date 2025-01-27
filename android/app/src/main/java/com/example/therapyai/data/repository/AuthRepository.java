@@ -1,6 +1,7 @@
 package com.example.therapyai.data.repository;
 
 
+import com.example.therapyai.data.local.EphemeralPrefs;
 import com.example.therapyai.data.local.SessionManager;
 import com.example.therapyai.data.remote.TherapyApiImpl;
 import com.example.therapyai.data.remote.models.LoginResponse;
@@ -62,9 +63,14 @@ public class AuthRepository {
         apiImpl.loginUser(email, password, new TherapyApiImpl.ApiCallback<LoginResponse>() {
             @Override
             public void onSuccess(LoginResponse result) {
-                // store tokens maybe
-                // Then notify callback
-                loginToSessionManager(result, email);
+                if (result == null || result.getToken() == null || result.getRefreshToken() == null) {
+                    callback.onSuccess(false);
+                    return;
+                }
+
+                EphemeralPrefs.getInstance().storeSessionToken(result.getToken());
+                EphemeralPrefs.getInstance().storeRefreshToken(result.getRefreshToken());
+                loginToSessionManager(result, email, password); // TODO: maybe remove password storage, all it does is to handle re-login
                 callback.onSuccess(true);
             }
 
@@ -75,21 +81,44 @@ public class AuthRepository {
         });
     }
 
-    private void loginToSessionManager(LoginResponse result, String email) {
+    private void loginToSessionManager(LoginResponse result, String email, String password) {
         String userType = result.getUserType().toLowerCase();
+        SessionManager.UserType sessionUserType = null;
         switch (userType) {
             case "patient":
-                SessionManager.getInstance().setUserType(SessionManager.UserType.PATIENT);
+                sessionUserType = SessionManager.UserType.PATIENT;
                 break;
             case "therapist":
-                SessionManager.getInstance().setUserType(SessionManager.UserType.THERAPIST);
+                sessionUserType = SessionManager.UserType.THERAPIST;
                 break;
             default:
-                break;
+                return; // invalid user type, don't log in
         }
-        SessionManager.getInstance().setUserId(result.getUserId());
-        SessionManager.getInstance().setUserEmail(email);
-        // Maybe store token in session manager
+        SessionManager.getInstance().setLoginUser(
+                email,
+                result.getUserId(),
+                password,
+                sessionUserType
+        );
+    }
+
+    public void loginFromMemory(LoginCallback callback) {
+        String[] cred = EphemeralPrefs.getInstance().getUserFromMemory();
+        if (cred == null) {
+            callback.onError("No user found in memory");
+            return;
+        }
+        login(cred[0], cred[1], new LoginCallback() {
+            @Override
+            public void onSuccess(boolean success) {
+                callback.onSuccess(true);
+            }
+
+            @Override
+            public void onError(String error) {
+                callback.onError(error);
+            }
+        });
     }
 
     /**

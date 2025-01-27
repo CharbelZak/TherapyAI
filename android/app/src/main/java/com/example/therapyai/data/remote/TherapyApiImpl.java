@@ -5,6 +5,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import com.example.therapyai.data.local.EphemeralPrefs;
+import com.example.therapyai.data.local.SessionManager;
 import com.example.therapyai.data.remote.models.AudioDataResponse;
 import com.example.therapyai.data.remote.models.DataEntryResponse;
 import com.example.therapyai.data.remote.models.FormSubmissionRequest;
@@ -159,6 +161,11 @@ public class TherapyApiImpl {
                     public void onResponse(Call<AudioDataResponse> call, Response<AudioDataResponse> response) {
                         if (response.isSuccessful() && response.body() != null) {
                             callback.onSuccess(response.body());
+                        } else if (response.code() == 401) {
+                            // By now, the Authenticator has tried and failed to refresh
+                            // => Force user logout or show re-login flow
+                            SessionManager.getInstance().forceLogout();
+                            callback.onError("Session expired. Please log in again.");
                         } else {
                             callback.onError("getSessionAudio failed: " + response.code());
                         }
@@ -192,6 +199,11 @@ public class TherapyApiImpl {
                     public void onResponse(Call<PasswordResetResponse> call, Response<PasswordResetResponse> response) {
                         if (response.isSuccessful() && response.body() != null) {
                             callback.onSuccess(response.body());
+                        } else if (response.code() == 401) {
+                            // By now, the Authenticator has tried and failed to refresh
+                            // => Force user logout or show re-login flow
+                            SessionManager.getInstance().forceLogout();
+                            callback.onError("Session expired. Please log in again.");
                         } else {
                             callback.onError("submitSessionData failed: " + response.code());
                         }
@@ -209,16 +221,27 @@ public class TherapyApiImpl {
     // ----------------------------------------------------------------
     public void searchProfiles(String query, ApiCallback<List<ProfileResponse>> callback) {
         if (useMockData) {
-            Log.d("TherapyApiImpl", "Using mock data for searchProfiles: " + query);
+            Log.d("TherapyApiImpl", "Using mock data for searchProfiles.");
             callback.onSuccess(getMockProfiles(query));
             return;
         }
 
-        apiService.searchProfiles(query).enqueue(new Callback<List<ProfileResponse>>() {
+        String token = EphemeralPrefs.getInstance().getSessionToken();
+        if (token == null) {
+            callback.onError("No token found. Please log in.");
+            return;
+        }
+
+        apiService.searchProfiles("Bearer " + token, query).enqueue(new Callback<List<ProfileResponse>>() {
             @Override
             public void onResponse(Call<List<ProfileResponse>> call, Response<List<ProfileResponse>> response) {
                 if (response.isSuccessful() && response.body() != null) {
                     callback.onSuccess(response.body());
+                } else if (response.code() == 401) {
+                    // By now, the Authenticator has tried and failed to refresh
+                    // => Force user logout or show re-login flow
+                    SessionManager.getInstance().forceLogout();
+                    callback.onError("Session expired. Please log in again.");
                 } else {
                     callback.onError("searchProfiles failed: " + response.code());
                 }
@@ -236,16 +259,27 @@ public class TherapyApiImpl {
     // ----------------------------------------------------------------
     public void searchDataEntries(String query, ApiCallback<List<DataEntryResponse>> callback) {
         if (useMockData) {
-            Log.d("TherapyApiImpl", "Using mock data for searchDataEntries: " + query);
+            Log.d("TherapyApiImpl", "Using mock data for searchDataEntries.");
             callback.onSuccess(getMockDataEntries(query));
             return;
         }
 
-        apiService.searchDataEntries(query).enqueue(new Callback<List<DataEntryResponse>>() {
+        String token = EphemeralPrefs.getInstance().getSessionToken();
+        if (token == null) {
+            callback.onError("No token found. Please log in.");
+            return;
+        }
+
+        apiService.searchDataEntries("Bearer " + token, query).enqueue(new Callback<List<DataEntryResponse>>() {
             @Override
             public void onResponse(Call<List<DataEntryResponse>> call, Response<List<DataEntryResponse>> response) {
                 if (response.isSuccessful() && response.body() != null) {
                     callback.onSuccess(response.body());
+                } else if (response.code() == 401) {
+                    // By now, the Authenticator has tried and failed to refresh
+                    // => Force user logout or show re-login flow
+                    SessionManager.getInstance().forceLogout();
+                    callback.onError("Session expired. Please log in again.");
                 } else {
                     callback.onError("searchDataEntries failed: " + response.code());
                 }

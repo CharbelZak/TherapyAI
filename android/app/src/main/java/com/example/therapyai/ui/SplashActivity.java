@@ -21,14 +21,13 @@ import com.example.therapyai.data.repository.AuthRepository;
 import com.example.therapyai.ui.welcome.LoginActivity;
 import com.example.therapyai.ui.welcome.WelcomeActivity;
 
-public class SplashActivity extends AppCompatActivity { // TODO: might be redundant
+public class SplashActivity extends AppCompatActivity {
     private AuthRepository authRepository;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_splash);
-        authRepository = TherapyAIApp.getInstance().getAuthRepository();
 
 
         // Initialize UI elements
@@ -42,27 +41,22 @@ public class SplashActivity extends AppCompatActivity { // TODO: might be redund
         appName.startAnimation(fadeIn);
         loadingIndicator.startAnimation(fadeIn);
 
-
-
         // Optional: Hide Action Bar
         if (getSupportActionBar() != null) {
             getSupportActionBar().hide();
         }
 
-        if (SessionManager.getInstance().isSessionValid()) {
-            logInUser(SessionManager.getInstance().getUserEmail(),
-                    SessionManager.getInstance().getUserPassword());
-        } else {
-            navigateToWelcomeActivity();
-        }
-    }
 
-    public void logInUser(String email, String password) {
-        authRepository.login(email, password, new AuthRepository.LoginCallback() {
+        authRepository = AuthRepository.getInstance();
+        authRepository.loginFromMemory(new AuthRepository.LoginCallback() {
             @Override
             public void onSuccess(boolean success) {
                 runOnUiThread(() -> {
-                    navigateToMainActivity();
+                    if (success) {
+                        navigateToMainActivity();
+                    } else {
+                        navigateToWelcomeActivity();
+                    }
                 });
             }
 
@@ -73,6 +67,7 @@ public class SplashActivity extends AppCompatActivity { // TODO: might be redund
                 });
             }
         });
+
     }
 
     private void navigateToMainActivity() {

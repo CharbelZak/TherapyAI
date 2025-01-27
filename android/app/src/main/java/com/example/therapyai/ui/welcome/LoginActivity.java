@@ -56,7 +56,7 @@ public class LoginActivity extends AppCompatActivity {
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         }
 
-        authRepository = TherapyAIApp.getInstance().getAuthRepository();
+        authRepository = AuthRepository.getInstance();
 
         // Initialize Views
         emailEditText = findViewById(R.id.loginEmailEditText);

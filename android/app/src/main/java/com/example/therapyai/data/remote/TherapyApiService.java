@@ -9,6 +9,9 @@ import com.example.therapyai.data.remote.models.PasswordChangeRequest;
 import com.example.therapyai.data.remote.models.PasswordResetResponse;
 import com.example.therapyai.data.remote.models.ProfileResponse;
 import com.example.therapyai.data.remote.models.DataEntryResponse;
+import com.example.therapyai.data.remote.models.RefreshTokenRequest;
+import com.example.therapyai.data.remote.models.RefreshTokenResponse;
+
 import java.util.List;
 import retrofit2.Call;
 import retrofit2.http.Body;
@@ -19,17 +22,22 @@ import retrofit2.http.Path;
 import retrofit2.http.Query;
 
 public interface TherapyApiService { // TODO: replace with real endpoints
-    @GET("profiles/search")
-    Call<List<ProfileResponse>> searchProfiles(@Query("query") String query);
-
-    @GET("data/search")
-    Call<List<DataEntryResponse>> searchDataEntries(@Query("query") String query);
-
     @POST("auth/login")
     Call<LoginResponse> login(@Body LoginRequest request);
 
     @POST("auth/forgot-password")
     Call<PasswordResetResponse> forgotPassword(@Query("email") String email);
+
+    @GET("profiles/search")
+    Call<List<ProfileResponse>> searchProfiles(
+            @Header("Authorization") String token,
+            @Query("query") String query);
+
+    @GET("data/search")
+    Call<List<DataEntryResponse>> searchDataEntries(
+            @Header("Authorization") String token,
+            @Query("query") String query);
+
 
     @POST("auth/change-password")
     Call<PasswordResetResponse> changePassword(
@@ -48,4 +56,8 @@ public interface TherapyApiService { // TODO: replace with real endpoints
             @Header("Authorization") String token,
             @Body FormSubmissionRequest request
     );
+
+    // Refresh endpoint
+    @POST("auth/refresh")
+    Call<RefreshTokenResponse> refreshToken(@Body RefreshTokenRequest request);
 }

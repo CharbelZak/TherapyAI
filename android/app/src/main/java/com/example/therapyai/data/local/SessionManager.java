@@ -196,4 +196,12 @@ public class SessionManager {
     public String getUserId() {
         return EphemeralPrefs.getInstance().getUserId();
     }
+
+    public void setLoginUser(String email, String id, String password, UserType userType) {
+        EphemeralPrefs ephemeralPrefs = EphemeralPrefs.getInstance();
+        ephemeralPrefs.storeUserEmail(email);
+        ephemeralPrefs.storeUserId(id);
+        ephemeralPrefs.storeUserPassword(password);
+        ephemeralPrefs.storeUserType(userType.name());
+    }
 }

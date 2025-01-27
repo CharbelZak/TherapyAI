@@ -2,6 +2,7 @@ package com.example.therapyai.data.remote.models;
 
 public class LoginResponse {
     private String token;
+    private String refreshToken;
     private String userId;
     private String userType;
 
@@ -27,5 +28,13 @@ public class LoginResponse {
 
     public void setUserType(String userType) {
         this.userType = userType;
+    }
+
+    public String getRefreshToken() {
+        return refreshToken;
+    }
+
+    public void setRefreshToken(String refreshToken) {
+        this.refreshToken = refreshToken;
     }
 }

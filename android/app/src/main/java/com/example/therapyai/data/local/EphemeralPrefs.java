@@ -21,6 +21,8 @@ public class EphemeralPrefs {
     // Keys for user data
     private static final String KEY_USER_TYPE = "encrypted_user_type";
     private static final String KEY_USER_ID   = "encrypted_user_id";
+    private static final String KEY_USER_EMAIL = "encrypted_user_email";
+    private static final String KEY_USER_PASSWORD = "encrypted_user_password";
 
     private static EphemeralPrefs instance;
     private final SharedPreferences sharedPreferences;
@@ -94,6 +96,15 @@ public class EphemeralPrefs {
         return HIPAAKeyManager.getOrCreateKey();
     }
 
+    public String[] getUserFromMemory() {
+        String password = getDecrypted(KEY_USER_PASSWORD);
+        String email = getDecrypted(KEY_USER_EMAIL);
+        if (password == null || email == null) {
+            return null;
+        }
+        return new String[]{email, password};
+    }
+
     // Token helpers
     public void storeSessionToken(String token) {
         putEncrypted(KEY_SESSION_TOKEN, token);
@@ -127,6 +138,24 @@ public class EphemeralPrefs {
     public String getUserId() {
         return getDecrypted(KEY_USER_ID);
     }
+
+    public void storeUserEmail(String email) {
+        putEncrypted(KEY_USER_EMAIL, email);
+    }
+
+    public String getUserEmail() {
+        return getDecrypted(KEY_USER_EMAIL);
+    }
+
+    public void storeUserPassword(String password) {
+        putEncrypted(KEY_USER_PASSWORD, password);
+    }
+
+    public String getUserPassword() {
+        return getDecrypted(KEY_USER_PASSWORD);
+    }
+
+
 
     /**
      * Clear everything stored
