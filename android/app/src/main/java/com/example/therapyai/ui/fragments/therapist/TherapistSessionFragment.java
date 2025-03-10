@@ -36,8 +36,6 @@ import com.example.therapyai.data.local.db.AppDatabase;
 import com.example.therapyai.data.local.models.CardItem;
 import com.example.therapyai.data.local.models.CategoryItem;
 import com.example.therapyai.ui.sessions.FormActivity;
-import com.example.therapyai.ui.sessions.therapist.AddCardActivity;
-import com.example.therapyai.ui.sessions.therapist.EditCardActivity;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 
 import java.util.ArrayList;

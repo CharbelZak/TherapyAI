@@ -121,12 +121,17 @@ public class RecordingService extends Service {
             @Override
             public void run() {
                 if (mediaRecorder != null && isRecording && !isPaused) {
-                    int amplitude = mediaRecorder.getMaxAmplitude();
-                    if (amplitudeListener != null) {
-                        amplitudeListener.onAmplitudeChanged(amplitude);
+                    try {
+                        int amplitude = mediaRecorder.getMaxAmplitude();
+                        if (amplitudeListener != null) {
+                            amplitudeListener.onAmplitudeChanged(amplitude);
+                        }
+                    } catch (IllegalStateException e) {
+                        // Handle case where mediaRecorder is in invalid state
+                        Log.e(TAG, "Error getting amplitude", e);
                     }
                 }
-                amplitudeHandler.postDelayed(this, 100);
+                amplitudeHandler.postDelayed(this, 50); // Update more frequently (50ms) for smoother visualization
             }
         };
         amplitudeHandler.post(amplitudeRunnable);

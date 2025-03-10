@@ -1,4 +1,4 @@
-package com.example.therapyai.ui.sessions.therapist;
+package com.example.therapyai.ui.fragments.therapist;
 
 import android.content.Intent;
 import android.os.Bundle;

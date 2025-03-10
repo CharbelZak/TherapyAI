@@ -15,7 +15,7 @@ import com.example.therapyai.data.local.models.RecordingData;
 
 import java.io.File;
 
-public class SummaryActivity extends AppCompatActivity {
+public class SendActivity extends AppCompatActivity {
     private String audioFilePath;
     private String previousNotes;
     private EditText notesEditText;
@@ -26,7 +26,7 @@ public class SummaryActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_summary);
+        setContentView(R.layout.activity_send);
 
         // Get data from intent
         audioFilePath = getIntent().getStringExtra("audioFilePath");
@@ -44,7 +44,7 @@ public class SummaryActivity extends AppCompatActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                new AlertDialog.Builder(SummaryActivity.this)
+                new AlertDialog.Builder(SendActivity.this)
                         .setTitle("Cancel Recording")
                         .setMessage("Are you sure you want to cancel? All recording data will be lost.")
                         .setPositiveButton("Yes", (dialog, which) -> {

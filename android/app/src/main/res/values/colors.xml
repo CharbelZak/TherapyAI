@@ -152,6 +152,7 @@
     <color name="surface_light">#BED0D5FF</color>
     <color name="on_surface_light">#212121</color>
     <color name="error_light">#e53935</color>
+    <color name="on_error_light">#FFFFFFFF</color>
     <color name="warning_light">#ffc107</color>
     <color name="grayBtn_light">#ffc107</color>
     <color name="selectedGrayBtn_light">#AFD0E2</color>
@@ -169,6 +170,7 @@
     <color name="surface_dark">#BED0D5FF</color>
     <color name="on_surface_dark">#212121</color>
     <color name="error_dark">#CF6679</color>
+    <color name="on_error_dark">#FFFFFFFF</color>
     <color name="warning_dark">#E9CE46</color>
     <color name="grayBtn_dark">#ffc107</color>
     <color name="selectedGrayBtn_dark">#AFD0E2</color>

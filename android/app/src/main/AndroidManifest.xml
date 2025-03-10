@@ -105,7 +105,7 @@
             tools:replace="android:screenOrientation"/>
 
         <activity
-            android:name=".ui.sessions.defaultAudio.AudioRecordActivity"
+            android:name=".ui.sessions.defaultAudio.temporary"
             android:exported="false" />
         <activity
             android:name=".ui.sessions.FormActivity"
@@ -116,19 +116,19 @@
         </activity>
 
         <activity
-            android:name=".ui.sessions.therapist.EditCardActivity"
+            android:name=".ui.fragments.therapist.EditCardActivity"
             android:parentActivityName=".ui.MainActivity"
             android:exported="false" />
         <activity
-            android:name=".ui.sessions.therapist.AddCardActivity"
+            android:name=".ui.fragments.therapist.AddCardActivity"
             android:parentActivityName=".ui.MainActivity"
             android:exported="false" />
         <activity
-            android:name=".ui.sessions.defaultAudio.Temp"
+            android:name=".ui.sessions.defaultAudio.AudioRecordActivity"
             android:parentActivityName=".ui.MainActivity"
             android:exported="false" />
         <activity
-            android:name=".ui.sessions.defaultAudio.SummaryActivity"
+            android:name=".ui.sessions.defaultAudio.SendActivity"
             android:parentActivityName=".ui.MainActivity"
             android:exported="false" />
 

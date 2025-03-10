@@ -10,6 +10,10 @@
         <item name="colorSecondary">@color/secondary_light</item>
         <item name="colorOnSecondary">@color/on_secondary_light</item>
 
+        <!-- error color -->
+        <item name="colorError">@color/error_light</item>
+        <item name="colorOnError">@color/on_error_light</item>
+
         <!-- Phone Items -->
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:windowTranslucentNavigation">false</item>
