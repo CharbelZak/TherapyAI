@@ -3,9 +3,10 @@
     <attr name="colorPrimaryBackground" format="reference|color" />
     <attr name="colorButton" format="reference|color" />
     <attr name="colorOnPrimaryBackground" format="reference|color" />
-    <attr name="colorSecondaryBackground" format="reference|color" />
-    <attr name="colorGrayBtn" format="reference|color" />
-    <attr name="colorSelectedGrayBtn" format="reference|color" />
-    <attr name="colorOnGrayBtnText" format="reference|color" />
+    <attr name="colorSecondaryBackground" format="reference|color"/>
+
+    <attr name="colorCategoryBtn" format="reference|color" />
+    <attr name="colorSelectedCategoryBtn" format="reference|color" />
+    <attr name="colorOnCategoryBtnText" format="reference|color" />
 
 </resources>

@@ -264,6 +264,10 @@ public class CardAdapter extends RecyclerView.Adapter<CardAdapter.CardViewHolder
         return position < cardItems.size() ? cardItems.get(position) : null;
     }
 
+    public List<CardItem> getAllItems() {
+        return new ArrayList<>(allCardItems);
+    }
+
     static class CardViewHolder extends RecyclerView.ViewHolder {
         TextView titleTextView;
         TextView descriptionTextView;

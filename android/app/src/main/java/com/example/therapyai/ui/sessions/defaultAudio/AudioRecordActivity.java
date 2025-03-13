@@ -9,6 +9,7 @@ import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
@@ -18,18 +19,24 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.therapyai.R;
+import com.example.therapyai.data.local.models.NoteCard;
 import com.example.therapyai.utils.HIPAAKeyManager;
 
 import java.io.File;
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 import javax.crypto.SecretKey;
 
@@ -40,7 +47,9 @@ public class AudioRecordActivity extends AppCompatActivity {
 
     private AudioVisualizerView waveView;
     private Button btnStart, btnPauseResume, btnStop, btnAddNote;
-    private LinearLayout notesContainer; // Container to hold note cards
+    private RecyclerView rvNotes;
+    private List<NoteCard> noteCards = new ArrayList<>();
+    private NoteCardAdapter noteCardAdapter;
 
     private RecordingService recordingService;
     private boolean isBound = false;
@@ -51,9 +60,6 @@ public class AudioRecordActivity extends AppCompatActivity {
     // For consent & note timestamping
     private long recordingStartTime = 0; // in elapsed realtime milliseconds
 
-    // List to hold notes taken during the session
-    private ArrayList<Note> notesList = new ArrayList<>();
-
     private TextView timerTextView;
     private Handler timerHandler = new Handler();
     private Runnable timerRunnable;
@@ -63,24 +69,21 @@ public class AudioRecordActivity extends AppCompatActivity {
     private TextView recordingStatusText;
     private Handler blinkHandler = new Handler();
     private Runnable blinkRunnable;
+    private boolean isRecording = false;
+    private String currentRecordingPath;
 
-    // A simple serializable model to represent a note
-    public static class Note implements Serializable {
-        public String title;   // For timestamped notes, this is the elapsed time (or "Summary" for summary notes)
-        public String content; // The note text
-
-        public Note(String title, String content) {
-            this.title = title;
-            this.content = content;
-        }
-    }
 
     private ServiceConnection serviceConnection = new ServiceConnection() {
         @Override
         public void onServiceConnected(ComponentName componentName, android.os.IBinder iBinder) {
+            Log.d(TAG, "Service connecting");
             RecordingService.LocalBinder binder = (RecordingService.LocalBinder) iBinder;
             recordingService = binder.getService();
             isBound = true;
+            Log.d(TAG, "Service connected");
+
+            // Enable the start button now that the service is bound.
+            btnStart.setEnabled(true);
             recordingService.setAmplitudeListener(amplitude ->
                     runOnUiThread(() -> waveView.updateAmplitude(amplitude))
             );
@@ -89,49 +92,170 @@ public class AudioRecordActivity extends AppCompatActivity {
         @Override
         public void onServiceDisconnected(ComponentName componentName) {
             isBound = false;
+            recordingService = null;
         }
     };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_audio_recording);
+        setContentView(R.layout.activity_audio_record);
 
-        waveView = findViewById(R.id.waveView);
-        btnStart = findViewById(R.id.btnStart);
-        btnPauseResume = findViewById(R.id.btnPauseResume);
-        btnStop = findViewById(R.id.btnStop);
-        btnAddNote = findViewById(R.id.btnAddNote);
-        notesContainer = findViewById(R.id.notesContainer);
-        timerTextView = findViewById(R.id.timerTextView);
-        recordingIndicator = findViewById(R.id.recordingIndicator);
-        recordingStatusText = findViewById(R.id.recordingStatusText);
-
+        // Initialize views
+        initViews();
         checkAudioPermission();
+        setupNotesRecyclerView();
+        setupBackPressHandler();
+        setupButtonListeners();
 
         // Generate an AES key for this session (using HIPAAKeyManager)
         try {
-            sessionKey = HIPAAKeyManager.getOrCreateKey();
+            sessionKey = HIPAAKeyManager.getOrCreateKey(); // TODO: use to verify in record functions later
         } catch (Exception e) {
             e.printStackTrace();
             Toast.makeText(this, "Failed to generate encryption key", Toast.LENGTH_LONG).show();
             finish();
         }
 
+        btnStart.setEnabled(false);
+
         // Bind/start the recording service
         Intent intent = new Intent(this, RecordingService.class);
         startService(intent); // keep service alive
         bindService(intent, serviceConnection, BIND_AUTO_CREATE);
 
-        // Set up button listeners
+    }
 
-        btnStart.setOnClickListener(v -> {
-            recordingService.startRecording();
-            startRecordingIndicator();
-            recordingStartTime = SystemClock.elapsedRealtime();
-            startTimer();
-            showConsentDialog();
-        });
+    private void initViews() {
+        waveView = findViewById(R.id.waveView);
+        btnStart = findViewById(R.id.btnStart);
+        btnPauseResume = findViewById(R.id.btnPauseResume);
+        btnStop = findViewById(R.id.btnStop);
+        btnAddNote = findViewById(R.id.btnAddNote);
+        timerTextView = findViewById(R.id.timerTextView);
+        recordingIndicator = findViewById(R.id.recordingIndicator);
+        recordingStatusText = findViewById(R.id.recordingStatusText);
+
+        rvNotes = findViewById(R.id.rvNotes);
+    }
+
+    private void setupNotesRecyclerView() {
+        // Only setup if RecyclerView exists
+        if (rvNotes != null) {
+            noteCardAdapter = new NoteCardAdapter(noteCards, this::showEditNoteDialog);
+            rvNotes.setLayoutManager(new LinearLayoutManager(this));
+            rvNotes.setAdapter(noteCardAdapter);
+        }
+    }
+
+    private void showAddNoteDialog() {
+        View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_add_note, null);
+        EditText etNote = dialogView.findViewById(R.id.etNote);
+        CheckBox cbTimestamp = dialogView.findViewById(R.id.cbTimestamp);
+
+        // Default to checked for timestamp in recording mode
+        cbTimestamp.setChecked(true);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Add Note")
+                .setView(dialogView)
+                .setPositiveButton("Save", (dialogInterface, i) -> {
+                    String noteText = etNote.getText().toString().trim();
+                    if (!noteText.isEmpty()) {
+                        if (cbTimestamp.isChecked()) {
+                            // Calculate timestamp relative to recording start
+                            long elapsedMs = System.currentTimeMillis() - recordingStartTime;
+                            int elapsedSec = (int) (elapsedMs / 1000);
+                            String timestamp = String.format(Locale.getDefault(),
+                                    "%02d:%02d", elapsedSec / 60, elapsedSec % 60);
+
+                            // This is a new note
+                            noteCards.add(new NoteCard(
+                                    "Note [" + timestamp + "]",
+                                    timestamp,
+                                    noteText,
+                                    noteCards.size()));
+
+                        } else {
+                            noteCards.add(new NoteCard(
+                                    "Note",
+                                    "",
+                                    noteText,
+                                    noteCards.size()));
+
+                        }
+
+                        // Update the RecyclerView
+                        if (noteCardAdapter != null) {
+                            noteCardAdapter.notifyDataSetChanged();
+                        }
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .create();
+
+        dialog.show();
+
+    }
+
+
+
+//    private void showEditNoteDialog(NoteCard noteCard) {
+//        showNoteDialog(noteCard.getTitle(), noteCard.getContent());
+//    }
+
+    private void showEditNoteDialog(NoteCard noteCard) {
+        String title = noteCard.getTitle();
+        String content = noteCard.getContent();
+        String timestamp = noteCard.getTimestamp();
+        View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_add_note, null);
+        EditText etNote = dialogView.findViewById(R.id.etNote);
+        dialogView.findViewById(R.id.cbTimestamp).setVisibility(View.GONE);
+
+        // Pre-fill with existing content
+        etNote.setText(content);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Edit Note")
+                .setView(dialogView)
+                .setPositiveButton("Save", (dialogInterface, i) -> {
+                    String noteText = etNote.getText().toString().trim();
+                    if (!noteText.isEmpty()) {
+                        // We're editing an existing note
+                        noteCards.set(noteCard.getIndex(), new NoteCard(
+                                title,
+                                timestamp,
+                                noteText,
+                                noteCard.getIndex()));
+
+
+                        // Update the RecyclerView
+                        if (noteCardAdapter != null) {
+                            noteCardAdapter.notifyDataSetChanged();
+                        }
+                    }
+                })
+                .setNeutralButton("Delete", (dialogInterface, i) -> {
+                    // Remove by index
+                    noteCards.remove(noteCard.getIndex());
+
+                    for(int idx = 0; idx < noteCards.size(); idx++) {
+                        noteCards.get(idx).setIndex(idx);
+                    }
+
+                    // Update the RecyclerView
+                    if (noteCardAdapter != null) {
+                        noteCardAdapter.notifyDataSetChanged();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .create();
+
+        dialog.show();
+    }
+
+    private void setupButtonListeners() {
+        btnStart.setOnClickListener(v -> startRecording());
 
         btnPauseResume.setOnClickListener(v -> {
             if (!isBound) return;
@@ -157,6 +281,20 @@ public class AudioRecordActivity extends AppCompatActivity {
         // Button to add a note during recording
         btnAddNote.setOnClickListener(v -> showAddNoteDialog());
     }
+
+
+    private void startRecording(){
+        checkAudioPermission();
+        Log.d(TAG, "startRecording: recording service is null: " + (recordingService == null));
+        Log.d(TAG, "startRecording: isRecording: " + isRecording);
+
+
+        if (recordingService != null && !isRecording) {
+            showConsentDialog();
+        }
+    }
+
+
 
     private void startTimer() {
         elapsedTimeMillis = 0;
@@ -277,14 +415,23 @@ public class AudioRecordActivity extends AppCompatActivity {
     // Show a consent dialog before starting the recording
     private void showConsentDialog() {
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Patient Consent")
-                .setMessage("Please ask the patient to state their name, today's date, and confirm consent for recording. Tap 'Begin Recording' once done.")
+                .setTitle("Instructions & Patient Consent")
+                .setMessage("At the beginning of the recording, Please follow the instructions below:\n\n" +
+                        "1 - Be sure to be the first to speak when the recording starts.\n\n" +
+                        "2 - Ask the patient to state their name, today's date, and confirm consent for recording.\n\n" +
+                        "Tap 'Begin Recording' when ready and follow the instructions.")
                 .setPositiveButton("Begin Recording", (dialogInterface, which) -> {
                     if (isBound) {
                         btnStart.setEnabled(false);
                         btnPauseResume.setEnabled(true);
                         btnStop.setEnabled(true);
                         btnAddNote.setEnabled(true);
+
+                        recordingService.startRecording();
+                        isRecording = true;
+                        recordingStartTime = System.currentTimeMillis();
+                        startRecordingIndicator();
+                        startTimer();
 
                     }
                 })
@@ -297,8 +444,10 @@ public class AudioRecordActivity extends AppCompatActivity {
     // Show confirmation dialog when stopping the recording
     private void showStopConfirmationDialog() {
         new AlertDialog.Builder(this)
-                .setTitle("Stop Recording")
-                .setMessage("Are you sure you want to stop the recording?")
+                .setTitle("Finish Session & Stop Recording")
+                .setMessage("This will halt the session and stop recording.\n" +
+                        "You will be moved to a final review section to send the session to be analyzed.\n\n" +
+                        "Finish session and move to session submission?")
                 .setPositiveButton("Yes", (dialog, which) -> {
                     if (isBound && recordingService.isRecording()) {
                         recordingService.stopRecording();
@@ -322,126 +471,155 @@ public class AudioRecordActivity extends AppCompatActivity {
                 .show();
     }
 
-    // Transition to SendActivity, passing the audio file path and the list of notes.
     private void goToSendActivity() {
-        File rawFile = recordingService.getRawRecordingFile();
-        if (rawFile != null && rawFile.exists()) {
-            Intent intent = new Intent(AudioRecordActivity.this, SendActivity.class);
-            intent.putExtra("audioFilePath", rawFile.getAbsolutePath());
-            // Pass notesList (must be serializable)
-            intent.putExtra("notesList", notesList);
-            startActivity(intent);
-            finish();
-        } else {
-            Toast.makeText(this, "No recording file found", Toast.LENGTH_LONG).show();
+        if (recordingService == null || recordingService.getRawRecordingFile() == null) {
+            showErrorDialog("Recording failed", "No audio file was created.");
+            return;
         }
+
+//        // Combine all notes into a single string for backward compatibility
+//        StringBuilder notesBuilder = new StringBuilder();
+//        for (NoteCard card : noteCards) {
+//            notesBuilder.append(card.stringHashCode()).append(":");
+//        }
+
+        Intent intent = new Intent(this, SendActivity.class);
+        intent.putExtra("audioFilePath", recordingService.getRawRecordingFile().getAbsolutePath());
+        intent.putExtra("notes", (ArrayList<NoteCard>) noteCards);
+        startActivity(intent);
+        finish(); // Close this activity
     }
 
-    // Display a dialog to add a new note during the recording
-    private void showAddNoteDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Add Note");
+    private void showErrorDialog(String title, String message) {
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton("OK", null)
+                .show();
+    }
 
-        // Inflate a custom view containing an EditText and a CheckBox
-        View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_add_note, null);
-        EditText etNote = dialogView.findViewById(R.id.etNote);
-        CheckBox cbTimestamp = dialogView.findViewById(R.id.cbTimestamp);
-        builder.setView(dialogView);
 
-        builder.setPositiveButton("Add", (dialog, which) -> {
-            String noteText = etNote.getText().toString().trim();
-            if (noteText.isEmpty()) {
-                Toast.makeText(AudioRecordActivity.this, "Note cannot be empty", Toast.LENGTH_SHORT).show();
-                return;
+//    private void showNoteDialog(String title, String content) {
+//        View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_add_note, null);
+//        EditText etNote = dialogView.findViewById(R.id.etNote);
+//        CheckBox cbTimestamp = dialogView.findViewById(R.id.cbTimestamp);
+//
+//        // Pre-fill with existing content if editing
+//        etNote.setText(content);
+//
+//        // Default to checked for timestamp in recording mode
+//        cbTimestamp.setChecked(true);
+//
+//        AlertDialog dialog = new AlertDialog.Builder(this)
+//                .setTitle(content.isEmpty() ? "Add Note" : "Edit Note")
+//                .setView(dialogView)
+//                .setPositiveButton("Save", (dialogInterface, i) -> {
+//                    String noteText = etNote.getText().toString().trim();
+//                    if (!noteText.isEmpty()) {
+//                        if (cbTimestamp.isChecked()) {
+//                            // Calculate timestamp relative to recording start
+//                            long elapsedMs = System.currentTimeMillis() - recordingStartTime;
+//                            int elapsedSec = (int) (elapsedMs / 1000);
+//                            String timestamp = String.format(Locale.getDefault(),
+//                                    "%02d:%02d", elapsedSec / 60, elapsedSec % 60);
+//
+//                            if (title.isEmpty()) {
+//                                // This is a new note
+//                                noteCards.add(new NoteCard("Note [" + timestamp + "]", timestamp, noteText));
+//                            } else {
+//                                // We're editing an existing note
+//                                for (int index = 0; index < noteCards.size(); index++) {
+//                                    NoteCard card = noteCards.get(index);
+//                                    if (card.getTitle().equals(title) && card.getContent().equals(content)) {
+//                                        // Keep original title/timestamp when editing
+//                                        noteCards.set(index, new NoteCard(title, null, noteText));
+//                                        break;
+//                                    }
+//                                }
+//                            }
+//                        } else {
+//                            if (title.isEmpty()) {
+//                                // New note without timestamp
+//                                noteCards.add(new NoteCard("Note", null, noteText));
+//                            } else {
+//                                // Editing existing note
+//                                for (int index = 0; index < noteCards.size(); index++) {
+//                                    NoteCard card = noteCards.get(index);
+//                                    if (card.getTitle().equals(title) && card.getContent().equals(content)) {
+//                                        noteCards.set(index, new NoteCard(title, null, noteText));
+//                                        break;
+//                                    }
+//                                }
+//                            }
+//                        }
+//
+//                        // Update the RecyclerView
+//                        if (noteCardAdapter != null) {
+//                            noteCardAdapter.notifyDataSetChanged();
+//                        }
+//                    }
+//                })
+//                .setNegativeButton("Cancel", null)
+//                .create();
+//
+//        dialog.show();
+//    }
+//
+//    private void updateUIBasedOnRecordingState() {
+//        if (isBound) {
+//            if (recordingService.isRecording()) {
+//                btnStart.setVisibility(View.GONE);
+//                btnPauseResume.setVisibility(View.VISIBLE);
+//                btnStop.setVisibility(View.VISIBLE);
+//                if (btnAddNote != null) {
+//                    btnAddNote.setVisibility(View.VISIBLE);
+//                }
+//
+//                if (recordingService.isPaused()) {
+//                    btnPauseResume.setText("Resume");
+//                    recordingStatusText.setText("Status: Paused");
+//                } else {
+//                    btnPauseResume.setText("Pause");
+//                    recordingStatusText.setText("Status: Recording");
+//                }
+//
+//                currentRecordingPath = recordingService.getRawRecordingFile().getAbsolutePath();
+//            } else {
+//                btnStart.setVisibility(View.VISIBLE);
+//                btnPauseResume.setVisibility(View.GONE);
+//                btnStart.setVisibility(View.GONE);
+//                if (btnAddNote != null) {
+//                    btnAddNote.setVisibility(View.GONE);
+//                }
+//
+//                recordingStatusText.setText("Status: Not Recording");
+//            }
+//        }
+//    }
+
+    private void setupBackPressHandler() {
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (isRecording) {
+                    new AlertDialog.Builder(AudioRecordActivity.this)
+                            .setTitle("Cancel Recording")
+                            .setMessage("Are you sure you want to cancel? All recording data will be lost.")
+                            .setPositiveButton("Yes", (dialog, which) -> {
+                                if (recordingService != null) {
+                                    recordingService.stopRecording();
+                                }
+                                finish();
+                            })
+                            .setNegativeButton("No", null)
+                            .show();
+                } else {
+                    finish();
+                }
             }
-            String title;
-            if (cbTimestamp.isChecked() && recordingStartTime > 0) {
-                long elapsed = SystemClock.elapsedRealtime() - recordingStartTime;
-                title = formatElapsedTime(elapsed);
-            } else {
-                title = "Note";
-            }
-            Note note = new Note(title, noteText);
-            addNote(note);
         });
-
-        builder.setNegativeButton("Cancel", null);
-        builder.show();
     }
 
-    // Helper to add a note to the list and update UI (notes are added in order)
-    private void addNote(Note note) {
-        notesList.add(note);
-        // Create a new note card view and add it to the container
-        View noteCard = createNoteCard(note, notesList.size() - 1);
-        notesContainer.addView(noteCard);
-    }
-
-    // Create a view representing a note card
-    // index is the position in the notesList, used for editing reference.
-    private View createNoteCard(Note note, int index) {
-        // Inflate a simple layout for a note card (you need to create dialog_note_card.xml in your layouts)
-        View cardView = LayoutInflater.from(this).inflate(R.layout.item_note_card, notesContainer, false);
-        TextView tvTitle = cardView.findViewById(R.id.titleTextView);
-        TextView tvContent = cardView.findViewById(R.id.descriptionTextView);
-        Button btnEdit = cardView.findViewById(R.id.editButton);
-
-        tvTitle.setText(note.title);
-        tvContent.setText(note.content);
-
-        // On edit, show an edit dialog
-        btnEdit.setOnClickListener(v -> showEditNoteDialog(note, index));
-        return cardView;
-    }
-
-    // Show a dialog to edit an existing note; also allow deletion.
-    private void showEditNoteDialog(Note note, int index) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Edit Note");
-
-        View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_add_note, null);
-        EditText etNote = dialogView.findViewById(R.id.etNote);
-        CheckBox cbTimestamp = dialogView.findViewById(R.id.cbTimestamp);
-
-        // Pre-fill the note text
-        etNote.setText(note.content);
-        // If the note title is not "Note" (or "Summary"), assume it’s a timestamp.
-        cbTimestamp.setChecked(!note.title.equals("Note") && !note.title.equals("Summary"));
-
-        builder.setView(dialogView);
-        builder.setPositiveButton("Save", (dialog, which) -> {
-            String updatedText = etNote.getText().toString().trim();
-            if (updatedText.isEmpty()) {
-                Toast.makeText(AudioRecordActivity.this, "Note cannot be empty", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            note.content = updatedText;
-            if (cbTimestamp.isChecked() && recordingStartTime > 0) {
-                // Update timestamp to current elapsed time
-                long elapsed = SystemClock.elapsedRealtime() - recordingStartTime;
-                note.title = formatElapsedTime(elapsed);
-            } else if (!cbTimestamp.isChecked() && !note.title.equals("Summary")) {
-                note.title = "Note";
-            }
-            // Refresh the notes container UI (for simplicity, rebuild all cards)
-            refreshNotesUI();
-        });
-        builder.setNeutralButton("Delete", (dialog, which) -> {
-            notesList.remove(index);
-            refreshNotesUI();
-        });
-        builder.setNegativeButton("Cancel", null);
-        builder.show();
-    }
-
-    // Rebuilds the entire notes container UI.
-    private void refreshNotesUI() {
-        notesContainer.removeAllViews();
-        for (int i = 0; i < notesList.size(); i++) {
-            View noteCard = createNoteCard(notesList.get(i), i);
-            notesContainer.addView(noteCard);
-        }
-    }
 
     // Utility: Format elapsed time (milliseconds) into mm:ss format.
     private String formatElapsedTime(long elapsedMillis) {

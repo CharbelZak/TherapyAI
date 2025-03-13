@@ -14,11 +14,20 @@ public interface CardDao {
     @Query("SELECT * FROM cards")
     List<CardItem> getAllCards();
 
+    @Query("SELECT * FROM cards WHERE category = :category")
+    List<CardItem> getCardsByCategory(String category);
+
+    @Query("SELECT * FROM cards WHERE title = :title LIMIT 1")
+    CardItem getCardByTitle(String title);
+
     @Insert
     void insertAll(CardItem... cards);
 
+    @Insert
+    void insertCard(CardItem cardItem);
+
     @Update
-    void update(CardItem cardItem);
+    void updateCard(CardItem card);
 
     @Query("DELETE FROM cards WHERE id = :id")
     void deleteById(int id);

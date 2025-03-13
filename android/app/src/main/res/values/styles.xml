@@ -30,10 +30,15 @@
         <item name="android:windowSoftInputMode">stateHidden|adjustResize</item>
     </style>
 
-    <style name="CustomCategoryButtonStyle" parent="Widget.MaterialComponents.Button">
-        <item name="backgroundTint">?attr/colorGrayBtn</item>
-        <item name="android:state_pressed">?attr/colorSelectedGrayBtn</item>
-        <item name="android:textColor">?attr/colorOnGrayBtnText</item>
+    <style name="CustomCategoryButtonStyle" parent="Widget.MaterialComponents.Button.OutlinedButton">
+        <item name="backgroundTint">?attr/colorCategoryBtn</item>
+        <item name="strokeColor">@android:color/transparent</item>
+        <item name="android:textColor">?attr/colorOnCategoryBtnText</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">32dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:elevation">0dp</item>
     </style>
 
     <array name="rainbow">

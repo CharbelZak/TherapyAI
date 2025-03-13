@@ -3,6 +3,7 @@ package com.example.therapyai.ui.fragments.therapist;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Resources;
+import android.graphics.Typeface;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -63,31 +64,35 @@ public class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.Catego
     public void onBindViewHolder(@NonNull CategoryViewHolder holder, int position) {
         CategoryItem item = categoryItems.get(position);
         holder.categoryBtn.setText(item.getName());
+
+        // Get the colors from your theme attributes
         TypedValue typedValue = new TypedValue();
         Resources.Theme theme = context.getTheme();
-        theme.resolveAttribute(R.attr.colorGrayBtn, typedValue, true);
-        @ColorInt int colorGreyBtn = typedValue.data;
-        theme.resolveAttribute(R.attr.colorSelectedGrayBtn, typedValue, true);
-        @ColorInt int colorSelectedGreyBtn = typedValue.data;
-        theme.resolveAttribute(R.attr.colorOnGrayBtnText, typedValue, true);
-        @ColorInt int colorOnGreyBtnText = typedValue.data;
+        theme.resolveAttribute(R.attr.colorCategoryBtn, typedValue, true);
+        @ColorInt int colorCategoryBtn = typedValue.data;
+        theme.resolveAttribute(R.attr.colorSelectedCategoryBtn, typedValue, true);
+        @ColorInt int colorSelectedCategoryBtn = typedValue.data;
+        theme.resolveAttribute(R.attr.colorOnCategoryBtnText, typedValue, true);
+        @ColorInt int colorOnCategoryBtnText = typedValue.data;
 
         if (item.isSelected()) {
-            // For MaterialButton: setBackgroundTintList expects a ColorStateList
-            holder.categoryBtn.setBackgroundTintList(ColorStateList.valueOf(colorSelectedGreyBtn));
-            holder.categoryBtn.setTextColor(colorOnGreyBtnText);
+            // Selected state - green background (like WhatsApp)
+            holder.categoryBtn.setBackgroundTintList(ColorStateList.valueOf(colorSelectedCategoryBtn));
+            holder.categoryBtn.setTextColor(colorOnCategoryBtnText);
+            // Optional: make the text bold when selected
+            holder.categoryBtn.setTypeface(Typeface.DEFAULT_BOLD);
         } else {
-            holder.categoryBtn.setBackgroundTintList(ColorStateList.valueOf(colorGreyBtn));
-            holder.categoryBtn.setTextColor(colorOnGreyBtnText);
+            // Unselected state - subtle gray background
+            holder.categoryBtn.setBackgroundTintList(ColorStateList.valueOf(colorCategoryBtn));
+            holder.categoryBtn.setTextColor(colorOnCategoryBtnText);
+            holder.categoryBtn.setTypeface(Typeface.DEFAULT);
         }
 
-        // Click = select this category
+        // Click and long press handlers remain the same
         holder.categoryBtn.setOnClickListener(v -> {
-            // Notify listener so the Fragment can manage “single selection”
             listener.onCategorySelected(item.getName());
         });
 
-        // Long click = show dialog for edit/delete
         holder.categoryBtn.setOnLongClickListener(v -> {
             listener.onCategoryLongPressed(item.getName(), holder.getAdapterPosition());
             return true;

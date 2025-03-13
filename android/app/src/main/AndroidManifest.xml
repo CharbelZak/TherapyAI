@@ -105,9 +105,6 @@
             tools:replace="android:screenOrientation"/>
 
         <activity
-            android:name=".ui.sessions.defaultAudio.temporary"
-            android:exported="false" />
-        <activity
             android:name=".ui.sessions.FormActivity"
             android:parentActivityName=".ui.MainActivity">
         <meta-data
@@ -127,6 +124,9 @@
             android:name=".ui.sessions.defaultAudio.AudioRecordActivity"
             android:parentActivityName=".ui.MainActivity"
             android:exported="false" />
+        <service
+            android:name="com.example.therapyai.ui.sessions.defaultAudio.RecordingService"
+            android:exported="false"/>
         <activity
             android:name=".ui.sessions.defaultAudio.SendActivity"
             android:parentActivityName=".ui.MainActivity"

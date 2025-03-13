@@ -18,31 +18,16 @@ public class ScanQRActivity extends AppCompatActivity {
         initiateQRScan();
     }
 
-    // maybe use "CaptureActivity" approach from the library.
     private void initiateQRScan() {
-//        IntentIntegrator integrator = new IntentIntegrator(this);
-//        integrator.setDesiredBarcodeFormats(IntentIntegrator.QR_CODE);
-//        integrator.setPrompt("Scan a QR Code");
-//        integrator.setCameraId(0);  // Use a specific camera if needed
-//        integrator.setOrientationLocked(false);
-//        integrator.setBeepEnabled(false);
-//        integrator.setBarcodeImageEnabled(false);
-//        // Start scanning
-//        integrator.initiateScan();
-
-
         IntentIntegrator integrator = new IntentIntegrator(this);
         integrator.setCaptureActivity(com.journeyapps.barcodescanner.CaptureActivity.class);
         integrator.setDesiredBarcodeFormats(IntentIntegrator.QR_CODE);
-        integrator.setPrompt("Scan the QR code");
+        integrator.setPrompt("Scan the patient's QR code");
         integrator.setOrientationLocked(false);
         integrator.setBeepEnabled(false);
         integrator.initiateScan();
     }
 
-    /**
-     * This receives the result from the QR scanning camera.
-     */
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
@@ -50,14 +35,14 @@ public class ScanQRActivity extends AppCompatActivity {
             if (result.getContents() == null) {
                 // User pressed back or scanning failed
                 Toast.makeText(this, "No QR code found", Toast.LENGTH_SHORT).show();
+                setResult(RESULT_CANCELED);
                 finish();
             } else {
-                // We have the encrypted data
+                // We have the encrypted data, return it to the calling activity
                 String encryptedData = result.getContents();
-                // Go to a new Activity to handle passphrase input + decryption
-                Intent intent = new Intent(this, QRResultActivity.class);
-                intent.putExtra("ENCRYPTED_DATA", encryptedData);
-                startActivity(intent);
+                Intent resultIntent = new Intent();
+                resultIntent.putExtra("ENCRYPTED_DATA", encryptedData);
+                setResult(RESULT_OK, resultIntent);
                 finish();
             }
         } else {

@@ -37,9 +37,9 @@
 
         <!-- Navigation Bar -->
 
-        <item name="colorGrayBtn">@color/grayBtn_dark</item>
-        <item name="colorSelectedGrayBtn">@color/selectedGrayBtn_dark</item>
-        <item name="colorOnGrayBtnText">@color/onGrayBtn_dark</item>
+        <item name="colorCategoryBtn">@color/categoryBtn_dark</item>
+        <item name="colorSelectedCategoryBtn">@color/selectedCategoryBtn_dark</item>
+        <item name="colorOnCategoryBtnText">@color/onCategoryBtn_dark</item>
 
     </style>
 </resources>

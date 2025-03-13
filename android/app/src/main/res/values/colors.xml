@@ -154,9 +154,10 @@
     <color name="error_light">#e53935</color>
     <color name="on_error_light">#FFFFFFFF</color>
     <color name="warning_light">#ffc107</color>
-    <color name="grayBtn_light">#ffc107</color>
-    <color name="selectedGrayBtn_light">#AFD0E2</color>
-    <color name="onGrayBtn_light">#000000</color>
+
+    <color name="categoryBtn_light">#1F2E2E2E</color>
+    <color name="selectedCategoryBtn_light">#0F8C70</color>
+    <color name="onCategoryBtn_light">#1F2E2E2E</color>
 
     <color name="app_logo_background">#32A7D9</color>
 
@@ -172,9 +173,12 @@
     <color name="error_dark">#CF6679</color>
     <color name="on_error_dark">#FFFFFFFF</color>
     <color name="warning_dark">#E9CE46</color>
-    <color name="grayBtn_dark">#ffc107</color>
-    <color name="selectedGrayBtn_dark">#AFD0E2</color>
-    <color name="onGrayBtn_dark">#000000</color>
+
+    <color name="categoryBtn_dark">#1F38393A</color>
+    <color name="selectedCategoryBtn_dark">#0F8C70</color>
+    <color name="onCategoryBtn_dark">#FFFFFF</color>
+
+
 
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>

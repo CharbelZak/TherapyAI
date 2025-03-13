@@ -36,9 +36,9 @@
         <item name="colorOnSurface">@color/on_surface_light</item>
         <item name="colorSecondaryBackground">@color/secondaryBackground_light</item>
 
-        <item name="colorGrayBtn">@color/grayBtn_light</item>
-        <item name="colorSelectedGrayBtn">@color/selectedGrayBtn_light</item>
-        <item name="colorOnGrayBtnText">@color/onGrayBtn_light</item>
+        <item name="colorCategoryBtn">@color/categoryBtn_light</item>
+        <item name="colorSelectedCategoryBtn">@color/selectedCategoryBtn_light</item>
+        <item name="colorOnCategoryBtnText">@color/onCategoryBtn_light</item>
 
 
 

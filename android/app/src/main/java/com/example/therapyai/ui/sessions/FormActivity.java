@@ -1,51 +1,69 @@
 package com.example.therapyai.ui.sessions;
 
+import android.app.DatePickerDialog;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.Editable;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.DatePicker;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
+import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 
 import com.example.therapyai.R;
 import com.example.therapyai.ui.sessions.defaultAudio.AudioRecordActivity;
-import com.github.gcacace.signaturepad.views.SignaturePad;
+import com.example.therapyai.utils.AESUtil;
+import com.example.therapyai.utils.DateInputMask;
+import com.google.android.material.datepicker.MaterialDatePicker;
+import com.google.android.material.textfield.TextInputEditText;
+
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.Locale;
 
 public class FormActivity extends AppCompatActivity {
 
     private RadioGroup radioGroup;
-    private RadioButton radioYes, radioNo;
-    private LinearLayout layoutYes, layoutNo;
+    private RadioButton radioQrCode, radioManual;
+    private LinearLayout layoutQrCode, layoutManual;
 
-    // "Yes" fields
-    private EditText etPasscode;
+    // QR Code fields
+    private TextInputEditText etPasscode;
     private Button btnScanQr;
-    private boolean isQrScanned = false; // track if QR was successful
+    private TextView tvQrStatus;
+    private TextView tvPassCodeStatus;
+    private boolean isQrScanned = false;
+    private String encryptedQrData = null;
 
-    // "No" fields
-    private EditText etName, etAge;
+    // Manual Entry fields
+    private TextInputEditText etFirstName, etLastName, etPatientId, etDateOfBirth;
     private CheckBox checkboxAccept;
-    private SignaturePad signaturePad; // if using the library
-    private Button btnClearSignature;
 
     // Common
     private Button btnStartSession;
 
-    // TODO: set to valid values, passed from SessionActivity
-    // TODO: add note adding / taking option, display taken notes
-    //       for relevant sessions
+    // Activity Result Launcher for QR scanning
+    private ActivityResultLauncher<Intent> qrScanLauncher;
+
+    // Extra keys
     public static final String EXTRA_TITLE = "extra_title";
     public static final String EXTRA_DESCRIPTION = "extra_description";
+    public static final String EXTRA_PATIENT_DATA = "extra_patient_data";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -63,56 +81,87 @@ public class FormActivity extends AppCompatActivity {
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         }
 
+        // Register QR scan result handler
+        registerQrScanResultHandler();
 
+        // Initialize UI references
+        initViews();
 
-        // Init references
+        // Set up the form listeners
+        setupListeners();
+
+        // Initial state (no selection)
+        updateStartSessionButton();
+    }
+
+    private void registerQrScanResultHandler() {
+        qrScanLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                        // Get the encrypted data from QR scan
+                        encryptedQrData = result.getData().getStringExtra("ENCRYPTED_DATA");
+                        if (encryptedQrData != null && !encryptedQrData.isEmpty()) {
+                            isQrScanned = true;
+                            tvQrStatus.setText("✓ QR code scanned successfully");
+                            tvQrStatus.setVisibility(View.VISIBLE);
+                            updateStartSessionButton();
+                        } else {
+                            Toast.makeText(this, "Failed to get data from QR code", Toast.LENGTH_SHORT).show();
+                        }
+                    } else {
+                        Toast.makeText(this, "QR scan cancelled or failed", Toast.LENGTH_SHORT).show();
+                    }
+                }
+        );
+    }
+
+    private void initViews() {
+        // Radio options
         radioGroup = findViewById(R.id.radioGroup);
-        radioYes = findViewById(R.id.radioYes);
-        radioNo = findViewById(R.id.radioNo);
+        radioQrCode = findViewById(R.id.radioQrCode);
+        radioManual = findViewById(R.id.radioManual);
 
-        layoutYes = findViewById(R.id.layoutYes);
-        layoutNo = findViewById(R.id.layoutNo);
+        // Layouts
+        layoutQrCode = findViewById(R.id.layoutQrCode);
+        layoutManual = findViewById(R.id.layoutManual);
 
+        // QR Code fields
         etPasscode = findViewById(R.id.etPasscode);
         btnScanQr = findViewById(R.id.btnScanQr);
+        tvQrStatus = findViewById(R.id.tvQrStatus);
+        tvPassCodeStatus = findViewById(R.id.tvPassCodeStatus);
 
-        etName = findViewById(R.id.etName);
-        etAge = findViewById(R.id.etAge);
+        // Manual entry fields
+        etFirstName = findViewById(R.id.etFirstName);
+        etLastName = findViewById(R.id.etLastName);
+        etDateOfBirth = findViewById(R.id.etDateOfBirth);
+        etPatientId = findViewById(R.id.etPatientId);
         checkboxAccept = findViewById(R.id.checkboxAccept);
 
-        signaturePad = findViewById(R.id.signature_pad);
-        signaturePad.setSaveEnabled(false);
-
-        btnClearSignature = findViewById(R.id.btnClearSignature);
-
+        // Common
         btnStartSession = findViewById(R.id.btnStartSession);
-
-        // Preselect "Yes" as stated, so we set it checked
-        radioYes.setChecked(true);
-        layoutYes.setVisibility(View.VISIBLE);
-        layoutNo.setVisibility(View.GONE);
-
-        // Listeners
-        setupListeners();
-        updateStartSessionButton(); // to handle initial enable/disable
     }
 
     private void setupListeners() {
         // Radio group: show/hide layouts
         radioGroup.setOnCheckedChangeListener((group, checkedId) -> {
-            if (checkedId == R.id.radioYes) {
-                layoutYes.setVisibility(View.VISIBLE);
-                layoutNo.setVisibility(View.GONE);
-                resetNoFields(); // clear out the "No" form fields if switching
-            } else {
-                layoutYes.setVisibility(View.GONE);
-                layoutNo.setVisibility(View.VISIBLE);
-                resetYesFields(); // clear out passcode, QR if switching
+            if (checkedId == R.id.radioQrCode) {
+                layoutQrCode.setVisibility(View.VISIBLE);
+                layoutManual.setVisibility(View.GONE);
+                resetManualFields();
+            } else if (checkedId == R.id.radioManual) {
+                layoutQrCode.setVisibility(View.GONE);
+                layoutManual.setVisibility(View.VISIBLE);
+                resetQrFields();
             }
             updateStartSessionButton();
         });
 
-        // Passcode input: enable "Scan QR" if 6 digits typed
+        // QR scan button
+        btnScanQr.setOnClickListener(v -> launchQrScanner());
+
+        // Passcode input listener
         etPasscode.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) { /* no-op */ }
@@ -120,126 +169,160 @@ public class FormActivity extends AppCompatActivity {
             public void onTextChanged(CharSequence s, int start, int before, int count) { /* no-op */ }
             @Override
             public void afterTextChanged(Editable s) {
-                if (s.length() == 6) {
-                    btnScanQr.setEnabled(true);
-                } else {
-                    btnScanQr.setEnabled(false);
-                }
                 updateStartSessionButton();
             }
         });
 
-        btnScanQr.setOnClickListener(v -> {
-            // Here you would launch a QR scanning activity / library TODO: migrate functionality
-            // If scanning is successful:
-            isQrScanned = true;
-            Toast.makeText(this, "QR Scanned Successfully!", Toast.LENGTH_SHORT).show();
-            updateStartSessionButton();
+        // Manual entry field watchers (simplified for brevity)
+        TextWatcher manualFieldWatcher = new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) { /* no-op */ }
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) { /* no-op */ }
+            @Override
+            public void afterTextChanged(Editable s) {
+                updateStartSessionButton();
+            }
+        };
+
+        etFirstName.addTextChangedListener(manualFieldWatcher);
+        etLastName.addTextChangedListener(manualFieldWatcher);
+        etPatientId.addTextChangedListener(manualFieldWatcher);
+
+        etDateOfBirth.setInputType(InputType.TYPE_CLASS_NUMBER);
+        etDateOfBirth.addTextChangedListener(new DateInputMask(etDateOfBirth));
+
+        etDateOfBirth.setOnFocusChangeListener((v, hasFocus) -> {
+            if (hasFocus) {
+                // If the field is completely empty, display "DD/MM/YYYY"
+                String currentText = etDateOfBirth.getText().toString().trim();
+                if (currentText.isEmpty()) {
+                    etDateOfBirth.setText("DD/MM/YYYY");
+                    // Optionally place the cursor at the start
+                    etDateOfBirth.setSelection(0);
+                }
+            }
         });
 
-        // "No" layout watchers
-        // watch text changes or check fields manually when user clicks Start
-        // For now, i didnt add watchers to every field, but we could do so
-        // similar to how we did for the passcode.
         checkboxAccept.setOnCheckedChangeListener((buttonView, isChecked) -> updateStartSessionButton());
 
-        // SignaturePad listeners (using gcacace library)
-        signaturePad.setOnSignedListener(new SignaturePad.OnSignedListener() {
-            @Override
-            public void onStartSigning() { }
-            @Override
-            public void onSigned() {
-                updateStartSessionButton();
-            }
-            @Override
-            public void onClear() {
-                updateStartSessionButton();
-            }
-        });
-
-        btnClearSignature.setOnClickListener(v -> {
-            signaturePad.clear();
-            updateStartSessionButton();
-        });
-
-        // Start Session
+        // Start Session button
         btnStartSession.setOnClickListener(v -> {
             if (isFormValid()) {
-                // Either do final checks or pass data, then start next activity
-                goToAudioRecordingActivity();
+                if (radioQrCode.isChecked()) {
+                    // Try to decrypt the QR code data with the entered passcode
+                    String passcode = etPasscode.getText().toString().trim();
+                    decryptAndProceed(encryptedQrData, passcode);
+                } else {
+                    // Manual entry - proceed directly
+                    proceedWithManualData();
+                }
             } else {
-                Toast.makeText(this, "Please complete all required steps!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Please complete all required fields", Toast.LENGTH_SHORT).show();
             }
         });
     }
 
-    private void resetYesFields() {
+    private void launchQrScanner() {
+        Intent intent = new Intent(this, ScanQRActivity.class);
+        qrScanLauncher.launch(intent);
+    }
+
+    private void decryptAndProceed(String encryptedData, String passcode) {
+        try {
+            String decryptedData = AESUtil.decrypt(encryptedData, passcode);
+            // If decryption succeeds, proceed with the decrypted data
+            proceedWithQrData(decryptedData);
+        } catch (Exception e) {
+            e.printStackTrace();
+            tvPassCodeStatus.setText("✗ PIN and QR code don't match");
+            tvPassCodeStatus.setVisibility(View.VISIBLE);
+            Toast.makeText(this, "Decryption failed. Invalid passcode or QR code.",
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void proceedWithQrData(String decryptedData) {
+        Intent intent = new Intent(this, AudioRecordActivity.class);
+        intent.putExtra(EXTRA_PATIENT_DATA, decryptedData);
+        startActivity(intent);
+        finish();
+    }
+
+    private void proceedWithManualData() {
+        String patientData = String.format("%s|%s|%s|%s",
+                etFirstName.getText().toString().trim(),
+                etLastName.getText().toString().trim(),
+                etDateOfBirth.getText().toString().trim(),
+                etPatientId.getText().toString().trim());
+
+        if (!checkboxAccept.isChecked()) {
+            Toast.makeText(this, "Please accept the terms and conditions", Toast.LENGTH_SHORT).show();
+        if (etPatientId.getText().toString().trim().length() != 9){
+            Toast.makeText(this, "Please enter a valid patient ID", Toast.LENGTH_SHORT).show();}
+        }
+        if (!etDateOfBirth.getText().toString().trim().matches("^[0-9/]+$"))
+        {
+            Toast.makeText(this, "Please enter a valid date of birth", Toast.LENGTH_SHORT).show();
+        }
+        if (etFirstName.getText().toString().trim().isEmpty() || etLastName.getText().toString().trim().isEmpty())
+        {
+            Toast.makeText(this, "Please enter a valid first and last name", Toast.LENGTH_SHORT).show();
+        }
+
+
+        Intent intent = new Intent(this, AudioRecordActivity.class);
+        intent.putExtra(EXTRA_PATIENT_DATA, patientData);
+        startActivity(intent);
+        finish();
+    }
+
+    private void resetQrFields() {
         etPasscode.setText("");
-        btnScanQr.setEnabled(false);
         isQrScanned = false;
-        signaturePad.setSaveEnabled(true);
+        encryptedQrData = null;
+        tvQrStatus.setVisibility(View.GONE);
+        tvPassCodeStatus.setVisibility(View.GONE);
     }
 
-    private void resetNoFields() {
-        etName.setText("");
-        etAge.setText("");
+    private void resetManualFields() {
+        etFirstName.setText("");
+        etLastName.setText("");
+        etDateOfBirth.setText("");
+        etPatientId.setText("");
         checkboxAccept.setChecked(false);
-        signaturePad.clear();
-        signaturePad.setSaveEnabled(false);
     }
 
-    /**
-     * Determines whether the "Start Session" button should be enabled.
-     * This is a quick check – if "Yes" is selected, we need 6-digit passcode and a successful QR scan.
-     * If "No" is selected, we need all required fields, disclaimers accepted, and signature captured.
-     */
     private void updateStartSessionButton() {
         btnStartSession.setEnabled(isFormValid());
     }
 
-    /**
-     * Checks validity of the form based on which radio button is selected.
-     */
     private boolean isFormValid() {
-        if (radioYes.isChecked()) {
-            // "Yes" path → passcode is 6 digits and QR scanned
-            String passcode = etPasscode.getText().toString().trim();
-            if (passcode.length() == 6 && isQrScanned) {
-                return true;
-            } else {
-                return false;
-            }
-        } else {
-            // "No" path → all fields filled, disclaimers accepted, signature captured
-            String name = etName.getText().toString().trim();
-            String age = etAge.getText().toString().trim();
-            boolean disclaimersAccepted = checkboxAccept.isChecked();
-
-            // Check signature: e.g. check if signaturePad is blank
-            boolean hasSignature = !signaturePad.isEmpty();
-
-            // minimal check
-            return !name.isEmpty()
-                    && !age.isEmpty()
-                    && disclaimersAccepted
-                    && hasSignature;
+        // First check if any option is selected
+        if (!radioQrCode.isChecked() && !radioManual.isChecked()) {
+            return false;
         }
-    }
 
-    private void goToAudioRecordingActivity() {
-        // Save or pass any relevant data from form
-        // Then start the AudioRecordActivity
-        Intent intent = new Intent(FormActivity.this, AudioRecordActivity.class);
-        startActivity(intent);
+        if (radioQrCode.isChecked()) {
+            // QR path: QR scanned and 6-digit passcode entered
+            return isQrScanned && etPasscode.getText().toString().trim().length() == 6;
+        } else {
+            // Manual path: all fields filled and checkbox accepted
+            return !etFirstName.getText().toString().trim().isEmpty()
+                    && !etLastName.getText().toString().trim().isEmpty()
+                    && !etDateOfBirth.getText().toString().trim().isEmpty()
+                    && !etPatientId.getText().toString().trim().isEmpty()
+                    && checkboxAccept.isChecked();
+        }
     }
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         if (item.getItemId() == android.R.id.home) {
-            onBackPressed();  // This will behave like the back button
+            onBackPressed();
             return true;
         }
         return super.onOptionsItemSelected(item);
     }
-}
 
+}

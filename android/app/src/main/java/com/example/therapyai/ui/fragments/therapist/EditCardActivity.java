@@ -9,6 +9,9 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 
 import com.example.therapyai.R;
+import com.example.therapyai.TherapyAIApp;
+import com.example.therapyai.data.local.db.AppDatabase;
+import com.example.therapyai.data.local.models.CardItem;
 
 public class EditCardActivity extends AppCompatActivity {
 
@@ -55,6 +58,20 @@ public class EditCardActivity extends AppCompatActivity {
         updateButton.setOnClickListener(v -> {
             String newTitle = titleEditText.getText().toString().trim();
             String newDesc = descEditText.getText().toString().trim();
+
+            // Don't update if title is empty
+            if (newTitle.isEmpty()) {
+                titleEditText.setError("Title is required");
+                return;
+            }
+            AppDatabase db = TherapyAIApp.getInstance().getDb();
+            // Get the original card and update it
+            CardItem updatedCard = db.cardDao().getCardByTitle(getIntent().getStringExtra("title"));
+            if (updatedCard != null) {
+                updatedCard.setTitle(newTitle);
+                updatedCard.setDescription(newDesc);
+                db.cardDao().updateCard(updatedCard);
+            }
 
             Intent data = new Intent();
             data.putExtra("position", position);

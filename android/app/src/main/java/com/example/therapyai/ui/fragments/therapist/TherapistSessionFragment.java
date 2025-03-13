@@ -109,17 +109,59 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
         setupItemTouchHelper();
 
 
-        // Add test items
-        cardAdapter.addItem(new CardItem("Default - Dialog",
-                                    "Regular dialog",
-                                    "All"));
-        cardAdapter.addItem(new CardItem("Recreation - Dialog",
-                                    "Dialog with special focus",
-                                    "All"));
-        cardAdapter.addItem(new CardItem("VR", "Description 3", "All"));
-        cardAdapter.addItem(new CardItem("Relax Session - Name", "Description 4", "All"));
+        // Load cards from database instead of adding test items
+        List<CardItem> savedCards = db.cardDao().getAllCards();
+        if (savedCards != null && !savedCards.isEmpty()) {
+            for (CardItem card : savedCards) {
+                cardAdapter.addItem(card);
+            }
+        } else {
+            // Add default cards only if none exist
+            cardAdapter.addItem(new CardItem("Default - Dialog", "Regular dialog", "All"));
+            cardAdapter.addItem(new CardItem("Recreation - Dialog", "Dialog with special focus", "All"));
+            cardAdapter.addItem(new CardItem("VR", "Description 3", "All"));
+            cardAdapter.addItem(new CardItem("Relax Session - Name", "Description 4", "All"));
 
+            // Save these default cards to the database
+            for (CardItem card : cardAdapter.getAllItems()) {
+                db.cardDao().insertCard(card);
+            }
+        }
     }
+
+//    private void setupCategoryRecyclerView(View view) {
+//        recyclerViewCategories = view.findViewById(R.id.categoryRecyclerView);
+//        recyclerViewCategories.setLayoutManager(
+//                new LinearLayoutManager(requireContext(),
+//                        LinearLayoutManager.HORIZONTAL,
+//                        false));
+//
+//        categoryAdapter = new CategoryAdapter(requireContext(), this);
+//        recyclerViewCategories.setAdapter(categoryAdapter);
+//
+//        categoryItemList = db.categoryDao().getNonDefaultCategories();
+//
+//        allCategoryItem = db.categoryDao().getDefaultAllCategory();
+//        allCategoryItem.setSelected(true);
+//
+//        addCategoryItem = db.categoryDao().getDefaultAddCategory();
+//
+//
+//        categoryItemList.add(0, allCategoryItem);
+//        categoryItemList.add(addCategoryItem);
+//
+//
+////        // test items
+////        categoryItemList.add(new CategoryItem("Dialog"));
+////        categoryItemList.add(new CategoryItem("VR"));
+////        categoryItemList.add(new CategoryItem("Special"));
+//
+//        Log.d("CategoryItemList", "allCategoryItem: " + allCategoryItem.getName());
+//        Log.d("CategoryItemList", "addCategoryItem: " + addCategoryItem.getName());
+//        Log.d("CategoryItemList", "categoryItemList: " + categoryItemList.toString());
+//
+//        categoryAdapter.setCategories(categoryItemList);
+//    }
 
     private void setupCategoryRecyclerView(View view) {
         recyclerViewCategories = view.findViewById(R.id.categoryRecyclerView);
@@ -131,26 +173,35 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
         categoryAdapter = new CategoryAdapter(requireContext(), this);
         recyclerViewCategories.setAdapter(categoryAdapter);
 
-        categoryItemList = db.categoryDao().getNonDefaultCategories();
+        // Get categories from database
+        categoryItemList = new ArrayList<>();
 
+        // First add the default "All" category which should always be first
         allCategoryItem = db.categoryDao().getDefaultAllCategory();
-        allCategoryItem.setSelected(true);
+        if (allCategoryItem == null) {
+            // Create it if it doesn't exist
+            allCategoryItem = new CategoryItem("All");
+            allCategoryItem.setSelected(true);
+            db.categoryDao().insertCategory(allCategoryItem);
+        } else {
+            allCategoryItem.setSelected(true);
+        }
+        categoryItemList.add(allCategoryItem);
 
+        // Then add all user-created categories
+        List<CategoryItem> userCategories = db.categoryDao().getNonDefaultCategories();
+        if (userCategories != null) {
+            categoryItemList.addAll(userCategories);
+        }
+
+        // Always add the "+" category at the end
         addCategoryItem = db.categoryDao().getDefaultAddCategory();
-
-
-        categoryItemList.add(0, allCategoryItem);
+        if (addCategoryItem == null) {
+            // Create it if it doesn't exist
+            addCategoryItem = new CategoryItem("+");
+            db.categoryDao().insertCategory(addCategoryItem);
+        }
         categoryItemList.add(addCategoryItem);
-
-
-//        // test items
-//        categoryItemList.add(new CategoryItem("Dialog"));
-//        categoryItemList.add(new CategoryItem("VR"));
-//        categoryItemList.add(new CategoryItem("Special"));
-
-        Log.d("CategoryItemList", "allCategoryItem: " + allCategoryItem.getName());
-        Log.d("CategoryItemList", "addCategoryItem: " + addCategoryItem.getName());
-        Log.d("CategoryItemList", "categoryItemList: " + categoryItemList.toString());
 
         categoryAdapter.setCategories(categoryItemList);
     }
@@ -608,7 +659,47 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
         showEditDeleteCategoryDialog(categoryName, position);
     }
 
+//    private void showEditDeleteCategoryDialog(String categoryName, int position) {
+//        new AlertDialog.Builder(requireContext())
+//                .setTitle("Edit/Delete Category")
+//                .setItems(new String[]{"Edit", "Delete"}, (dialog, which) -> {
+//                    switch (which) {
+//                        case 0: // Edit
+//                            showEditCategoryDialog(categoryName, position);
+//                            break;
+//                        case 1: // Delete
+//                            // If it's "All", maybe disallow
+//                            if ("All".equalsIgnoreCase(categoryName) || "+".equalsIgnoreCase(categoryName)) {
+//                                Toast.makeText(requireContext(),
+//                                        "Cannot delete 'All' category",
+//                                        Toast.LENGTH_SHORT).show();
+//                                return;
+//                            }
+//                            categoryItemList.remove(position);
+//                            categoryAdapter.setCategories(categoryItemList);
+//
+//                            // If user removed the selected category,
+//                            // fall back to "All"
+//                            if (selectedCategory.equalsIgnoreCase(categoryName)) {
+//                                selectedCategory = "All";
+//                                selectCategoryByName("All");
+//                            }
+//                            break;
+//                    }
+//                })
+//                .setNegativeButton("Cancel", null)
+//                .show();
+//    }
+
     private void showEditDeleteCategoryDialog(String categoryName, int position) {
+        // Don't allow operations on system categories
+        if ("All".equalsIgnoreCase(categoryName) || "+".equalsIgnoreCase(categoryName)) {
+            Toast.makeText(requireContext(),
+                    "Cannot modify system categories",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+
         new AlertDialog.Builder(requireContext())
                 .setTitle("Edit/Delete Category")
                 .setItems(new String[]{"Edit", "Delete"}, (dialog, which) -> {
@@ -617,21 +708,42 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
                             showEditCategoryDialog(categoryName, position);
                             break;
                         case 1: // Delete
-                            // If it's "All", maybe disallow
-                            if ("All".equalsIgnoreCase(categoryName) || "+".equalsIgnoreCase(categoryName)) {
-                                Toast.makeText(requireContext(),
-                                        "Cannot delete 'All' category",
-                                        Toast.LENGTH_SHORT).show();
-                                return;
-                            }
-                            categoryItemList.remove(position);
-                            categoryAdapter.setCategories(categoryItemList);
+                            // Get the category from database
+                            CategoryItem categoryToDelete = db.categoryDao().getCategoryByName(categoryName);
+                            if (categoryToDelete != null) {
+                                // Show confirmation dialog with warning about cards
+                                new AlertDialog.Builder(requireContext())
+                                        .setTitle("Delete Category")
+                                        .setMessage("This will move all cards in this category to 'All'. Continue?")
+                                        .setPositiveButton("Delete", (innerDialog, innerWhich) -> {
+                                            // Move all cards in this category to "All"
+                                            List<CardItem> cardsToUpdate = db.cardDao().getCardsByCategory(categoryName);
+                                            if (cardsToUpdate != null) {
+                                                for (CardItem card : cardsToUpdate) {
+                                                    card.setCategory("All");
+                                                    db.cardDao().updateCard(card);
+                                                }
+                                            }
 
-                            // If user removed the selected category,
-                            // fall back to "All"
-                            if (selectedCategory.equalsIgnoreCase(categoryName)) {
-                                selectedCategory = "All";
-                                selectCategoryByName("All");
+                                            // Delete from database
+                                            db.categoryDao().deleteCategory(categoryToDelete);
+
+                                            // Remove from UI list
+                                            categoryItemList.remove(position);
+                                            categoryAdapter.setCategories(categoryItemList);
+
+                                            // If user removed the selected category,
+                                            // fall back to "All"
+                                            if (selectedCategory.equalsIgnoreCase(categoryName)) {
+                                                selectedCategory = "All";
+                                                selectCategoryByName("All");
+                                            }
+
+                                            // Refresh card display
+                                            filterCards();
+                                        })
+                                        .setNegativeButton("Cancel", null)
+                                        .show();
                             }
                             break;
                     }
@@ -640,7 +752,40 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
                 .show();
     }
 
+//    private void showEditCategoryDialog(String oldName, int position) {
+//        final EditText input = new EditText(requireContext());
+//        input.setText(oldName);
+//
+//        new AlertDialog.Builder(requireContext())
+//                .setTitle("Edit Category")
+//                .setView(input)
+//                .setPositiveButton("Save", (dialog, which) -> {
+//                    String newName = input.getText().toString().trim();
+//                    if (!newName.isEmpty()) {
+//                        // rename in the list
+//                        categoryItemList.get(position).setName(newName);
+//
+//                        // if it was selected, update selectedCategory
+//                        if (selectedCategory.equalsIgnoreCase(oldName)) {
+//                            selectedCategory = newName;
+//                        }
+//
+//                        categoryAdapter.setCategories(categoryItemList);
+//                    }
+//                })
+//                .setNegativeButton("Cancel", null)
+//                .show();
+//    }
+
     private void showEditCategoryDialog(String oldName, int position) {
+        // Don't allow editing "All" or "+" categories
+        if ("All".equalsIgnoreCase(oldName) || "+".equalsIgnoreCase(oldName)) {
+            Toast.makeText(requireContext(),
+                    "Cannot edit system categories",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+
         final EditText input = new EditText(requireContext());
         input.setText(oldName);
 
@@ -650,15 +795,32 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
                 .setPositiveButton("Save", (dialog, which) -> {
                     String newName = input.getText().toString().trim();
                     if (!newName.isEmpty()) {
-                        // rename in the list
-                        categoryItemList.get(position).setName(newName);
+                        // Get the category from database
+                        CategoryItem categoryToUpdate = db.categoryDao().getCategoryByName(oldName);
+                        if (categoryToUpdate != null) {
+                            // Update in database
+                            categoryToUpdate.setName(newName);
+                            db.categoryDao().updateCategory(categoryToUpdate);
 
-                        // if it was selected, update selectedCategory
-                        if (selectedCategory.equalsIgnoreCase(oldName)) {
-                            selectedCategory = newName;
+                            // Update in the list
+                            categoryItemList.get(position).setName(newName);
+
+                            // If it was selected, update selectedCategory
+                            if (selectedCategory.equalsIgnoreCase(oldName)) {
+                                selectedCategory = newName;
+                            }
+
+                            // Also update all cards with this category
+                            List<CardItem> cardsToUpdate = db.cardDao().getCardsByCategory(oldName);
+                            if (cardsToUpdate != null) {
+                                for (CardItem card : cardsToUpdate) {
+                                    card.setCategory(newName);
+                                    db.cardDao().updateCard(card);
+                                }
+                            }
+
+                            categoryAdapter.setCategories(categoryItemList);
                         }
-
-                        categoryAdapter.setCategories(categoryItemList);
                     }
                 })
                 .setNegativeButton("Cancel", null)
@@ -672,6 +834,38 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
         categoryAdapter.notifyDataSetChanged();
         filterCards();
     }
+
+//    private void showAddCategoryDialog() {
+//        final EditText input = new EditText(requireContext());
+//        input.setHint("Category name");
+//
+//        new AlertDialog.Builder(requireContext())
+//                .setTitle("Add Category")
+//                .setView(input)
+//                .setPositiveButton("Add", (dialog, which) -> {
+//                    String newCat = input.getText().toString().trim();
+//                    if (!newCat.isEmpty()) {
+//                        // Check if category already exists
+//                        boolean exists = false;
+//                        for (CategoryItem cat : categoryItemList) {
+//                            if (cat.getName().equalsIgnoreCase(newCat)) {
+//                                exists = true;
+//                                break;
+//                            }
+//                        }
+//                        if (!exists) {
+//                            categoryItemList.add(new CategoryItem(newCat));
+//                            categoryAdapter.setCategories(categoryItemList);
+//                        } else {
+//                            Toast.makeText(requireContext(),
+//                                    "Category already exists",
+//                                    Toast.LENGTH_SHORT).show();
+//                        }
+//                    }
+//                })
+//                .setNegativeButton("Cancel", null)
+//                .show();
+//    }
 
     private void showAddCategoryDialog() {
         final EditText input = new EditText(requireContext());
@@ -692,7 +886,13 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
                             }
                         }
                         if (!exists) {
-                            categoryItemList.add(new CategoryItem(newCat));
+                            CategoryItem newCategory = new CategoryItem(newCat);
+
+                            // Insert into database
+                            db.categoryDao().insertCategory(newCategory);
+
+                            // Add to list before the "+" button
+                            categoryItemList.add(categoryItemList.size() - 1, newCategory);
                             categoryAdapter.setCategories(categoryItemList);
                         } else {
                             Toast.makeText(requireContext(),
@@ -710,6 +910,7 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
         requireContext().getTheme().resolveAttribute(attr, typedValue, true);
         return typedValue.data;
     }
+
 
 
 }

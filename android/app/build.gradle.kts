@@ -45,6 +45,7 @@ dependencies {
     implementation(libs.navigation.fragment)
     implementation(libs.navigation.ui)
     implementation(libs.core)
+    implementation(libs.input.mask.android)
 
     // ZXing barcode scanner
     implementation(libs.zxing.android.embedded)
