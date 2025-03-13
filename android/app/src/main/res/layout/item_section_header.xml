@@ -14,6 +14,7 @@
         android:textStyle="bold"
         android:textSize="18sp"
         android:layout_gravity="center_vertical"
+        android:textColor="?attr/colorOnPrimaryBackground"
         />
 
     <ProgressBar
@@ -27,10 +28,10 @@
         android:layout_marginStart="16dp" />
 
 <!--    horizontal line. E.g.:-->
-     <View
+    <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="@color/Gray"
-        android:layout_marginTop="4dp" />
+        android:layout_marginTop="18dp"
+        android:background="?attr/colorOnPrimaryBackground" />
 
 </LinearLayout>

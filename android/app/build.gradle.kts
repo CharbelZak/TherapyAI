@@ -54,6 +54,7 @@ dependencies {
     implementation(libs.room.runtime)
     implementation(libs.biometric)
     implementation(libs.annotations)
+    implementation(libs.firebase.messaging)
     annotationProcessor(libs.room.compiler)
 
     // api calls

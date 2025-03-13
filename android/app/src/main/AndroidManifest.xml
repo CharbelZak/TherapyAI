@@ -51,21 +51,6 @@
             android:name=".ui.browse.AccountActivity"
             android:parentActivityName=".ui.MainActivity"
             android:exported="false" />
-
-        <activity
-            android:name=".ui.browse.SettingsActivity"
-            android:parentActivityName=".ui.MainActivity"
-            android:exported="false" />
-
-<!--        <activity-->
-<!--            android:name=".browse.ThemeActivity"-->
-<!--            android:exported="true" />-->
-
-        <activity
-            android:name=".ui.browse.CalendarActivity"
-            android:parentActivityName=".ui.MainActivity"
-            android:exported="false" />
-
         <activity
             android:name=".ui.browse.InboxActivity"
             android:parentActivityName=".ui.MainActivity"

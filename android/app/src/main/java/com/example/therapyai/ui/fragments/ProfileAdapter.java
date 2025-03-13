@@ -97,7 +97,6 @@ public class ProfileAdapter extends RecyclerView.Adapter<ProfileAdapter.ProfileV
             tvProfileId = itemView.findViewById(R.id.tvProfileId);
             tvField1 = itemView.findViewById(R.id.tvField1);
             tvField2 = itemView.findViewById(R.id.tvField2);
-            tvField3 = itemView.findViewById(R.id.tvField3);
 
         }
     }

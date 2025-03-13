@@ -7,6 +7,7 @@ import com.example.therapyai.data.remote.models.LoginRequest;
 import com.example.therapyai.data.remote.models.LoginResponse;
 import com.example.therapyai.data.remote.models.PasswordChangeRequest;
 import com.example.therapyai.data.remote.models.PasswordResetResponse;
+import com.example.therapyai.data.remote.models.ProcessedDataEntry;
 import com.example.therapyai.data.remote.models.ProfileResponse;
 import com.example.therapyai.data.remote.models.DataEntryResponse;
 import com.example.therapyai.data.remote.models.RefreshTokenRequest;
@@ -38,6 +39,20 @@ public interface TherapyApiService { // TODO: replace with real endpoints
             @Header("Authorization") String token,
             @Query("query") String query);
 
+    @GET("data/pending")
+    Call<List<ProcessedDataEntry>> getPendingData(
+            @Header("Authorization") String token);
+
+    @GET("data/processed/{dataId}")
+    Call<ProcessedDataEntry> getProcessedDataDetails(
+            @Header("Authorization") String token,
+            @Path("dataId") String dataId);
+
+    @POST("data/processed/{dataId}/mark-viewed")
+    Call<Void> markDataAsViewed(
+            @Header("Authorization") String token,
+            @Path("dataId") String dataId);
+
 
     @POST("auth/change-password")
     Call<PasswordResetResponse> changePassword(
@@ -60,4 +75,9 @@ public interface TherapyApiService { // TODO: replace with real endpoints
     // Refresh endpoint
     @POST("auth/refresh")
     Call<RefreshTokenResponse> refreshToken(@Body RefreshTokenRequest request);
+
+    @POST("devices/register")
+    Call<Void> registerDevice(
+            @Header("Authorization") String token,
+            @Body DeviceRegistrationManager.DeviceRegistrationRequest request);
 }

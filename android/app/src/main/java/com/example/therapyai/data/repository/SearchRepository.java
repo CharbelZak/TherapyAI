@@ -54,7 +54,7 @@ public class SearchRepository {
             @Override
             public void onSuccess(List<ProfileResponse> result) {
                 List<Profile> profiles = convertToProfiles(result);
-                Log.d("SearchRepo", "profiles: " + profiles);
+//                Log.d("SearchRepo", "profiles: " + profiles);
                 Log.d("SearchRepo", "callback: " + callback);
                 Log.d("SearchRepo", "Size profiles: " + profiles.size());
                 callback.onProfilesFound(profiles);
@@ -72,7 +72,7 @@ public class SearchRepository {
             @Override
             public void onSuccess(List<DataEntryResponse> result) {
                 List<DataEntry> dataEntries = convertToDataEntries(result);
-                Log.d("SearchRepo", "dataEntries: " + dataEntries);
+//                Log.d("SearchRepo", "dataEntries: " + dataEntries);
                 Log.d("SearchRepo", "callback: " + callback);
                 Log.d("SearchRepo", "Size dataEntries: " + dataEntries.size());
                 callback.onDataEntriesFound(dataEntries);

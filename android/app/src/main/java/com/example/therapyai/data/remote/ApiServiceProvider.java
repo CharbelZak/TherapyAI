@@ -15,7 +15,7 @@ import retrofit2.converter.gson.GsonConverterFactory;
 public class ApiServiceProvider {
     private static TherapyApiService instance;       // Main service (with TokenAuthenticator)
     private static TherapyApiService authlessService; // For refresh calls only
-    private static final String BASE_URL = "https://api.myRealTherapyUrl.com/";
+    private static final String BASE_URL = "https://api.myRealTherapyUrl.com/"; // TODO: change
 
     public static synchronized TherapyApiService getInstance() {
         if (instance == null) {

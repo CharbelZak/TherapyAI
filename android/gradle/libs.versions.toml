@@ -23,6 +23,7 @@ roomRuntime = "2.6.1"
 zxingAndroidEmbedded = "4.3.0"
 biometric = "1.1.0"
 annotations = "15.0"
+firebaseMessaging = "24.1.0"
 
 [libraries]
 audiovisualization = { module = "com.cleveroad:audiovisualization", version.ref = "audiovisualization" }
@@ -51,6 +52,7 @@ room-runtime = { module = "androidx.room:room-runtime", version.ref = "roomRunti
 zxing-android-embedded = { module = "com.journeyapps:zxing-android-embedded", version.ref = "zxingAndroidEmbedded" }
 biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
 annotations = { group = "org.jetbrains", name = "annotations", version.ref = "annotations" }
+firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging", version.ref = "firebaseMessaging" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

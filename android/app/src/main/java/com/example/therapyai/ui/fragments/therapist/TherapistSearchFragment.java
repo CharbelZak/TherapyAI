@@ -118,7 +118,7 @@ public class TherapistSearchFragment extends Fragment {
         // Immediately show an initial UI with empty lists if you want
         updateUnifiedList();
 
-        // 1) Fetch profiles
+        // Fetch profiles
         searchRepository.performProfileSearch(query, new SearchRepository.ProfileSearchCallback() {
             @Override
             public void onProfilesFound(List<Profile> profiles) {
@@ -143,7 +143,7 @@ public class TherapistSearchFragment extends Fragment {
             }
         });
 
-        // 2) Fetch sessions
+        // Fetch sessions
         searchRepository.performDataEntrySearch(query, new SearchRepository.DataEntrySearchCallback() {
             @Override
             public void onDataEntriesFound(List<DataEntry> dataEntries) {
@@ -181,7 +181,7 @@ public class TherapistSearchFragment extends Fragment {
     private void updateUnifiedList() {
         List<SearchItem> newList = new ArrayList<>();
 
-        // 1) Profile Header
+        // Profile Header
         SearchItem profileHeader = new SearchItem(
                 SearchItem.TYPE_HEADER_PROFILES,
                 "Profiles",
@@ -189,12 +189,12 @@ public class TherapistSearchFragment extends Fragment {
         );
         newList.add(profileHeader);
 
-        // 2) Profile items
+        // Profile items
         for (Profile p : profilesList) {
             newList.add(new SearchItem(p));
         }
 
-        // 3) Sessions Header
+        // Sessions Header
         SearchItem sessionHeader = new SearchItem(
                 SearchItem.TYPE_HEADER_SESSIONS,
                 "Sessions",
@@ -202,7 +202,7 @@ public class TherapistSearchFragment extends Fragment {
         );
         newList.add(sessionHeader);
 
-        // 4) Session items
+        // Session items
         for (DataEntry d : sessionsList) {
             newList.add(new SearchItem(d));
         }
