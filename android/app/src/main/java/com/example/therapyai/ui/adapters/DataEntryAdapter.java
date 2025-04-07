@@ -1,13 +1,10 @@
-package com.example.therapyai.ui.fragments;
+package com.example.therapyai.ui.adapters;
 
 
 import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.CheckBox;
-import android.widget.ImageButton;
-import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -15,7 +12,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.therapyai.R;
 import com.example.therapyai.data.local.models.DataEntry;
-import com.example.therapyai.data.local.models.Profile;
 
 import java.util.ArrayList;
 import java.util.List;

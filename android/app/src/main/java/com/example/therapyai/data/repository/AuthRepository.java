@@ -83,7 +83,9 @@ public class AuthRepository {
         });
     }
 
-    private void loginToSessionManager(LoginResponse result, String email, String password) {
+    private void loginToSessionManager(LoginResponse result,
+                                       String email,
+                                       String password) {
         String userType = result.getUserType().toLowerCase();
         SessionManager.UserType sessionUserType = null;
         switch (userType) {
@@ -99,6 +101,7 @@ public class AuthRepository {
         SessionManager.getInstance().setLoginUser(
                 email,
                 result.getUserId(),
+                result.getDateOfBirth(),
                 password,
                 sessionUserType
         );

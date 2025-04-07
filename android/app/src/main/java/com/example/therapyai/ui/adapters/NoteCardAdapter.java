@@ -1,4 +1,4 @@
-package com.example.therapyai.ui.sessions.defaultAudio;
+package com.example.therapyai.ui.adapters;
 
 import android.view.LayoutInflater;
 import android.view.View;

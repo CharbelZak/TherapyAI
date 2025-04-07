@@ -4,6 +4,110 @@
     <string name="sign_in">sign in text</string>
     <string name="intro_text">some intro text</string>
 
+    <!-- General Buttons -->
+    <string name="button_ok">OK</string>
+    <string name="button_cancel">Cancel</string>
+    <string name="button_save">Save</string>
+    <string name="button_delete">Delete</string>
+    <string name="button_edit">Edit</string>
+    <string name="button_yes">Yes</string>
+    <string name="button_no">No</string>
+
+    <!-- activity_session_form.xml -->
+    <string name="label_patient_information">Patient Information</string>
+    <string name="question_patient_data_entry">How would you like to enter patient data?</string>
+    <string name="radio_scan_qr">Scan QR code</string>
+    <string name="radio_enter_manually">Enter manually</string>
+    <string name="button_scan_qr">Scan QR Code</string>
+    <string name="hint_passcode">Enter 6-digit passcode</string>
+    <string name="hint_first_name">First Name</string>
+    <string name="hint_last_name">Last Name</string>
+    <string name="hint_dob">Date of Birth</string>
+    <string name="hint_patient_id">Patient ID</string>
+    <string name="checkbox_confirm_info">I confirm this information is correct</string>
+    <string name="button_start_session">Start Session</string>
+    <string name="status_qr_scanned">QR Scanned Successfully!</string>
+    <string name="status_passcode_verified">Passcode Verified!</string>
+    <string name="status_passcode_incorrect">Incorrect Passcode.</string>
+
+
+    <!-- activity_audio_record.xml -->
+    <string name="status_ready_to_record">Ready to Record</string>
+    <string name="status_recording">Recording</string>
+    <string name="status_paused">Paused</string>
+    <string name="button_start">Start</string>
+    <string name="button_pause">Pause</string>
+    <string name="button_resume">Resume</string>
+    <string name="button_finish_session">Finish</string>
+    <string name="button_add_note">Add Note</string>
+    <string name="label_session_notes">Session Notes</string>
+    <string name="status_service_connecting">Connecting…</string>
+
+
+    <!-- activity_send.xml -->
+    <string name="header_review_session_notes">Review Session Notes</string>
+    <string name="button_add_summary">Add Summary</string>
+    <string name="button_delete_session">Delete Session</string>
+    <string name="button_submit_session">Submit Session</string>
+
+    <!-- Dialogs & Toasts (AudioRecordActivity) -->
+    <string name="toast_service_not_ready">Recording service not ready yet.</string>
+    <string name="toast_permission_required">Audio recording permission is required.</string>
+    <string name="toast_permission_granted">Audio permission granted.</string>
+    <string name="toast_permission_denied">Audio permission denied. Cannot record.</string>
+    <string name="toast_recording_start_failed">Failed to start recording.</string>
+    <string name="toast_service_disconnected">Recording service disconnected.</string>
+    <string name="dialog_title_add_note">Add Note</string>
+    <string name="dialog_title_edit_note">Edit Note</string>
+    <string name="dialog_title_consent">Instructions &amp; Patient Consent</string>
+    <string name="dialog_message_consent">At the beginning of the recording, please follow the instructions below:\n\n1 - Be sure to be the first to speak when the recording starts.\n\n2 - Ask the patient to state their name, today\'s date, and confirm consent for recording.\n\nTap \'Begin Recording\' when ready and follow the instructions.</string>
+    <string name="button_begin_recording">Begin Recording</string>
+    <string name="dialog_title_finish_session">Finish Session &amp; Stop Recording</string>
+    <string name="dialog_message_finish_session">This will halt the session and stop recording.\nYou will be moved to a final review section to send the session to be analyzed.\n\nFinish session and move to session submission?</string>
+    <string name="button_yes_finish">Yes, Finish</string>
+    <string name="button_no_cancel">No, Cancel</string>
+    <string name="dialog_title_error">Error</string>
+    <string name="error_service_unavailable_stop">Recording service unavailable. Cannot stop properly.</string>
+    <string name="error_no_audio_file">Recording stopped, but no audio file was saved. Session data lost.</string>
+    <string name="dialog_title_cancel_recording">Cancel Recording</string>
+    <string name="dialog_message_cancel_recording">Are you sure you want to cancel? The current recording and notes will be permanently lost.</string>
+    <string name="button_yes_cancel">Yes, Cancel</string>
+    <string name="button_no_keep_recording">No, Keep Recording</string>
+    <string name="note_title_timestamped">Note [%s]</string> <!-- %s is for the timestamp -->
+    <string name="note_title_generic">Note %d</string> <!-- %d is for the note number -->
+    <string name="label_add_timestamp">Include timestamp (%s)</string> <!-- Added for checkbox in dialog -->
+
+    <!-- Dialogs & Toasts (SendActivity) -->
+    <string name="error_invalid_data">Error: Invalid recording data received.</string>
+    <string name="error_no_data">Error: No recording data provided.</string>
+    <string name="dialog_title_add_summary">Add Summary</string>
+    <string name="dialog_title_delete_session">Delete Session</string>
+    <string name="dialog_message_delete_session">Are you sure you want to delete this session? The recording and all notes will be permanently lost. This cannot be undone.</string>
+    <string name="dialog_title_submit_session">Submit Session</string>
+    <string name="dialog_message_submit_session">Ready to submit this session for processing?</string>
+    <string name="warning_no_summary">Warning: No summary has been added.</string>
+    <string name="button_submit">Submit</string>
+    <string name="error_missing_data_upload">Cannot upload: essential recording data is missing.</string>
+    <string name="dialog_title_success">Success</string>
+    <string name="dialog_message_success_upload">Your session has been submitted successfully.</string>
+    <string name="dialog_title_upload_failed">Upload Failed</string>
+    <string name="error_check_connection">Please check your network connection and try again.</string>
+    <string name="dialog_title_cancel_submission">Discard Session?</string>
+    <string name="dialog_message_cancel_submission">Are you sure you want to discard this session? The recording and notes will be permanently lost.</string>
+    <string name="button_yes_discard">Yes, Discard</string>
+    <string name="button_no_stay">No, Stay</string>
+
+    <!-- Recording Repository -->
+    <string name="error_upload_file_missing_empty">Audio file not found or is empty.</string>
+    <string name="error_upload_encrypted_file_creation">Encrypted file was not created or is empty.</string>
+    <string name="error_upload_token_missing">User session token is missing. Cannot upload.</string>
+    <string name="error_upload_failed_prefix">Upload failed:</string> <!-- Used in code -->
+    <string name="error_upload_preparation_prefix">Error preparing upload:</string> <!-- Used in code -->
+
+    <!-- Note Card Adapter (Potential strings if needed) -->
+    <string name="content_description_edit_note">Edit Note</string>
+    <string name="content_description_delete_note">Delete Note</string>
+
     <!-- Welcome Screen-->
     <string name="login">Login</string>
     <string name="sign_up">sign up</string>

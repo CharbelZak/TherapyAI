@@ -24,6 +24,8 @@ zxingAndroidEmbedded = "4.3.0"
 biometric = "1.1.0"
 annotations = "15.0"
 firebaseMessaging = "24.1.0"
+swiperefreshlayout = "1.1.0"
+googleServicesPlugin = "4.4.1"
 
 [libraries]
 audiovisualization = { module = "com.cleveroad:audiovisualization", version.ref = "audiovisualization" }
@@ -53,7 +55,8 @@ zxing-android-embedded = { module = "com.journeyapps:zxing-android-embedded", ve
 biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
 annotations = { group = "org.jetbrains", name = "annotations", version.ref = "annotations" }
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging", version.ref = "firebaseMessaging" }
+swiperefreshlayout = { group = "androidx.swiperefreshlayout", name = "swiperefreshlayout", version.ref = "swiperefreshlayout" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
-
+googleGmsGoogleServices = { id = "com.google.gms.google-services", version.ref = "googleServicesPlugin" }

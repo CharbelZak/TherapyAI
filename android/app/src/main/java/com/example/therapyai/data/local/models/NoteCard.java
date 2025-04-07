@@ -3,6 +3,7 @@ package com.example.therapyai.data.local.models;
 import androidx.annotation.NonNull;
 
 import java.io.Serializable;
+import java.util.Objects;
 
 public class NoteCard implements Serializable {
     private static final long serialVersionUID = 1L;
@@ -55,11 +56,27 @@ public class NoteCard implements Serializable {
         return title + "," + timestamp + "," + content + "," + index;
     }
 
-    public NoteCard(String stringHashCode){
-        String[] noteCardArray = stringHashCode.split(",");
-        this.title = noteCardArray[0];
-        this.timestamp = noteCardArray[1];
-        this.content = noteCardArray[2];
-        this.index = Integer.parseInt(noteCardArray[3]);
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        NoteCard noteCard = (NoteCard) o;
+        return index == noteCard.index && Objects.equals(title, noteCard.title) && Objects.equals(timestamp, noteCard.timestamp) && Objects.equals(content, noteCard.content);
     }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(title, timestamp, content, index);
+    }
+
+    @Override
+    public String toString() {
+        return "NoteCard{" +
+                "title='" + title + '\'' +
+                ", timestamp='" + timestamp + '\'' +
+                ", content='" + content + '\'' +
+                ", index=" + index +
+                '}';
+    }
+
 }

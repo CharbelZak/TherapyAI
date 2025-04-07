@@ -2,22 +2,26 @@
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="16dp">
+    android:padding="16dp"
+    tools:context=".ui.sessions.defaultAudio.AudioRecordActivity">
 
-    <!-- Recording Status Indicator -->
+    <!-- Status and Timer Row -->
     <TextView
         android:id="@+id/recordingStatusText"
-        android:layout_width="wrap_content"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:text="Ready to Record"
+        android:text="@string/status_ready_to_record"
         android:textSize="16sp"
-        android:textColor="#757575"
+        android:textColor="?android:attr/textColorSecondary"
         app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toStartOf="@+id/timerContainer"
+        app:layout_constraintHorizontal_bias="0.0"
+        android:layout_marginEnd="16dp"/>
 
-    <!-- Timer with recording indicator dot -->
     <LinearLayout
         android:id="@+id/timerContainer"
         android:layout_width="wrap_content"
@@ -32,7 +36,8 @@
             android:layout_width="12dp"
             android:layout_height="12dp"
             android:background="@drawable/recording_indicator"
-            android:visibility="invisible" />
+            android:visibility="invisible"
+            tools:visibility="visible"/>
 
         <TextView
             android:id="@+id/timerTextView"
@@ -41,10 +46,11 @@
             android:text="00:00"
             android:textSize="20sp"
             android:textStyle="bold"
-            android:layout_marginStart="8dp" />
+            android:layout_marginStart="8dp"
+            android:textColor="?android:attr/textColorPrimary" />
     </LinearLayout>
 
-    <!-- Audio Visualizer with Card Background -->
+    <!-- Audio Visualizer Card -->
     <androidx.cardview.widget.CardView
         android:id="@+id/visualizerCard"
         android:layout_width="0dp"
@@ -52,17 +58,21 @@
         android:layout_marginTop="24dp"
         app:cardCornerRadius="12dp"
         app:cardElevation="4dp"
-        app:layout_constraintTop_toBottomOf="@id/timerContainer"
+        app:layout_constraintTop_toBottomOf="@id/recordingStatusText"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
-        <com.example.therapyai.ui.sessions.defaultAudio.AudioVisualizerView
+        <!-- Replace with your actual visualizer view -->
+        <com.example.therapyai.ui.viewmodels.AudioVisualizerView
             android:id="@+id/waveView"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="match_parent"
+            android:background="#E0E0E0"/>
+        <!-- Add your custom attributes if needed -->
+
     </androidx.cardview.widget.CardView>
 
-    <!-- Horizontal control buttons in a card for better visuals -->
+    <!-- Control Buttons Card -->
     <androidx.cardview.widget.CardView
         android:id="@+id/controlButtonsCard"
         android:layout_width="0dp"
@@ -82,52 +92,50 @@
             android:padding="8dp"
             android:gravity="center">
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnStart"
+                style="@style/Widget.MaterialComponents.Button.Icon"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Start"
-                android:layout_marginEnd="8dp"
-                android:drawableStart="@drawable/baseline_mic_24"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp" />
+                android:text="@string/button_start"
+                android:layout_marginEnd="4dp"
+                app:icon="@drawable/baseline_mic_24" />
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnPauseResume"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton.Icon"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Pause"
+                android:text="@string/button_pause"
                 android:enabled="false"
-                android:layout_marginEnd="8dp"
-                android:drawableStart="@drawable/baseline_paused_24"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp" />
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
+                app:icon="@drawable/baseline_paused_24" /> <!-- Change icon in code for Resume -->
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnStop"
+                style="@style/Widget.MaterialComponents.Button.Icon"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Finish Session"
+                android:text="@string/button_finish_session"
                 android:enabled="false"
-                android:drawableStart="@drawable/baseline_square_24"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp" />
+                android:layout_marginStart="4dp"
+                app:icon="@drawable/baseline_square_24" />
         </LinearLayout>
     </androidx.cardview.widget.CardView>
 
     <!-- Add Note Button -->
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btnAddNote"
+        style="@style/Widget.MaterialComponents.Button.TextButton.Icon"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:text="Add Note"
-        android:drawableStart="@drawable/baseline_note_add_24"
-        android:paddingStart="16dp"
-        android:paddingEnd="16dp"
+        android:text="@string/button_add_note"
+        app:icon="@drawable/baseline_note_add_24"
         android:enabled="false"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -138,27 +146,29 @@
         android:id="@+id/notesLabel"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Session Notes"
+        android:text="@string/label_session_notes"
         android:textSize="16sp"
         android:textStyle="bold"
-        android:layout_marginTop="16dp"
+        android:layout_marginTop="24dp"
+        android:textColor="?android:attr/textColorPrimary"
         app:layout_constraintTop_toBottomOf="@id/btnAddNote"
         app:layout_constraintStart_toStartOf="parent" />
 
-    <!-- Container for dynamically added note cards -->
+    <!-- Notes RecyclerView -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rvNotes"
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="0dp"
         android:layout_marginTop="8dp"
-        android:layout_weight="1"
         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/notesLabel" />
+        app:layout_constraintTop_toBottomOf="@id/notesLabel"
+        tools:listitem="@layout/item_note_card_editable"/>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
+
 
 <!--<?xml version="1.0" encoding="utf-8"?>-->
 <!--<androidx.constraintlayout.widget.ConstraintLayout-->
@@ -168,93 +178,156 @@
 <!--    android:layout_height="match_parent"-->
 <!--    android:padding="16dp">-->
 
-<!--    &lt;!&ndash; Timer at top &ndash;&gt;-->
+<!--    &lt;!&ndash; Recording Status Indicator &ndash;&gt;-->
 <!--    <TextView-->
-<!--        android:id="@+id/timerTextView"-->
+<!--        android:id="@+id/recordingStatusText"-->
 <!--        android:layout_width="wrap_content"-->
 <!--        android:layout_height="wrap_content"-->
-<!--        android:text="00:00"-->
-<!--        android:textSize="24sp"-->
-<!--        android:textStyle="bold"-->
+<!--        android:text="Ready to Record"-->
+<!--        android:textSize="16sp"-->
+<!--        android:textColor="#757575"-->
 <!--        app:layout_constraintTop_toTopOf="parent"-->
-<!--        app:layout_constraintStart_toStartOf="parent"-->
-<!--        app:layout_constraintEnd_toEndOf="parent" />-->
+<!--        app:layout_constraintStart_toStartOf="parent" />-->
 
-<!--    &lt;!&ndash; Audio Visualizer &ndash;&gt;-->
-<!--    <com.example.therapyai.ui.sessions.defaultAudio.AudioVisualizerView-->
-<!--        android:id="@+id/waveView"-->
-<!--        android:layout_width="0dp"-->
-<!--        android:layout_height="200dp"-->
-<!--        android:layout_marginTop="16dp"-->
-<!--        android:background="#DDDDDD"-->
-<!--        app:layout_constraintTop_toBottomOf="@id/timerTextView"-->
-<!--        app:layout_constraintStart_toStartOf="parent"-->
-<!--        app:layout_constraintEnd_toEndOf="parent" />-->
-
-<!--    &lt;!&ndash; Horizontal control buttons: Start, Pause/Resume, Stop &ndash;&gt;-->
+<!--    &lt;!&ndash; Timer with recording indicator dot &ndash;&gt;-->
 <!--    <LinearLayout-->
-<!--        android:id="@+id/controlButtonsLayout"-->
-<!--        android:layout_width="0dp"-->
+<!--        android:id="@+id/timerContainer"-->
+<!--        android:layout_width="wrap_content"-->
 <!--        android:layout_height="wrap_content"-->
 <!--        android:orientation="horizontal"-->
-<!--        android:layout_marginTop="16dp"-->
-<!--        android:gravity="center"-->
-<!--        app:layout_constraintTop_toBottomOf="@id/waveView"-->
+<!--        android:gravity="center_vertical"-->
+<!--        app:layout_constraintTop_toTopOf="parent"-->
+<!--        app:layout_constraintEnd_toEndOf="parent">-->
+
+<!--        <View-->
+<!--            android:id="@+id/recordingIndicator"-->
+<!--            android:layout_width="12dp"-->
+<!--            android:layout_height="12dp"-->
+<!--            android:background="@drawable/recording_indicator"-->
+<!--            android:visibility="invisible" />-->
+
+<!--        <TextView-->
+<!--            android:id="@+id/timerTextView"-->
+<!--            android:layout_width="wrap_content"-->
+<!--            android:layout_height="wrap_content"-->
+<!--            android:text="00:00"-->
+<!--            android:textSize="20sp"-->
+<!--            android:textStyle="bold"-->
+<!--            android:layout_marginStart="8dp" />-->
+<!--    </LinearLayout>-->
+
+<!--    &lt;!&ndash; Audio Visualizer with Card Background &ndash;&gt;-->
+<!--    <androidx.cardview.widget.CardView-->
+<!--        android:id="@+id/visualizerCard"-->
+<!--        android:layout_width="0dp"-->
+<!--        android:layout_height="180dp"-->
+<!--        android:layout_marginTop="24dp"-->
+<!--        app:cardCornerRadius="12dp"-->
+<!--        app:cardElevation="4dp"-->
+<!--        app:layout_constraintTop_toBottomOf="@id/timerContainer"-->
 <!--        app:layout_constraintStart_toStartOf="parent"-->
 <!--        app:layout_constraintEnd_toEndOf="parent">-->
 
-<!--        <Button-->
-<!--            android:id="@+id/btnStart"-->
-<!--            android:layout_width="wrap_content"-->
-<!--            android:layout_height="wrap_content"-->
-<!--            android:text="Start"-->
-<!--            android:layout_marginEnd="16dp" />-->
+<!--        <com.example.therapyai.ui.viewmodels.AudioVisualizerView-->
+<!--            android:id="@+id/waveView"-->
+<!--            android:layout_width="match_parent"-->
+<!--            android:layout_height="match_parent" />-->
+<!--    </androidx.cardview.widget.CardView>-->
 
-<!--        <Button-->
-<!--            android:id="@+id/btnPauseResume"-->
-<!--            android:layout_width="wrap_content"-->
-<!--            android:layout_height="wrap_content"-->
-<!--            android:text="Pause"-->
-<!--            android:enabled="false"-->
-<!--            android:layout_marginEnd="16dp" />-->
-
-<!--        <Button-->
-<!--            android:id="@+id/btnStop"-->
-<!--            android:layout_width="wrap_content"-->
-<!--            android:layout_height="wrap_content"-->
-<!--            android:text="Stop"-->
-<!--            android:enabled="false" />-->
-<!--    </LinearLayout>-->
-
-<!--    &lt;!&ndash; Add Note Button &ndash;&gt;-->
-
-<!--    &lt;!&ndash; Container for dynamically added note cards &ndash;&gt;-->
-
-<!--    <Button-->
-<!--        android:id="@+id/btnAddNote"-->
-<!--        android:layout_width="wrap_content"-->
-<!--        android:layout_height="wrap_content"-->
-<!--        android:layout_marginTop="12dp"-->
-<!--        android:text="Add Note"-->
-<!--        app:layout_constraintEnd_toEndOf="parent"-->
-<!--        app:layout_constraintStart_toStartOf="parent"-->
-<!--        app:layout_constraintTop_toBottomOf="@id/controlButtonsLayout" />-->
-
-<!--    <ScrollView-->
-<!--        android:id="@+id/notesScrollView"-->
+<!--    &lt;!&ndash; Horizontal control buttons in a card for better visuals &ndash;&gt;-->
+<!--    <androidx.cardview.widget.CardView-->
+<!--        android:id="@+id/controlButtonsCard"-->
 <!--        android:layout_width="0dp"-->
-<!--        android:layout_height="0dp"-->
-<!--        android:layout_marginTop="16dp"-->
-<!--        app:layout_constraintTop_toBottomOf="@id/btnAddNote"-->
-<!--        app:layout_constraintBottom_toBottomOf="parent"-->
+<!--        android:layout_height="wrap_content"-->
+<!--        android:layout_marginTop="24dp"-->
+<!--        app:cardCornerRadius="12dp"-->
+<!--        app:cardElevation="4dp"-->
+<!--        app:layout_constraintTop_toBottomOf="@id/visualizerCard"-->
 <!--        app:layout_constraintStart_toStartOf="parent"-->
 <!--        app:layout_constraintEnd_toEndOf="parent">-->
 
 <!--        <LinearLayout-->
-<!--            android:id="@+id/notesContainer"-->
+<!--            android:id="@+id/controlButtonsLayout"-->
 <!--            android:layout_width="match_parent"-->
 <!--            android:layout_height="wrap_content"-->
-<!--            android:orientation="vertical" />-->
-<!--    </ScrollView>-->
+<!--            android:orientation="horizontal"-->
+<!--            android:padding="8dp"-->
+<!--            android:gravity="center">-->
+
+<!--            <Button-->
+<!--                android:id="@+id/btnStart"-->
+<!--                android:layout_width="0dp"-->
+<!--                android:layout_height="wrap_content"-->
+<!--                android:layout_weight="1"-->
+<!--                android:text="Start"-->
+<!--                android:layout_marginEnd="8dp"-->
+<!--                android:drawableStart="@drawable/baseline_mic_24"-->
+<!--                android:paddingStart="16dp"-->
+<!--                android:paddingEnd="16dp" />-->
+
+<!--            <Button-->
+<!--                android:id="@+id/btnPauseResume"-->
+<!--                android:layout_width="0dp"-->
+<!--                android:layout_height="wrap_content"-->
+<!--                android:layout_weight="1"-->
+<!--                android:text="Pause"-->
+<!--                android:enabled="false"-->
+<!--                android:layout_marginEnd="8dp"-->
+<!--                android:drawableStart="@drawable/baseline_paused_24"-->
+<!--                android:paddingStart="16dp"-->
+<!--                android:paddingEnd="16dp" />-->
+
+<!--            <Button-->
+<!--                android:id="@+id/btnStop"-->
+<!--                android:layout_width="0dp"-->
+<!--                android:layout_height="wrap_content"-->
+<!--                android:layout_weight="1"-->
+<!--                android:text="Finish Session"-->
+<!--                android:enabled="false"-->
+<!--                android:drawableStart="@drawable/baseline_square_24"-->
+<!--                android:paddingStart="16dp"-->
+<!--                android:paddingEnd="16dp" />-->
+<!--        </LinearLayout>-->
+<!--    </androidx.cardview.widget.CardView>-->
+
+<!--    &lt;!&ndash; Add Note Button &ndash;&gt;-->
+<!--    <Button-->
+<!--        android:id="@+id/btnAddNote"-->
+<!--        android:layout_width="wrap_content"-->
+<!--        android:layout_height="wrap_content"-->
+<!--        android:layout_marginTop="16dp"-->
+<!--        android:text="Add Note"-->
+<!--        android:drawableStart="@drawable/baseline_note_add_24"-->
+<!--        android:paddingStart="16dp"-->
+<!--        android:paddingEnd="16dp"-->
+<!--        android:enabled="false"-->
+<!--        app:layout_constraintEnd_toEndOf="parent"-->
+<!--        app:layout_constraintStart_toStartOf="parent"-->
+<!--        app:layout_constraintTop_toBottomOf="@id/controlButtonsCard" />-->
+
+<!--    &lt;!&ndash; Notes Section Label &ndash;&gt;-->
+<!--    <TextView-->
+<!--        android:id="@+id/notesLabel"-->
+<!--        android:layout_width="wrap_content"-->
+<!--        android:layout_height="wrap_content"-->
+<!--        android:text="Session Notes"-->
+<!--        android:textSize="16sp"-->
+<!--        android:textStyle="bold"-->
+<!--        android:layout_marginTop="16dp"-->
+<!--        app:layout_constraintTop_toBottomOf="@id/btnAddNote"-->
+<!--        app:layout_constraintStart_toStartOf="parent" />-->
+
+<!--    &lt;!&ndash; Container for dynamically added note cards &ndash;&gt;-->
+<!--    <androidx.recyclerview.widget.RecyclerView-->
+<!--        android:id="@+id/rvNotes"-->
+<!--        android:layout_width="match_parent"-->
+<!--        android:layout_height="0dp"-->
+<!--        android:layout_marginTop="8dp"-->
+<!--        android:layout_weight="1"-->
+<!--        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"-->
+<!--        app:layout_constraintBottom_toBottomOf="parent"-->
+<!--        app:layout_constraintEnd_toEndOf="parent"-->
+<!--        app:layout_constraintStart_toStartOf="parent"-->
+<!--        app:layout_constraintTop_toBottomOf="@id/notesLabel" />-->
 
 <!--</androidx.constraintlayout.widget.ConstraintLayout>-->

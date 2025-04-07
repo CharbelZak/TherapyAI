@@ -35,6 +35,8 @@ import com.example.therapyai.TherapyAIApp;
 import com.example.therapyai.data.local.db.AppDatabase;
 import com.example.therapyai.data.local.models.CardItem;
 import com.example.therapyai.data.local.models.CategoryItem;
+import com.example.therapyai.ui.adapters.CategoryAdapter;
+import com.example.therapyai.ui.adapters.SessionCardAdapter;
 import com.example.therapyai.ui.sessions.FormActivity;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 
@@ -43,11 +45,11 @@ import java.util.List;
 import java.util.Objects;
 
 
-public class TherapistSessionFragment extends Fragment implements CardAdapter.OnCardInteractionListener, CategoryAdapter.OnCategoryInteractionListener {
+public class TherapistSessionFragment extends Fragment implements SessionCardAdapter.OnCardInteractionListener, CategoryAdapter.OnCategoryInteractionListener {
     private AppDatabase db;
     private RecyclerView cardRecyclerView;
 
-    private CardAdapter cardAdapter;
+    private SessionCardAdapter sessionCardAdapter;
     private boolean isEditMode = false;
     private ItemTouchHelper itemTouchHelper;
     private FloatingActionButton fabAdd;
@@ -95,8 +97,8 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
         cardRecyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
 
         // Create adapter with the interaction listener
-        cardAdapter = new CardAdapter(requireContext(), this);
-        cardRecyclerView.setAdapter(cardAdapter);
+        sessionCardAdapter = new SessionCardAdapter(requireContext(), this);
+        cardRecyclerView.setAdapter(sessionCardAdapter);
 
         // Remove default padding/margin
         cardRecyclerView.setPadding(0, 0, 0, 0);
@@ -113,17 +115,17 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
         List<CardItem> savedCards = db.cardDao().getAllCards();
         if (savedCards != null && !savedCards.isEmpty()) {
             for (CardItem card : savedCards) {
-                cardAdapter.addItem(card);
+                sessionCardAdapter.addItem(card);
             }
         } else {
             // Add default cards only if none exist
-            cardAdapter.addItem(new CardItem("Default - Dialog", "Regular dialog", "All"));
-            cardAdapter.addItem(new CardItem("Recreation - Dialog", "Dialog with special focus", "All"));
-            cardAdapter.addItem(new CardItem("VR", "Description 3", "All"));
-            cardAdapter.addItem(new CardItem("Relax Session - Name", "Description 4", "All"));
+            sessionCardAdapter.addItem(new CardItem("Default - Dialog", "Regular dialog", "All"));
+            sessionCardAdapter.addItem(new CardItem("Recreation - Dialog", "Dialog with special focus", "All"));
+            sessionCardAdapter.addItem(new CardItem("VR", "Description 3", "All"));
+            sessionCardAdapter.addItem(new CardItem("Relax Session - Name", "Description 4", "All"));
 
             // Save these default cards to the database
-            for (CardItem card : cardAdapter.getAllItems()) {
+            for (CardItem card : sessionCardAdapter.getAllItems()) {
                 db.cardDao().insertCard(card);
             }
         }
@@ -219,7 +221,7 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
                 if (isEditMode) {
                     int fromPos = viewHolder.getAdapterPosition();
                     int toPos = target.getAdapterPosition();
-                    cardAdapter.swapItems(fromPos, toPos);
+                    sessionCardAdapter.swapItems(fromPos, toPos);
                     return true;
                 }
                 return false;
@@ -255,16 +257,16 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
                         // Show delete confirmation
                         showDeleteDialog(position);
                         // Reset the swiped item if not deleted within the dialog
-                        cardAdapter.notifyItemChanged(position);
+                        sessionCardAdapter.notifyItemChanged(position);
                     } else if (direction == ItemTouchHelper.RIGHT) {
                         // Archive action or edit action
                         editItem(position);
                         // Reset the swiped item immediately after starting the edit activity
-                        cardAdapter.notifyItemChanged(position);
+                        sessionCardAdapter.notifyItemChanged(position);
                     }
                 } else {
                     // Reset the swipe if in edit mode
-                    cardAdapter.notifyItemChanged(position);
+                    sessionCardAdapter.notifyItemChanged(position);
                 }
             }
 
@@ -382,13 +384,13 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
                 searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
                     @Override
                     public boolean onQueryTextSubmit(String query) {
-                        cardAdapter.filter(query);
+                        sessionCardAdapter.filter(query);
                         return false;
                     }
 
                     @Override
                     public boolean onQueryTextChange(String newText) {
-                        cardAdapter.filter(newText);
+                        sessionCardAdapter.filter(newText);
                         return false;
                     }
                 });
@@ -407,7 +409,7 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
                         finalMenu.findItem(R.id.action_edit_cards).setVisible(true);
                         finalMenu.findItem(R.id.action_delete).setVisible(isEditMode);
                         // Clear the search filter if you want
-                        cardAdapter.filter("");
+                        sessionCardAdapter.filter("");
                         return true; // return true to allow collapse
                     }
                 });
@@ -498,7 +500,7 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
     // Helper methods
     private void toggleEditMode() {
         isEditMode = !isEditMode;
-        cardAdapter.setEditMode(isEditMode);
+        sessionCardAdapter.setEditMode(isEditMode);
         selectedCategory = isEditMode ? "All" : selectedCategory;
         requireActivity().invalidateOptionsMenu();
     }
@@ -508,16 +510,16 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
                 .setTitle("Delete Item")
                 .setMessage("Are you sure you want to delete this item?")
                 .setPositiveButton("Delete", (dialog, which) -> {
-                    cardAdapter.removeItem(position);
+                    sessionCardAdapter.removeItem(position);
                 })
                 .setNegativeButton("Cancel", (dialog, which) -> {
-                    cardAdapter.notifyItemChanged(position);
+                    sessionCardAdapter.notifyItemChanged(position);
                 })
                 .show();
     }
 
     private void editItem(int position) {
-        CardItem item = cardAdapter.getItem(position);
+        CardItem item = sessionCardAdapter.getItem(position);
         if (item == null) return;
 
         // Launch an EditActivity and pass the card info
@@ -531,7 +533,7 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
     }
 
     private void deleteSelectedItems() {
-        if (!cardAdapter.hasSelectedItems()) {
+        if (!sessionCardAdapter.hasSelectedItems()) {
             Toast.makeText(requireContext(), "No items selected", Toast.LENGTH_SHORT).show();
             return;
         }
@@ -540,7 +542,7 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
                 .setTitle("Delete Selected")
                 .setMessage("Are you sure you want to delete the selected items?")
                 .setPositiveButton("Delete", (dialog, which) -> {
-                    cardAdapter.removeSelectedItems();
+                    sessionCardAdapter.removeSelectedItems();
                     toggleEditMode();
                 })
                 .setNegativeButton("Cancel", null)
@@ -551,10 +553,10 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
     @Override
     public void onCardClick(int position) {
         if (isEditMode) {
-            cardAdapter.toggleSelection(position);
+            sessionCardAdapter.toggleSelection(position);
         } else {
             // Opens activity based on card
-            CardItem item = cardAdapter.getItem(position);
+            CardItem item = sessionCardAdapter.getItem(position);
             if (item == null) {
                 Toast.makeText(requireContext(), "Clicked Item does not exist, Please reload app",
                         Toast.LENGTH_SHORT).show();
@@ -574,7 +576,7 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
     public void onCardLongClick(int position) {
         if (!isEditMode) {
             toggleEditMode();
-            cardAdapter.selectItem(position);
+            sessionCardAdapter.selectItem(position);
         }
     }
 
@@ -586,7 +588,7 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
     @Override
     public void onEditClick(int position) {
         // Implement edit action
-        CardItem item = cardAdapter.getItem(position);
+        CardItem item = sessionCardAdapter.getItem(position);
         if (item != null) {
             Toast.makeText(requireContext(), "Edit: " + item.getTitle(),
                     Toast.LENGTH_SHORT).show();
@@ -604,14 +606,14 @@ public class TherapistSessionFragment extends Fragment implements CardAdapter.On
     private void filterCards() {
         if (isSearchActive && !currentSearchQuery.isEmpty()) {
             // Filter among ALL cards by the search query
-            cardAdapter.filter(currentSearchQuery);
+            sessionCardAdapter.filter(currentSearchQuery);
         } else {
             // Search not active. Filter by selectedCategory (unless it's "All")
             if ("All".equalsIgnoreCase(selectedCategory)) {
-                cardAdapter.filterCategory(null);
+                sessionCardAdapter.filterCategory(null);
                 // or pass "ALL" to show everything
             } else {
-                cardAdapter.filterCategory(selectedCategory);
+                sessionCardAdapter.filterCategory(selectedCategory);
             }
         }
     }

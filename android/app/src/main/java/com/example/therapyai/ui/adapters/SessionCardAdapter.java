@@ -1,4 +1,4 @@
-package com.example.therapyai.ui.fragments.therapist;
+package com.example.therapyai.ui.adapters;
 
 import android.content.Context;
 import android.content.res.Resources;
@@ -23,7 +23,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-public class CardAdapter extends RecyclerView.Adapter<CardAdapter.CardViewHolder> {
+public class SessionCardAdapter extends RecyclerView.Adapter<SessionCardAdapter.CardViewHolder> {
     private List<CardItem> cardItems;
     private List<CardItem> allCardItems;
     private Context context;
@@ -39,7 +39,7 @@ public class CardAdapter extends RecyclerView.Adapter<CardAdapter.CardViewHolder
 
     private OnCardInteractionListener listener;
 
-    public CardAdapter(Context context, OnCardInteractionListener listener) {
+    public SessionCardAdapter(Context context, OnCardInteractionListener listener) {
         this.context = context;
         this.cardItems = new ArrayList<>();
         this.allCardItems = new ArrayList<>();

@@ -22,6 +22,7 @@ import java.security.SecureRandom;
 import java.util.Calendar;
 import java.util.Locale;
 
+import com.example.therapyai.data.local.SessionManager;
 import com.example.therapyai.utils.AESUtil;
 
 import android.view.WindowManager;
@@ -29,6 +30,7 @@ import android.view.WindowManager;
 
 public class PatientSessionFragment extends Fragment {
     private Button acceptButton;
+    private SessionManager sessionManager;
     private LocalStorageManager localStorageManager;
     private TextView passphraseTextView;
 
@@ -45,6 +47,7 @@ public class PatientSessionFragment extends Fragment {
 
         acceptButton.setOnClickListener(v -> onAcceptClicked());
         localStorageManager = LocalStorageManager.getInstance();
+        sessionManager = SessionManager.getInstance();
 
         // block screen shots
         if (getActivity() != null) {
@@ -61,8 +64,6 @@ public class PatientSessionFragment extends Fragment {
         try {
             // Encrypt the message
             String passphrase = generateSixDigitCode();
-            String userId = "user123";
-            String uniqueToken = "abc123XYZ";
 
             Calendar calendar = Calendar.getInstance();
             int year = calendar.get(Calendar.YEAR);
@@ -70,13 +71,17 @@ public class PatientSessionFragment extends Fragment {
             int day = calendar.get(Calendar.DAY_OF_MONTH);
             String currentDate = day + "/" + month + "/" + year;
 
-            String qrData = userId + "," + currentDate + "," + uniqueToken;
+            String qrData = sessionManager.getUserId() + ","
+                    + sessionManager.getUserEmail() + ","
+                    + sessionManager.getUserDateOfBirth() + ","
+                    + currentDate;
+
             String encryptedMessage = AESUtil.encrypt(qrData, passphrase);;
 
-            // 2. Generate QR code (300 x 300 example)
+            // Generate QR code (300 x 300 example)
             Bitmap qrBitmap = generateQRCode(encryptedMessage, 300, 300);
 
-            // 3. Show popup with the QR code
+            // Show popup with the QR code
             showQRCodePopup(qrBitmap, passphrase);
 
         } catch (Exception e) {
@@ -105,23 +110,23 @@ public class PatientSessionFragment extends Fragment {
     private void showQRCodePopup(Bitmap qrBitmap, String passphrase) {
         if (getContext() == null) return;
 
-        // 1. Inflate the dialog layout
+        // Inflate the dialog layout
         AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
         LayoutInflater inflater = getLayoutInflater();
         View dialogView = inflater.inflate(R.layout.dialog_qr_code, null);
 
-        // 2. Find views
+        // Find views
         ImageView qrCodeImageView = dialogView.findViewById(R.id.dialog_qrCodeImageView);
         Button closeButton = dialogView.findViewById(R.id.dialog_closeButton);
         TextView passphraseTextView = dialogView.findViewById(R.id.passphraseTextView);
 
-        // 3. Set the QR code + passphrase
+        // Set the QR code + passphrase
         if (qrBitmap != null) {
             qrCodeImageView.setImageBitmap(qrBitmap);
         }
         passphraseTextView.setText("Passphrase: " + passphrase);
 
-        // 4. Set up the dialog
+        // Set up the dialog
         builder.setView(dialogView);
         AlertDialog dialog = builder.create();
 

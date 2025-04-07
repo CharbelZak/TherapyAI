@@ -5,13 +5,13 @@ import androidx.viewpager2.widget.ViewPager2;
 
 import android.app.AlertDialog;
 import android.app.KeyguardManager;
-import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.widget.TextView;
 
 import com.example.therapyai.R;
 import com.example.therapyai.data.local.models.StatsItem;
+import com.example.therapyai.ui.adapters.StatsPageAdapter;
 import com.google.android.material.button.MaterialButton;
 import com.tbuonomo.viewpagerdotsindicator.DotsIndicator;
 
@@ -23,7 +23,7 @@ public class WelcomeActivity extends AppCompatActivity {
     private List<StatsItem> statsItems;
 
     private ViewPager2 statsViewPager;
-    private StatsPagerAdapter statsPagerAdapter;
+    private StatsPageAdapter statsPageAdapter;
 
     private DotsIndicator dotsIndicator;
     private TextView moreAbout;
@@ -86,7 +86,7 @@ public class WelcomeActivity extends AppCompatActivity {
         statsItems.add(new StatsItem("Quality Analytics", "Providing Data Driven AI Solutions", R.drawable.projections));
         statsItems.add(new StatsItem("Effortless Tracking", "Track Your Progress", R.drawable.undraw_slider));
 
-        statsPagerAdapter = new StatsPagerAdapter(statsItems);
-        statsViewPager.setAdapter(statsPagerAdapter);
+        statsPageAdapter = new StatsPageAdapter(statsItems);
+        statsViewPager.setAdapter(statsPageAdapter);
     }
 }

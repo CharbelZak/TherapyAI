@@ -11,13 +11,14 @@ import com.example.therapyai.data.local.SessionManager;
 import com.example.therapyai.data.local.dao.CategoryDao;
 import com.example.therapyai.data.local.db.AppDatabase;
 import com.example.therapyai.data.local.models.CategoryItem;
+import com.example.therapyai.data.repository.NotificationRepository;
 import com.example.therapyai.data.repository.AuthRepository;
+import com.example.therapyai.data.repository.ProcessedDataRepository;
+import com.example.therapyai.data.repository.RecordingRepository;
 import com.example.therapyai.data.repository.SearchRepository;
-import com.example.therapyai.utils.AESUtil;
+import com.google.firebase.FirebaseApp;
 
 import java.util.List;
-
-import javax.crypto.SecretKey;
 
 public class TherapyAIApp extends Application {
     private static final String TAG = "TherapyAIApp";
@@ -30,15 +31,30 @@ public class TherapyAIApp extends Application {
         super.onCreate();
         instance = this;
 
+        Log.i(TAG, "Attempting FirebaseApp.initializeApp...");
+        boolean firebaseInitialized = false;
+        try {
+            FirebaseApp.initializeApp(this);
+            if (FirebaseApp.getApps(this).isEmpty()) {
+                Log.e(TAG, "FirebaseApp.initializeApp completed but getApps is empty! Initialization likely failed.");
+            } else {
+                Log.i(TAG, "FirebaseApp.initializeApp completed successfully (or already initialized).");
+                firebaseInitialized = true;
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "CRITICAL ERROR initializing Firebase", e);
+        }
+        Log.i(TAG, "Firebase Initialization Attempt Complete. Success = " + firebaseInitialized);
+
         SessionManager.init(this);
         EphemeralPrefs.init(this);
         LocalStorageManager.init(this);
 
+
         // Apply theme mode from preferences
         LocalStorageManager.getInstance().applyThemeFromPreferences();
 
-        SearchRepository.init(true); // TODO: change to false when adding api source
-        AuthRepository.init(true); // TODO: change to false when adding api source
+        initRepositories(true); // TODO: change to false when adding api source
 
 
         db = Room.databaseBuilder(getApplicationContext(),
@@ -70,6 +86,14 @@ public class TherapyAIApp extends Application {
             );
         }
 
+    }
+
+    private void initRepositories(boolean useMockData) {
+        AuthRepository.init(useMockData);
+        SearchRepository.init(useMockData);
+        RecordingRepository.init(useMockData);
+        ProcessedDataRepository.init(useMockData);
+        NotificationRepository.init(useMockData);
     }
 
 }

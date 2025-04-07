@@ -1,4 +1,4 @@
-package com.example.therapyai.ui.welcome;
+package com.example.therapyai.ui.adapters;
 
 import android.view.LayoutInflater;
 import android.view.View;
@@ -14,10 +14,10 @@ import com.example.therapyai.data.local.models.StatsItem;
 
 import java.util.List;
 
-public class StatsPagerAdapter extends RecyclerView.Adapter<StatsPagerAdapter.StatsViewHolder> {
+public class StatsPageAdapter extends RecyclerView.Adapter<StatsPageAdapter.StatsViewHolder> {
     private List<StatsItem> statsList;
 
-    public StatsPagerAdapter(List<StatsItem> statsList) {
+    public StatsPageAdapter(List<StatsItem> statsList) {
         this.statsList = statsList;
     }
 

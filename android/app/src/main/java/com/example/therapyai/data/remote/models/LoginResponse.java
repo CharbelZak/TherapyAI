@@ -5,6 +5,7 @@ public class LoginResponse {
     private String refreshToken;
     private String userId;
     private String userType;
+    private String dateOfBirth;
 
     public String getToken() {
         return token;
@@ -36,5 +37,13 @@ public class LoginResponse {
 
     public void setRefreshToken(String refreshToken) {
         this.refreshToken = refreshToken;
+    }
+
+    public String getDateOfBirth() {
+        return dateOfBirth;
+    }
+
+    public void setDateOfBirth(String dateOfBirth) {
+        this.dateOfBirth = dateOfBirth;
     }
 }

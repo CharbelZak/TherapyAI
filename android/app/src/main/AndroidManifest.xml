@@ -111,11 +111,35 @@
             android:exported="false" />
         <service
             android:name="com.example.therapyai.ui.sessions.defaultAudio.RecordingService"
-            android:exported="false"/>
+            android:exported="false"
+            android:enabled="true"
+            android:foregroundServiceType="microphone"/>
         <activity
             android:name=".ui.sessions.defaultAudio.SendActivity"
             android:parentActivityName=".ui.MainActivity"
             android:exported="false" />
+        <activity
+            android:name=".ui.browse.ProcessedDataDetailActivity"
+            android:parentActivityName=".ui.MainActivity"
+            android:exported="false" />
+
+        <service
+            android:name=".data.remote.NotificationService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/primary_dark" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="therapy_ai_channel" />
 
 
 
@@ -124,6 +148,8 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
     <uses-feature android:glEsVersion="0x00020000" android:required="true" />
 

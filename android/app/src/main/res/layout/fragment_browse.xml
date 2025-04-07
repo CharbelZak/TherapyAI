@@ -10,7 +10,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingTop="16dp"
+        >
 
 
         <LinearLayout
@@ -42,7 +43,7 @@
 
         <!-- Inbox -->
         <LinearLayout
-            android:id="@+id/processOption"
+            android:id="@+id/inboxOption"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
@@ -57,13 +58,55 @@
                 android:src="@drawable/baseline_inbox_24"
                 app:tint="?attr/colorOnPrimaryBackground" />
 
-            <TextView
+<!--            <TextView-->
+<!--                android:layout_width="wrap_content"-->
+<!--                android:layout_height="wrap_content"-->
+<!--                android:layout_marginStart="16dp"-->
+<!--                android:text="Sessions To Be Processed"-->
+<!--                android:textColor="?attr/colorOnPrimaryBackground"-->
+<!--                android:textSize="18sp" />-->
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:layout_marginStart="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Inbox"
+                    android:textSize="18sp"
+                    android:textStyle="bold"
+                    android:textColor="?attr/colorOnPrimaryBackground"
+                    />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Process Sessions"
+                    android:textSize="14sp"
+                    android:textColor="?attr/colorOnPrimaryBackground"
+                    />
+            </LinearLayout>
+
+            <FrameLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:text="Sessions To Be Processed"
-                android:textColor="?attr/colorOnPrimaryBackground"
-                android:textSize="18sp" />
+                android:layout_gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/inboxBadgeView"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:background="@drawable/badge_background"
+                    android:gravity="center"
+                    android:text="0"
+                    android:textColor="?attr/colorOnPrimaryBackground"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
+            </FrameLayout>
         </LinearLayout>
 
         <!-- Theme -->

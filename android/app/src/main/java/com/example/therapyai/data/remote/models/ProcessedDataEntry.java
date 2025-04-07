@@ -22,6 +22,12 @@ public class ProcessedDataEntry {
     @SerializedName("status")
     private String status; // "PENDING", "PROCESSED", "VIEWED"
 
+    @SerializedName("content")
+    private String content;
+
+    public String getContent() { return content; }
+    public void setContent(String content) { this.content = content; }
+
     // Getters and setters
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }

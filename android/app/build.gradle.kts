@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.googleGmsGoogleServices)
 }
 
 android {
@@ -55,7 +56,11 @@ dependencies {
     implementation(libs.biometric)
     implementation(libs.annotations)
     implementation(libs.firebase.messaging)
+    implementation(libs.swiperefreshlayout)
     annotationProcessor(libs.room.compiler)
+
+    implementation(platform("com.google.firebase:firebase-bom:33.12.0"))
+    implementation("com.google.firebase:firebase-analytics")
 
     // api calls
     implementation(libs.retrofit)

@@ -1,57 +1,42 @@
 package com.example.therapyai.data.local.models;
 
-import java.io.File;
+import java.util.ArrayList;
+import java.io.Serializable;
 
-public class RecordingData {
-    private final String audioFilePath;
-    private final String notes;
-    private final String summary;
-    private final long timestamp;
-    private final long duration;
+public class RecordingData extends SessionData implements Serializable {
+    private static final long serialVersionUID = 3L;
+    private String rawAudioFilePath;
+    private ArrayList<NoteCard> noteCards;
 
-    public RecordingData(String audioFilePath, String notes, String summary) {
-        this.audioFilePath = audioFilePath;
-        this.notes = notes;
-        this.summary = summary;
-        this.timestamp = System.currentTimeMillis();
-        this.duration = calculateDuration();
+//    public RecordingData(SessionData sessionData, String audioFilePath, ArrayList<NoteCard> notes) {
+//        super.setPatientId(sessionData.getPatientId());
+//        super.setPatientEmail(sessionData.getPatientEmail());
+//        super.setDate(sessionData.getDate());
+//        super.setTherapistId(sessionData.getTherapistId());
+//        super.setTherapistEmail(sessionData.getTherapistEmail());
+//
+//        this.audioFilePath = audioFilePath;
+//        this.notes = notes;
+//    }
+
+    public RecordingData(String rawAudioFilePath, ArrayList<NoteCard> noteCards) {
+        this.rawAudioFilePath = rawAudioFilePath;
+        this.noteCards = noteCards != null ? noteCards : new ArrayList<>();
     }
 
-    private long calculateDuration() {
-        File audioFile = new File(audioFilePath);
-        // In a real implementation, you would get the actual duration
-        // from the audio file metadata
-        return audioFile.length() > 0 ? audioFile.length() / 1024 : 0;
+    public String getRawAudioFilePath() {
+        return rawAudioFilePath;
     }
 
-    // Getters
-    public String getAudioFilePath() {
-        return audioFilePath;
+    public void setRawAudioFilePath(String rawAudioFilePath) {
+        this.rawAudioFilePath = rawAudioFilePath;
     }
 
-    public String getNotes() {
-        return notes;
+    public ArrayList<NoteCard> getNoteCards() {
+        return noteCards;
     }
 
-    public String getSummary() {
-        return summary;
-    }
-
-    public long getTimestamp() {
-        return timestamp;
-    }
-
-    public long getDuration() {
-        return duration;
-    }
-
-    // Method to convert the data to a format suitable for upload
-    public String toJson() {
-        // In a real implementation, use a proper JSON library like Gson
-        return String.format(
-                "{\"audioFilePath\":\"%s\",\"notes\":\"%s\",\"summary\":\"%s\"," +
-                        "\"timestamp\":%d,\"duration\":%d}",
-                audioFilePath, notes, summary, timestamp, duration
-        );
+    public void setNoteCards(ArrayList<NoteCard> noteCards) {
+        this.noteCards = noteCards;
     }
 }

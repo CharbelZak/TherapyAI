@@ -6,6 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import com.example.therapyai.data.repository.NotificationRepository;
 import com.example.therapyai.ui.welcome.WelcomeActivity;
 
 /**
@@ -29,13 +30,12 @@ public class SessionManager {
     private final Handler handler;
     private Runnable inactivityRunnable;
 
-    private long lastActivityTime;   // tracks last user interaction
-    private long backgroundTime;     // tracks when app went to background
+    private long lastActivityTime;
+    private long backgroundTime;
 
     private ReAuthListener reauthListener;
     private SessionTimeoutListener timeoutListener;
 
-    // The userType used by the UI. We'll store it in ephemeral to survive process kills.
     public enum UserType { PATIENT, THERAPIST }
 
     /**
@@ -186,6 +186,7 @@ public class SessionManager {
      * Public method to manually logout user (e.g. from a logout button).
      */
     public void logout() {
+        NotificationRepository.getInstance().unregisterDevice();
         forceLogout();
     }
 
@@ -231,14 +232,28 @@ public class SessionManager {
         }
     }
 
-    public void setLoginUser(String email, String id, String password, UserType userType) {
+    public void setLoginUser(String email,
+                             String id,
+                             String dateOfBirth,
+                             String password,
+                             UserType userType) {
         EphemeralPrefs ephemeralPrefs = EphemeralPrefs.getInstance();
         ephemeralPrefs.storeUserEmail(email);
         ephemeralPrefs.storeUserId(id);
         ephemeralPrefs.storeUserPassword(password);
         ephemeralPrefs.storeUserType(userType.name());
+        ephemeralPrefs.storeUserDateOfBirth(dateOfBirth);
 
         updateLastActivityTime();
         setBackgroundTime();
+
+        NotificationRepository.getInstance().registerDevice();
+    }
+
+    public String getUserEmail() {
+        return EphemeralPrefs.getInstance().getUserEmail();
+    }
+    public String getUserDateOfBirth() {
+        return EphemeralPrefs.getInstance().getUserDateOfBirth();
     }
 }

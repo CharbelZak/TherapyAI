@@ -1,15 +1,12 @@
-package com.example.therapyai.ui.fragments;
+package com.example.therapyai.ui.adapters;
 
 
-import com.example.therapyai.data.local.models.DataEntry;
 import com.example.therapyai.data.local.models.Profile;
 
 import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.CheckBox;
-import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.TextView;
 

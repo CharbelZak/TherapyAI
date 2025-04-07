@@ -18,14 +18,13 @@ import android.widget.ProgressBar;
 import android.widget.Toast;
 
 import com.example.therapyai.R;
-import com.example.therapyai.TherapyAIApp;
 import com.example.therapyai.data.local.models.DataEntry;
 import com.example.therapyai.data.local.models.Profile;
 import com.example.therapyai.data.local.models.SearchItem;
 import com.example.therapyai.data.repository.SearchRepository;
 import com.example.therapyai.ui.search.DataEntryActivity;
 import com.example.therapyai.ui.search.ProfileActivity;
-import com.example.therapyai.ui.search.SearchAdapter;
+import com.example.therapyai.ui.adapters.SearchAdapter;
 
 import java.util.ArrayList;
 import java.util.List;

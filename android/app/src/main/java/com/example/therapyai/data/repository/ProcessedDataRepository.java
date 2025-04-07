@@ -4,127 +4,131 @@ import android.util.Log;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import com.example.therapyai.data.local.EphemeralPrefs;
-import com.example.therapyai.data.remote.ApiServiceProvider;
-import com.example.therapyai.data.remote.TherapyApiService;
-import com.example.therapyai.data.remote.models.ProcessedDataEntry;
+import com.example.therapyai.data.remote.TherapyApiImpl;
+import com.example.therapyai.data.remote.models.ProcessedDataEntry; // Keep for Inbox list display
 import java.util.List;
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
 
 public class ProcessedDataRepository {
+
     private static final String TAG = "ProcessedDataRepository";
     private static ProcessedDataRepository instance;
-    private final TherapyApiService apiService;
+    private final TherapyApiImpl apiImpl;
     private final MutableLiveData<List<ProcessedDataEntry>> pendingDataLiveData = new MutableLiveData<>();
     private final MutableLiveData<Integer> pendingCountLiveData = new MutableLiveData<>(0);
 
-    private ProcessedDataRepository() {
-        apiService = ApiServiceProvider.getInstance();
+    private ProcessedDataRepository(TherapyApiImpl apiImpl) {
+        this.apiImpl = apiImpl;
+    }
+
+    public static synchronized void init(boolean useMockData) {
+        if (instance == null) {
+            instance = new ProcessedDataRepository(TherapyApiImpl.getInstance(useMockData));
+        }
     }
 
     public static synchronized ProcessedDataRepository getInstance() {
         if (instance == null) {
-            instance = new ProcessedDataRepository();
+            throw new IllegalStateException("ProcessedDataRepository not initialized!");
         }
         return instance;
     }
 
+    // Gets the list of pending items for the Inbox
     public LiveData<List<ProcessedDataEntry>> getPendingData() {
-        refreshPendingData();
+        refreshPendingData(); // Trigger refresh when observed
         return pendingDataLiveData;
     }
 
     public LiveData<Integer> getPendingCount() {
+        // Ensure count is updated when pending data is refreshed
+        pendingDataLiveData.observeForever(list -> pendingCountLiveData.postValue(list != null ? list.size() : 0));
         return pendingCountLiveData;
     }
 
+    // Refreshes the list of pending items from the server
     public void refreshPendingData() {
         String token = EphemeralPrefs.getInstance().getSessionToken();
         if (token == null) {
             Log.d(TAG, "No token available, user might be logged out");
-            pendingDataLiveData.setValue(null);
-            pendingCountLiveData.setValue(0);
+            pendingDataLiveData.postValue(null);
+            // pendingCountLiveData is updated via observer
             return;
         }
 
-        apiService.getPendingData("Bearer " + token).enqueue(new Callback<List<ProcessedDataEntry>>() {
+        apiImpl.refreshPendingData("Bearer " + token, new TherapyApiImpl.ApiCallback<List<ProcessedDataEntry>>() {
             @Override
-            public void onResponse(Call<List<ProcessedDataEntry>> call, Response<List<ProcessedDataEntry>> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    pendingDataLiveData.setValue(response.body());
-                    pendingCountLiveData.setValue(response.body().size());
-                    Log.d(TAG, "Pending data updated: " + response.body().size() + " items");
-                } else {
-                    Log.e(TAG, "Failed to get pending data: " + response.code());
-                    pendingDataLiveData.setValue(null);
-                }
+            public void onSuccess(List<ProcessedDataEntry> result) {
+                pendingDataLiveData.postValue(result);
+                // pendingCountLiveData is updated via observer
+                Log.d(TAG, "Pending data updated: " + (result != null ? result.size() : 0) + " items");
             }
 
             @Override
-            public void onFailure(Call<List<ProcessedDataEntry>> call, Throwable t) {
-                Log.e(TAG, "Network error when getting pending data", t);
-                pendingDataLiveData.setValue(null);
+            public void onError(String error) {
+                Log.e(TAG, "Failed to get pending data: " + error);
+                pendingDataLiveData.postValue(null);
+                // pendingCountLiveData is updated via observer
             }
         });
     }
 
-    public void getProcessedDataDetails(String dataId, final ProcessedDataCallback callback) {
+    // Gets the full transcript JSON for a specific item
+    public void getSessionTranscript(String dataId, final TranscriptCallback callback) {
         String token = EphemeralPrefs.getInstance().getSessionToken();
         if (token == null) {
             callback.onError("No token available");
             return;
         }
 
-        apiService.getProcessedDataDetails("Bearer " + token, dataId).enqueue(new Callback<ProcessedDataEntry>() {
+        apiImpl.getSessionTranscript("Bearer " + token, dataId, new TherapyApiImpl.ApiCallback<String>() {
             @Override
-            public void onResponse(Call<ProcessedDataEntry> call, Response<ProcessedDataEntry> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    callback.onDataLoaded(response.body());
-                } else {
-                    callback.onError("Failed to get data details: " + response.code());
-                }
+            public void onSuccess(String transcriptJson) {
+                callback.onTranscriptLoaded(transcriptJson);
             }
 
             @Override
-            public void onFailure(Call<ProcessedDataEntry> call, Throwable t) {
-                callback.onError("Network error: " + t.getMessage());
+            public void onError(String error) {
+                callback.onError("Failed to load transcript: " + error);
             }
         });
     }
 
-    public void markDataAsViewed(String dataId, final OperationCallback callback) {
+    // Submits the final edited transcript JSON back to the server
+    public void submitFinalTranscript(String dataId, String transcriptJson, final OperationCallback callback) {
         String token = EphemeralPrefs.getInstance().getSessionToken();
         if (token == null) {
             callback.onError("No token available");
             return;
         }
 
-        apiService.markDataAsViewed("Bearer " + token, dataId).enqueue(new Callback<Void>() {
+        apiImpl.submitFinalTranscript("Bearer " + token, dataId, transcriptJson, new TherapyApiImpl.ApiCallback<Void>() {
             @Override
-            public void onResponse(Call<Void> call, Response<Void> response) {
-                if (response.isSuccessful()) {
-                    callback.onSuccess();
-                    refreshPendingData(); // Refresh the pending data count
-                } else {
-                    callback.onError("Failed to mark data as viewed: " + response.code());
-                }
+            public void onSuccess(Void result) {
+                // IMPORTANT: Refresh the pending list after successful submission
+                // so the inbox updates when the user goes back.
+                refreshPendingData();
+                callback.onSuccess();
             }
 
             @Override
-            public void onFailure(Call<Void> call, Throwable t) {
-                callback.onError("Network error: " + t.getMessage());
+            public void onError(String error) {
+                callback.onError("Failed to submit final transcript: " + error);
             }
         });
     }
 
-    public interface ProcessedDataCallback {
-        void onDataLoaded(ProcessedDataEntry data);
+    // --- Interfaces ---
+
+    // Callback for loading the initial transcript JSON
+    public interface TranscriptCallback {
+        void onTranscriptLoaded(String transcriptJson);
         void onError(String errorMessage);
     }
 
+    // General operation callback (for submit)
     public interface OperationCallback {
         void onSuccess();
         void onError(String errorMessage);
     }
+
 }

@@ -1,4 +1,4 @@
-package com.example.therapyai.ui.fragments.therapist;
+package com.example.therapyai.ui.adapters;
 
 import android.content.Context;
 import android.content.res.ColorStateList;

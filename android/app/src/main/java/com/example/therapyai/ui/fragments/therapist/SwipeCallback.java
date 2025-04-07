@@ -15,17 +15,18 @@ import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.therapyai.R;
+import com.example.therapyai.ui.adapters.SessionCardAdapter;
 
 // SwipeCallback.java
 public class SwipeCallback extends ItemTouchHelper.SimpleCallback {
-    private CardAdapter adapter;
+    private SessionCardAdapter adapter;
     private Paint paint;
     private ColorDrawable background;
 //    private int deleteIconMargin;
     private Drawable deleteIcon;
     private Drawable archiveIcon;
 
-    public SwipeCallback(CardAdapter adapter, Context context) {
+    public SwipeCallback(SessionCardAdapter adapter, Context context) {
         super(0, ItemTouchHelper.LEFT | ItemTouchHelper.RIGHT);
         this.adapter = adapter;
 
