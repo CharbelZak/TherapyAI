@@ -9,4 +9,6 @@
     <attr name="colorSelectedCategoryBtn" format="reference|color" />
     <attr name="colorOnCategoryBtnText" format="reference|color" />
 
+    <attr name="materialCardViewOutlineStyle" format="reference"/>
+
 </resources>

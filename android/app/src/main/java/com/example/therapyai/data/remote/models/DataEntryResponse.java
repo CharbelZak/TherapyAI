@@ -9,10 +9,10 @@ public class DataEntryResponse {
     private String name;
     private String patientId;
     private String therapistId;
-    private String title;        // for listing/search
-    private String description;  // for listing/search
+    private String title;
+    private String description;
     private String date;
-    private String sessionType; // for listing/search
+    private String sessionType;
 
     public void setId(String id) {
         this.id = id;

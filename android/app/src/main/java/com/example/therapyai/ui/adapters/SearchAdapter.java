@@ -1,6 +1,5 @@
 package com.example.therapyai.ui.adapters;
 
-
 import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -8,54 +7,48 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.example.therapyai.R;
-import com.example.therapyai.data.local.models.DataEntry;
+// Import local models
+import com.bumptech.glide.Glide;
+import com.example.therapyai.R; // Make sure R is imported correctly
 import com.example.therapyai.data.local.models.Profile;
+import com.example.therapyai.data.local.models.SessionSummary; // Use SessionSummary
 import com.example.therapyai.data.local.models.SearchItem;
 
 import java.util.ArrayList;
 import java.util.List;
 
+// Uses SearchItem to display headers, profiles, or session summaries
 public class SearchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
+    // View types defined in SearchItem
     private static final int VT_HEADER_PROFILES = SearchItem.TYPE_HEADER_PROFILES;
     private static final int VT_PROFILE_ITEM    = SearchItem.TYPE_PROFILE;
     private static final int VT_HEADER_SESSIONS = SearchItem.TYPE_HEADER_SESSIONS;
-    private static final int VT_SESSION_ITEM    = SearchItem.TYPE_SESSION;
+    private static final int VT_SESSION_SUMMARY_ITEM = SearchItem.TYPE_SESSION_SUMMARY; // Use new type
 
-    private List<SearchItem> items;
-    private Context context;
+    private List<SearchItem> items = new ArrayList<>(); // Initialize to avoid nulls
+    private final Context context;
+    private final OnItemClickListener listener;
 
-    // Click callback interface
     public interface OnItemClickListener {
         void onProfileClick(Profile profile);
-        void onSessionClick(DataEntry dataEntry);
+        void onSessionClick(SessionSummary sessionSummary); // Use SessionSummary
     }
-
-    private OnItemClickListener listener;
 
     public SearchAdapter(Context context, OnItemClickListener listener) {
         this.context = context;
         this.listener = listener;
-        this.items = new ArrayList<>();
     }
 
     public void setItems(List<SearchItem> newItems) {
-        this.items = newItems;
-        notifyDataSetChanged();
+        this.items = (newItems != null) ? newItems : new ArrayList<>(); // Handle null input
+        notifyDataSetChanged(); // Consider DiffUtil for better performance
     }
 
-    public void updateItem(int position, SearchItem updatedItem) {
-        if (position >= 0 && position < items.size()) {
-            items.set(position, updatedItem);
-            notifyItemChanged(position);
-        }
-    }
-
+    // updateItem method can remain the same
 
     @Override
     public int getItemViewType(int position) {
@@ -67,128 +60,138 @@ public class SearchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
         return items.size();
     }
 
-    // Create the correct ViewHolder
+    @NonNull
     @Override
     public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        LayoutInflater inflater = LayoutInflater.from(context);
         switch (viewType) {
             case VT_HEADER_PROFILES:
             case VT_HEADER_SESSIONS: {
-                View view = LayoutInflater.from(context)
-                        .inflate(R.layout.item_section_header, parent, false);
+                View view = inflater.inflate(R.layout.item_section_header, parent, false);
                 return new HeaderViewHolder(view);
             }
             case VT_PROFILE_ITEM: {
-                View view = LayoutInflater.from(context)
-                        .inflate(R.layout.item_profile_search, parent, false);
+                View view = inflater.inflate(R.layout.item_profile_search, parent, false); // Use existing layout
                 return new ProfileViewHolder(view);
             }
-            case VT_SESSION_ITEM: {
-                View view = LayoutInflater.from(context)
-                        .inflate(R.layout.item_data_search, parent, false);
-                return new SessionViewHolder(view);
+            case VT_SESSION_SUMMARY_ITEM: { // Use new type
+                // Use a layout specific for session summary (might be item_data_search or a new one)
+                View view = inflater.inflate(R.layout.item_session_summary_search, parent, false); // RENAME/CREATE this layout
+                return new SessionSummaryViewHolder(view); // Use new ViewHolder
             }
             default:
-                throw new IllegalArgumentException("Unknown viewType: " + viewType);
+                // Provide a default fallback or throw error
+                throw new IllegalArgumentException("Unknown viewType in SearchAdapter: " + viewType);
+                // Or return a simple empty ViewHolder:
+                // View emptyView = new View(parent.getContext());
+                // return new RecyclerView.ViewHolder(emptyView) {};
         }
     }
 
-    // Bind data
     @Override
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         SearchItem item = items.get(position);
-        int vt = item.getViewType();
 
-        switch (vt) {
+        switch (item.getViewType()) {
             case VT_HEADER_PROFILES:
-            case VT_HEADER_SESSIONS: {
-                HeaderViewHolder vh = (HeaderViewHolder) holder;
-                // Suppose item.getHeaderTitle() = "Profiles" or "Sessions"
-                vh.tvHeaderTitle.setText(item.getHeaderTitle());
-                // Show/hide progress bar
-                if (item.isShowProgress()) {
-                    vh.pbHeader.setVisibility(View.VISIBLE);
-                } else {
-                    vh.pbHeader.setVisibility(View.GONE);
+            case VT_HEADER_SESSIONS:
+                ((HeaderViewHolder) holder).bind(item);
+                break;
+            case VT_PROFILE_ITEM:
+                Profile profile = item.getProfile();
+                if (profile != null) {
+                    ((ProfileViewHolder) holder).bind(profile, listener);
                 }
                 break;
-            }
-            case VT_PROFILE_ITEM: {
-                ProfileViewHolder vh = (ProfileViewHolder) holder;
-                Profile p = item.getProfile();
-                if (p != null) {
-                    vh.tvProfileName.setText(p.getName());
-                    vh.tvProfileId.setText(p.getId());
-                    // etc.
-
-                    vh.itemView.setOnClickListener(v -> {
-                        if (listener != null) {
-                            listener.onProfileClick(p);
-                        }
-                    });
+            case VT_SESSION_SUMMARY_ITEM: // Use new type
+                SessionSummary summary = item.getSessionSummary(); // Use new getter
+                if (summary != null) {
+                    ((SessionSummaryViewHolder) holder).bind(summary, listener); // Use new ViewHolder/bind
                 }
                 break;
-            }
-            case VT_SESSION_ITEM: {
-                SessionViewHolder vh = (SessionViewHolder) holder;
-                DataEntry d = item.getDataEntry();
-                if (d != null) {
-                    // Bind your fields
-                    vh.tvSessionName.setText(d.getTitle());
-                    vh.tvSessionDate.setText(d.getDate());
-                    vh.tvEntryName.setText(d.getName());
-                    vh.tvEntryId.setText(d.getId());
-
-                    vh.itemView.setOnClickListener(v -> {
-                        if (listener != null) {
-                            listener.onSessionClick(d);
-                        }
-                    });
-                }
-                break;
-            }
         }
     }
 
-    // -----------------------------
-    // ViewHolders
-    // -----------------------------
+    // --- ViewHolders ---
+
     static class HeaderViewHolder extends RecyclerView.ViewHolder {
         TextView tvHeaderTitle;
         ProgressBar pbHeader;
 
-        public HeaderViewHolder(@NonNull View itemView) {
+        HeaderViewHolder(@NonNull View itemView) {
             super(itemView);
             tvHeaderTitle = itemView.findViewById(R.id.tvHeaderTitle);
             pbHeader = itemView.findViewById(R.id.pbHeader);
+        }
+
+        void bind(SearchItem item) {
+            tvHeaderTitle.setText(item.getHeaderTitle());
+            pbHeader.setVisibility(item.isShowProgress() ? View.VISIBLE : View.GONE);
         }
     }
 
     static class ProfileViewHolder extends RecyclerView.ViewHolder {
         ImageView ivProfilePicture;
-        TextView tvProfileName, tvProfileId, tvField1, tvField2, tvField3;
+        TextView tvProfileName, tvProfileId, tvProfileAge; // Assuming XML has these IDs
+        // Remove tvField1, tvField2 etc. if not used, or map them
 
-        public ProfileViewHolder(@NonNull View itemView) {
+        ProfileViewHolder(@NonNull View itemView) {
             super(itemView);
-            ivProfilePicture = itemView.findViewById(R.id.ivProfilePicture);
+            ivProfilePicture = itemView.findViewById(R.id.ivProfilePicture); // Match XML IDs
             tvProfileName = itemView.findViewById(R.id.tvProfileName);
             tvProfileId = itemView.findViewById(R.id.tvProfileId);
-            tvField1 = itemView.findViewById(R.id.tvField1);
-            tvField2 = itemView.findViewById(R.id.tvField2);
+            tvProfileAge = itemView.findViewById(R.id.tvProfileAgeValue); // Example ID from item_profile_search.xml
+        }
+
+        void bind(Profile profile, OnItemClickListener listener) {
+            tvProfileName.setText(profile.getName());
+            tvProfileId.setText(profile.getId());
+            tvProfileAge.setText(String.valueOf(profile.getAge()));
+            int placeholderDrawable = R.drawable.baseline_account_circle_24; // placeholder
+            int errorDrawable = R.drawable.baseline_account_circle_24; // Drawable if load fails
+            Glide.with(itemView.getContext())
+                    .load(profile.getPictureUrl())
+                    .placeholder(placeholderDrawable)
+                    .error(errorDrawable)
+                    .fallback(placeholderDrawable)
+                    .circleCrop()
+                    .into(ivProfilePicture);
+
+
+            itemView.setOnClickListener(v -> listener.onProfileClick(profile));
         }
     }
 
-    static class SessionViewHolder extends RecyclerView.ViewHolder {
-        TextView tvSessionName, tvSessionDate, tvEntryName, tvEntryId, tvField1, tvField2;
+    // NEW ViewHolder for Session Summary
+    static class SessionSummaryViewHolder extends RecyclerView.ViewHolder {
+        TextView tvSessionTitle, tvSessionDate, tvSessionDescription; // Match your item_session_summary_search.xml IDs
 
-        public SessionViewHolder(@NonNull View itemView) {
+        SessionSummaryViewHolder(@NonNull View itemView) {
             super(itemView);
-            tvSessionName = itemView.findViewById(R.id.tvSessionName);
-            tvSessionDate = itemView.findViewById(R.id.tvSessionDate);
-            tvEntryName = itemView.findViewById(R.id.tvEntryName);
-            tvEntryId = itemView.findViewById(R.id.tvEntryId);
-            tvField1 = itemView.findViewById(R.id.tvField1);
-            tvField2 = itemView.findViewById(R.id.tvField2);
+            // Find views by ID from R.layout.item_session_summary_search
+            tvSessionTitle = itemView.findViewById(R.id.tvSessionTitle); // Example ID
+            tvSessionDate = itemView.findViewById(R.id.tvSessionDate); // Example ID
+            tvSessionDescription = itemView.findViewById(R.id.tvSessionDescription); // Example ID
+        }
+
+        void bind(SessionSummary summary, OnItemClickListener listener) {
+            tvSessionTitle.setText(summary.getTitle());
+            tvSessionDate.setText(summary.getDate()); // Format date if needed
+            tvSessionDescription.setText(summary.getDescriptionPreview());
+            itemView.setOnClickListener(v -> listener.onSessionClick(summary));
         }
     }
+//    static class SessionViewHolder extends RecyclerView.ViewHolder {
+//        TextView tvSessionName, tvSessionDate, tvEntryName, tvEntryId, tvField1, tvField2;
+//
+//        public SessionViewHolder(@NonNull View itemView) {
+//            super(itemView);
+//            tvSessionName = itemView.findViewById(R.id.tvSessionName);
+//            tvSessionDate = itemView.findViewById(R.id.tvSessionDate);
+//            tvEntryName = itemView.findViewById(R.id.tvEntryName);
+//            tvEntryId = itemView.findViewById(R.id.tvEntryId);
+//            tvField1 = itemView.findViewById(R.id.tvField1);
+//            tvField2 = itemView.findViewById(R.id.tvField2);
+//        }
+//    }
 }
-

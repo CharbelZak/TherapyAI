@@ -6,8 +6,8 @@ import android.security.keystore.UserNotAuthenticatedException;
 import android.util.Base64;
 import android.util.Log;
 
-import com.example.therapyai.utils.AESUtil;
-import com.example.therapyai.utils.HIPAAKeyManager;
+import com.example.therapyai.util.AESUtil;
+import com.example.therapyai.util.HIPAAKeyManager;
 
 import javax.crypto.SecretKey;
 

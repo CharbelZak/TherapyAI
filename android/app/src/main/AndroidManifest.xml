@@ -123,6 +123,18 @@
             android:parentActivityName=".ui.MainActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ui.browse.NotificationSettingsActivity"
+            android:parentActivityName=".ui.MainActivity"
+            android:label="Notification Settings"
+            android:exported="false"
+        />
+        <activity
+            android:name=".ui.search.SessionActivity"
+            android:parentActivityName=".ui.MainActivity"
+            android:exported="false" />
+
+
         <service
             android:name=".data.remote.NotificationService"
             android:exported="false">
@@ -136,7 +148,7 @@
             android:resource="@drawable/ic_notification" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_color"
-            android:resource="@color/primary_dark" />
+            android:resource="@color/m3_primary_dark" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="therapy_ai_channel" />
@@ -150,7 +162,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"
+        android:maxSdkVersion="34" />
     <uses-feature android:glEsVersion="0x00020000" android:required="true" />
 
 

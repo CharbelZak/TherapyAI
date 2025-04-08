@@ -9,7 +9,7 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.therapyai.R;
-import com.example.therapyai.utils.AESUtil;
+import com.example.therapyai.util.AESUtil;
 
 public class QRResultActivity extends AppCompatActivity {
     private EditText passphraseEditText;

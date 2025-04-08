@@ -12,8 +12,9 @@ import com.example.therapyai.data.remote.models.ProfileResponse;
 import com.example.therapyai.data.remote.models.DataEntryResponse;
 import com.example.therapyai.data.remote.models.RefreshTokenRequest;
 import com.example.therapyai.data.remote.models.RefreshTokenResponse;
+import com.example.therapyai.data.remote.models.SessionDetailResponse;
 import com.example.therapyai.data.remote.models.SessionSubmissionResponse;
-import com.example.therapyai.data.repository.NotificationRepository;
+import com.example.therapyai.data.remote.models.SessionSummaryResponse;
 
 import java.util.List;
 
@@ -66,10 +67,17 @@ public interface TherapyApiService {
             @Header("Authorization") String token,
             @Query("query") String query);
 
-    @GET("data/search")
-    Call<List<DataEntryResponse>> searchDataEntries(
+    @GET("sessions/search") // Changed endpoint path for clarity
+    Call<List<SessionSummaryResponse>> searchSessions(
             @Header("Authorization") String token,
             @Query("query") String query);
+
+    @GET("sessions/{sessionId}/details")
+    Call<SessionDetailResponse> getSessionDetails(
+            @Header("Authorization") String token,
+            @Path("sessionId") String sessionId
+    );
+
 
     // --- Sessions - Upload ---
 
@@ -96,19 +104,19 @@ public interface TherapyApiService {
 
 
     // --- Inbox ---
-    @GET("data/pending") // Returns list of items needing review (ID, Title etc.)
+    @GET("data/pending")
     Call<List<ProcessedDataEntry>> getPendingData(
             @Header("Authorization") String token);
 
     // --- Transcript Editing ---
-    @GET("data/transcript/{dataId}") // Gets the full transcript JSON for editing
-    Call<String> getSessionTranscript(
-            @Header("Authorization") String token,
-            @Path("dataId") String dataId);
+    @GET("data/transcript/{dataId}") // Gets the (raw?) transcript JSON for editing
+    Call<String> getSessionTranscriptForEditing( // Renamed for clarity
+             @Header("Authorization") String token,
+             @Path("dataId") String dataId);
 
-    @PUT("data/transcript/{dataId}") // Submits the FINAL edited transcript JSON
+    @PUT("data/transcript/{dataId}")
     Call<Void> submitFinalTranscript(
             @Header("Authorization") String token,
             @Path("dataId") String dataId,
-            @Body String transcriptJson); // Body is the raw JSON
+            @Body String transcriptJson);
 }

@@ -21,12 +21,11 @@ import com.example.therapyai.data.local.models.RecordingData;
 import com.example.therapyai.data.remote.models.SessionSubmissionResponse;
 import com.example.therapyai.data.repository.RecordingRepository;
 import com.example.therapyai.ui.adapters.NoteCardAdapter;
-import com.example.therapyai.utils.AESUtil;
+import com.example.therapyai.util.AESUtil;
 import com.google.android.material.button.MaterialButton;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.Optional;
 
 
@@ -204,13 +203,7 @@ public class SendActivity extends AppCompatActivity {
     }
 
     private void showSubmitConfirmationDialog() {
-        // Optional: Check if summary exists and warn if not?
-        boolean summaryExists = noteCards.stream().anyMatch(card -> "Summary".equals(card.getTitle()));
         String message = getString(R.string.dialog_message_submit_session);
-        if (!summaryExists) {
-            message += "\n\n" + getString(R.string.warning_no_summary);
-        }
-
         new AlertDialog.Builder(this)
                 .setTitle(R.string.dialog_title_submit_session)
                 .setMessage(message)

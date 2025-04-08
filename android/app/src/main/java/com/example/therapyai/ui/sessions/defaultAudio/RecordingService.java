@@ -18,11 +18,9 @@ import android.util.Log;
 import androidx.core.app.NotificationCompat;
 
 import com.example.therapyai.R;
-import com.example.therapyai.utils.AESUtil;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -95,19 +93,45 @@ public class RecordingService extends Service {
         Log.d(TAG, "onRebind");
     }
 
+//    @Override
+//    public void onDestroy() {
+//        super.onDestroy();
+//        Log.w(TAG, "onDestroy - Service is being destroyed!");
+//        executorService.shutdown();
+//        stopRecordingInternal(true); // Stop foreground and release recorder
+//
+//
+//        if (rawRecordingFile != null && rawRecordingFile.exists()) {
+//            Log.w(TAG, "Service onDestroy: Cleaning up potentially orphaned raw file: " + rawRecordingFile.getAbsolutePath());
+//            executorService.submit(() -> AESUtil.secureDelete(rawRecordingFile));
+//            rawRecordingFile = null; // Nullify reference
+//        }
+//    }
+
     @Override
     public void onDestroy() {
         super.onDestroy();
         Log.w(TAG, "onDestroy - Service is being destroyed!");
-        executorService.shutdown();
+
+        // 1. Stop recording and release MediaRecorder *first*
         stopRecordingInternal(true); // Stop foreground and release recorder
 
+        // 2. Shutdown the executor *after* you're done submitting tasks to it.
+        // In this case, stopRecordingInternal doesn't submit tasks, so this order is fine.
+        executorService.shutdown();
 
+        // 3. Log if a file might be orphaned (Activity should have handled it)
         if (rawRecordingFile != null && rawRecordingFile.exists()) {
-            Log.w(TAG, "Service onDestroy: Cleaning up potentially orphaned raw file: " + rawRecordingFile.getAbsolutePath());
-            executorService.submit(() -> AESUtil.secureDelete(rawRecordingFile));
-            rawRecordingFile = null; // Nullify reference
+            // The Activity (AudioRecordActivity or SendActivity) is responsible
+            // for deleting this file upon cancellation or successful submission/deletion.
+            // This log indicates the service was destroyed unexpectedly *before*
+            // the Activity could manage the file. Manual cleanup might be needed.
+            Log.w(TAG, "Service onDestroy: Raw recording file might be orphaned (Activity should have handled it): " + rawRecordingFile.getAbsolutePath());
+            // Removed the executorService.submit() call here to prevent the crash.
         }
+        rawRecordingFile = null; // Nullify reference
+        amplitudeListener = null; // Clean up listener
+        Log.d(TAG,"RecordingService onDestroy finished.");
     }
 
     // --- Public Control Methods ---
@@ -188,30 +212,36 @@ public class RecordingService extends Service {
         stopRecordingInternal(true);
     }
 
-    /** Internal method to stop recording, release resources, and optionally stop foreground state. */
     private void stopRecordingInternal(boolean stopForeground) {
         Log.d(TAG, "stopRecordingInternal called. stopForeground=" + stopForeground);
         stopAmplitudeUpdates(); // Stop polling amplitude
 
+        // Ensure mediaRecorder is released safely
         if (mediaRecorder != null) {
+            // Only call stop() if it was actually recording or paused to avoid IllegalStateException
             if (isRecording || isPaused) {
                 try {
                     mediaRecorder.stop();
                     Log.d(TAG, "MediaRecorder stopped.");
                 } catch (RuntimeException stopException) {
-                    Log.e(TAG, "RuntimeException stopping MediaRecorder: " + stopException.getMessage());
-                    // File might be corrupt, but let Activity/Repository handle deletion.
+                    // Log error but continue cleanup
+                    Log.e(TAG, "RuntimeException stopping MediaRecorder (might happen if already stopped): " + stopException.getMessage());
+                    // The file might be corrupt or zero-length in this case.
                 }
             }
+            // Always try to release
             try {
-                mediaRecorder.reset();
-                mediaRecorder.release();
+                mediaRecorder.reset(); // Reset internal state
+                mediaRecorder.release(); // Release resources
                 Log.d(TAG, "MediaRecorder released.");
             } catch (Exception e) {
                 Log.e(TAG, "Exception during MediaRecorder reset/release: " + e.getMessage());
             }
             mediaRecorder = null;
+        } else {
+            Log.d(TAG, "stopRecordingInternal: MediaRecorder was already null.");
         }
+
 
         isRecording = false;
         isPaused = false;
@@ -220,10 +250,53 @@ public class RecordingService extends Service {
 
         if (stopForeground) {
             Log.d(TAG, "Stopping foreground service state.");
-            stopForeground(true); // Remove notification
+            // Use stopForeground(STOP_FOREGROUND_REMOVE) for API 24+ for clarity
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(STOP_FOREGROUND_REMOVE);
+            } else {
+                stopForeground(true); // Remove notification for older versions
+            }
         }
-        // **message to self Do not delete rawRecordingFile here.** The caller (Activity/Repo) manages it.
+        // **Do not delete rawRecordingFile here.** The Activity manages it.
+        Log.d(TAG, "stopRecordingInternal finished.");
     }
+
+//    /** Internal method to stop recording, release resources, and optionally stop foreground state. */
+//    private void stopRecordingInternal(boolean stopForeground) {
+//        Log.d(TAG, "stopRecordingInternal called. stopForeground=" + stopForeground);
+//        stopAmplitudeUpdates(); // Stop polling amplitude
+//
+//        if (mediaRecorder != null) {
+//            if (isRecording || isPaused) {
+//                try {
+//                    mediaRecorder.stop();
+//                    Log.d(TAG, "MediaRecorder stopped.");
+//                } catch (RuntimeException stopException) {
+//                    Log.e(TAG, "RuntimeException stopping MediaRecorder: " + stopException.getMessage());
+//                    // File might be corrupt, but let Activity/Repository handle deletion.
+//                }
+//            }
+//            try {
+//                mediaRecorder.reset();
+//                mediaRecorder.release();
+//                Log.d(TAG, "MediaRecorder released.");
+//            } catch (Exception e) {
+//                Log.e(TAG, "Exception during MediaRecorder reset/release: " + e.getMessage());
+//            }
+//            mediaRecorder = null;
+//        }
+//
+//        isRecording = false;
+//        isPaused = false;
+//        startTimeMillis = 0;
+//        timeWhenPausedMillis = 0;
+//
+//        if (stopForeground) {
+//            Log.d(TAG, "Stopping foreground service state.");
+//            stopForeground(true); // Remove notification
+//        }
+//        // **message to self Do not delete rawRecordingFile here.** The caller (Activity/Repo) manages it.
+//    }
 
     // --- State Getters for Activity ---
     public boolean isRecording() {

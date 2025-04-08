@@ -17,7 +17,7 @@ import com.example.therapyai.data.repository.NotificationRepository;
 import com.example.therapyai.ui.MainActivity;
 import com.example.therapyai.ui.browse.InboxActivity;
 import com.example.therapyai.ui.browse.ProcessedDataDetailActivity;
-import com.example.therapyai.utils.NotificationHelper;
+import com.example.therapyai.util.NotificationHelper;
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
 

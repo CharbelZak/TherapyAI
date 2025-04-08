@@ -80,7 +80,7 @@ public class ProcessedDataRepository {
             return;
         }
 
-        apiImpl.getSessionTranscript("Bearer " + token, dataId, new TherapyApiImpl.ApiCallback<String>() {
+        apiImpl.getSessionTranscriptForEditing("Bearer " + token, dataId, new TherapyApiImpl.ApiCallback<String>() {
             @Override
             public void onSuccess(String transcriptJson) {
                 callback.onTranscriptLoaded(transcriptJson);

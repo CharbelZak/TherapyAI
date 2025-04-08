@@ -17,15 +17,18 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
 
 import com.example.therapyai.R;
 import com.example.therapyai.data.local.LocalStorageManager;
 import com.example.therapyai.data.local.SessionManager;
 import com.example.therapyai.data.repository.ProcessedDataRepository;
+import com.example.therapyai.ui.MainActivity;
 import com.example.therapyai.ui.browse.AboutActivity;
 import com.example.therapyai.ui.browse.AccountActivity;
 import com.example.therapyai.ui.browse.InboxActivity;
+import com.example.therapyai.ui.browse.NotificationSettingsActivity;
 import com.example.therapyai.ui.browse.SupportActivity;
 import com.example.therapyai.ui.browse.ThemeSelectionDialog;
 import com.example.therapyai.ui.welcome.WelcomeActivity;
@@ -34,7 +37,7 @@ import com.google.android.material.badge.BadgeDrawable;
 public class BrowseFragment extends Fragment {
     private LocalStorageManager localStorageManager;
 
-    private LinearLayout inboxOption, accountOption, themeOption, aboutOption;
+    private LinearLayout inboxOption, accountOption, themeOption, aboutOption, notificationOption;
     private LinearLayout logOutButton, supportOption;
     private TextView themeSubtitleView;
     private TextView inboxBadgeView;
@@ -67,6 +70,7 @@ public class BrowseFragment extends Fragment {
 
         themeOption = view.findViewById(R.id.theme_option);
         themeSubtitleView = view.findViewById(R.id.themeSubtitleView);
+        notificationOption = view.findViewById(R.id.notification_option);
 
         aboutOption = view.findViewById(R.id.aboutOption);
         supportOption = view.findViewById(R.id.supportOption);
@@ -76,6 +80,7 @@ public class BrowseFragment extends Fragment {
     private void setupClickListeners() {
         inboxOption.setOnClickListener(v -> navigateToActivity(InboxActivity.class));
         accountOption.setOnClickListener(v -> navigateToActivity(AccountActivity.class));
+        notificationOption.setOnClickListener(v -> navigateToActivity(NotificationSettingsActivity.class));
         aboutOption.setOnClickListener(v -> navigateToActivity(AboutActivity.class));
         supportOption.setOnClickListener(v -> navigateToActivity(SupportActivity.class));
 
@@ -101,6 +106,9 @@ public class BrowseFragment extends Fragment {
                 });
         dialog.show();
     }
+
+
+
 
     private void applyTheme(String themeMode) {
         switch (themeMode) {
@@ -143,6 +151,10 @@ public class BrowseFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        AppCompatActivity activity = (AppCompatActivity) getActivity();
+        if (activity != null && activity.getSupportActionBar() != null) {
+            activity.getSupportActionBar().setTitle("Browse");
+        }
         // Update the badge count when the fragment becomes visible
         updateInboxBadgeCount();
     }

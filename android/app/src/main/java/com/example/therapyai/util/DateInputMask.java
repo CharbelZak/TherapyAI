@@ -1,4 +1,4 @@
-package com.example.therapyai.utils;
+package com.example.therapyai.util;
 
 import android.text.Editable;
 import android.text.TextWatcher;

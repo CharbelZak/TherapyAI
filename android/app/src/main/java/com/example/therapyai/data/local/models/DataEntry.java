@@ -10,10 +10,10 @@ public class DataEntry {
     private String name;
     private String patientId;
     private String therapistId;
-    private String title;        // for listing/search
-    private String description;  // for listing/search
+    private String title;
+    private String description;
     private String date;
-    private String sessionType; // for listing/search
+    private String sessionType;
     private int position;
 
     public DataEntry(String id,

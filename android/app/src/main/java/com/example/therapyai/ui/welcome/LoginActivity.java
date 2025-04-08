@@ -115,7 +115,7 @@ public class LoginActivity extends AppCompatActivity {
             @Override
             public void updateDrawState(TextPaint ds) {
                 super.updateDrawState(ds);
-                ds.setColor(ContextCompat.getColor(LoginActivity.this, R.color.primary_dark)); // link color
+                ds.setColor(ContextCompat.getColor(LoginActivity.this, R.color.m3_inverse_primary_light)); // link color
                 ds.setUnderlineText(true);
             }
         };

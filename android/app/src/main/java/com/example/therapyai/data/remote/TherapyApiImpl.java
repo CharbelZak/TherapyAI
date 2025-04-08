@@ -1,14 +1,15 @@
 package com.example.therapyai.data.remote;
 
-
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
 import com.example.therapyai.data.local.EphemeralPrefs;
 import com.example.therapyai.data.local.SessionManager;
-import com.example.therapyai.data.remote.models.AudioDataResponse;
-import com.example.therapyai.data.remote.models.DataEntryResponse;
+// Import NEW response/request models
+import com.example.therapyai.data.remote.models.SessionDetailResponse;
+import com.example.therapyai.data.remote.models.SessionSummaryResponse;
+// Import necessary existing models
 import com.example.therapyai.data.remote.models.DeviceRegistrationRequest;
 import com.example.therapyai.data.remote.models.LoginRequest;
 import com.example.therapyai.data.remote.models.LoginResponse;
@@ -17,14 +18,12 @@ import com.example.therapyai.data.remote.models.PasswordResetResponse;
 import com.example.therapyai.data.remote.models.ProcessedDataEntry;
 import com.example.therapyai.data.remote.models.ProfileResponse;
 import com.example.therapyai.data.remote.models.SessionSubmissionResponse;
-import com.example.therapyai.data.repository.NotificationRepository;
+import com.google.gson.Gson; // Keep if used for metadata/mocking
 
 import java.util.ArrayList;
-import java.util.Date;
-import java.util.HashMap;
+import java.util.Date; // Keep if used for mocking
 import java.util.List;
-import java.util.Map;
-
+import java.util.UUID;
 
 import okhttp3.MultipartBody;
 import okhttp3.RequestBody;
@@ -32,10 +31,6 @@ import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
-/**
- * Single class that holds all API calls using Retrofit.
- * Switches between mock data (if useMockData == true) or real server calls (if false).
- */
 public class TherapyApiImpl {
 
     private static final String TAG = "TherapyApiImpl";
@@ -44,171 +39,125 @@ public class TherapyApiImpl {
     private final TherapyApiService apiService;
     private final boolean useMockData;
     private final Handler mockHandler = new Handler(Looper.getMainLooper());
+    private final Gson gson = new Gson(); // For potential mock data generation
 
-    // Private constructor
     private TherapyApiImpl(TherapyApiService apiService, boolean useMockData) {
         this.apiService = apiService;
         this.useMockData = useMockData;
     }
 
-    /**
-     * Singleton accessor. If useMockData is true, returns mock-enabled instance.
-     */
     public static synchronized TherapyApiImpl getInstance(boolean useMockData) {
         if (instance == null) {
-            // The ApiServiceProvider should build your Retrofit + create TherapyApiService
             instance = new TherapyApiImpl(ApiServiceProvider.getInstance(), useMockData);
         }
         return instance;
     }
 
-    // ----------------------------------------------------------------
-    // Callback interface for all calls
-    // ----------------------------------------------------------------
+    // ApiCallback and createRetrofitCallback remain the same (good DRY)
     public interface ApiCallback<T> {
         void onSuccess(T result);
         void onError(String error);
     }
 
-    //TODO; change to this in calls to slim the code and follow DRY.
-    /**
-     * Creates a standard Retrofit Callback that delegates to our simpler ApiCallback.
-     * Handles common success/error checking and logging.
-     *
-     * @param customCallback The ApiCallback to notify upon completion or error.
-     * @param methodName     The name of the API method being called (for logging).
-     * @param <T>            The type of the expected successful response body.
-     * @return A configured Retrofit Callback.
-     */
     private <T> Callback<T> createRetrofitCallback(final ApiCallback<T> customCallback, final String methodName) {
         return new Callback<T>() {
             @Override
             public void onResponse(Call<T> call, Response<T> response) {
-                // Check if the Response was successful (HTTP 200-299)
-                if (response.isSuccessful()) {
+                if (response.isSuccessful() && response.body() != null) {
                     customCallback.onSuccess(response.body());
-                } else {
-                    // The request was made, but the server returned an error status code (3xx, 4xx, 5xx)
+                } else if (response.isSuccessful() && response.body() == null && response.code() >= 200 && response.code() < 300) {
+                    // Handle successful responses with no body (e.g., 204 No Content for Void calls)
+                    // Need to cast null carefully based on expected <T> type if it's Void.
+                    if (customCallback != null) {
+                        try {
+                            // This cast is tricky. It works for ApiCallback<Void>.
+                            // If T is something else, this might crash, but shouldn't happen for 2xx + null body unless API spec is weird.
+                            customCallback.onSuccess(null);
+                        } catch (ClassCastException e) {
+                            Log.e(TAG, "Callback type mismatch for null body success response in " + methodName, e);
+                            customCallback.onError("Unexpected null body for successful response: " + response.code());
+                        }
+                    }
+                }
+                else if (response.code() == 401) {
+                    // Attempted refresh likely failed or wasn't applicable
+                    SessionManager.getInstance().forceLogout(); // Assuming SessionManager handles this globally
+                    customCallback.onError("Authentication error ("+ response.code() +"). Please log in again.");
+                }
+                else {
                     String errorMsg = "API call '" + methodName + "' failed: HTTP " + response.code() + " " + response.message();
-                    String errorBodyContent = null;
-                    // Try to read the error body for more details
+                    String errorBodyContent = "";
                     if (response.errorBody() != null) {
                         try {
-                            errorBodyContent = response.errorBody().string();
-                            if (errorBodyContent != null && !errorBodyContent.isEmpty()) {
+                            errorBodyContent = response.errorBody().string(); // Read error body only once
+                            if (!errorBodyContent.isEmpty()) {
                                 errorMsg += " - Body: " + errorBodyContent;
                             }
                         } catch (Exception e) {
                             Log.e(TAG, "Error reading error body for " + methodName, e);
-                            errorMsg += " (Error reading error body)";
                         }
                     }
-                    Log.e(TAG, errorMsg); // Log the detailed error
-                    customCallback.onError(errorMsg); // Notify the custom callback of the failure
+                    Log.e(TAG, errorMsg);
+                    customCallback.onError(errorMsg);
                 }
             }
 
             @Override
             public void onFailure(Call<T> call, Throwable t) {
-                // The request could not be executed due to network issues, timeouts,
-                // DNS resolution problems, etc.
                 String networkErrorMsg = "Network error during API call '" + methodName + "': " + t.getMessage();
-                Log.e(TAG, networkErrorMsg, t); // Log the stack trace for network errors
-                customCallback.onError(networkErrorMsg); // Notify the custom callback
+                Log.e(TAG, networkErrorMsg, t);
+                customCallback.onError(networkErrorMsg);
             }
         };
     }
 
-    // ----------------------------------------------------------------
-    // AUTH
-    // ----------------------------------------------------------------
+
+    // --- Auth Methods (Largely unchanged, use createRetrofitCallback for consistency) ---
+
     public void loginUser(String username, String password, ApiCallback<LoginResponse> callback) {
         if (useMockData) {
-            callback.onSuccess(getMockLoginResponse(username));
+            Log.d(MOCK_TAG, "Using mock data for loginUser.");
+            mockHandler.postDelayed(() -> callback.onSuccess(getMockLoginResponse(username)), 300);
             return;
         }
-
         LoginRequest request = new LoginRequest(username, password);
-        apiService.login(request).enqueue(new Callback<LoginResponse>() {
-            @Override
-            public void onResponse(Call<LoginResponse> call, Response<LoginResponse> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    callback.onSuccess(response.body());
-                } else {
-                    callback.onError("Login failed: " + response.code());
-                }
-            }
-
-            @Override
-            public void onFailure(Call<LoginResponse> call, Throwable t) {
-                callback.onError("Network error (login): " + t.getMessage());
-            }
-        });
+        apiService.login(request).enqueue(createRetrofitCallback(callback, "loginUser"));
     }
 
     public void forgotPassword(String email, ApiCallback<PasswordResetResponse> callback) {
         if (useMockData) {
-            callback.onSuccess(getMockPasswordResetResponse());
+            Log.d(MOCK_TAG, "Using mock data for forgotPassword.");
+            mockHandler.postDelayed(() -> callback.onSuccess(getMockPasswordResetResponse()), 300);
             return;
         }
-
-        apiService.forgotPassword(email).enqueue(new Callback<PasswordResetResponse>() {
-            @Override
-            public void onResponse(Call<PasswordResetResponse> call, Response<PasswordResetResponse> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    callback.onSuccess(response.body());
-                } else {
-                    callback.onError("forgotPassword failed: " + response.code());
-                }
-            }
-
-            @Override
-            public void onFailure(Call<PasswordResetResponse> call, Throwable t) {
-                callback.onError("Network error (forgotPassword): " + t.getMessage());
-            }
-        });
+        // Note: forgotPassword in ApiService takes email as @Query, not @Body
+        apiService.forgotPassword(email).enqueue(createRetrofitCallback(callback, "forgotPassword"));
     }
 
-
-    public void changePassword(String token, String secToken, String newPassword,
-                               ApiCallback<PasswordResetResponse> callback) {
+    public void changePassword(String token, String secToken, String newPassword, ApiCallback<PasswordResetResponse> callback) {
         if (useMockData) {
-            callback.onSuccess(getMockPasswordResetResponse());
+            Log.d(MOCK_TAG, "Using mock data for changePassword.");
+            mockHandler.postDelayed(() -> callback.onSuccess(getMockPasswordResetResponse()), 300);
             return;
         }
-
         PasswordChangeRequest request = new PasswordChangeRequest();
-        request.setTokenSec(secToken);
+        request.setTokenSec(secToken); // Assuming these setters exist
         request.setNewPassword(newPassword);
-
         apiService.changePassword("Bearer " + token, request)
-                .enqueue(new Callback<PasswordResetResponse>() {
-                    @Override
-                    public void onResponse(Call<PasswordResetResponse> call, Response<PasswordResetResponse> response) {
-                        if (response.isSuccessful() && response.body() != null) {
-                            callback.onSuccess(response.body());
-                        } else {
-                            callback.onError("changePassword failed: " + response.code());
-                        }
-                    }
-
-                    @Override
-                    public void onFailure(Call<PasswordResetResponse> call, Throwable t) {
-                        callback.onError("Network error (changePassword): " + t.getMessage());
-                    }
-                });
+                .enqueue(createRetrofitCallback(callback, "changePassword"));
     }
 
     public void registerDevice(String token, DeviceRegistrationRequest request, ApiCallback<Void> callback) {
         if (useMockData) {
-            Log.d(MOCK_TAG, "Using mock data for registerDevice. User: " + request.getUserId() + ", Token: " + request.getToken());
+            Log.d(MOCK_TAG, "Using mock data for registerDevice. User: " + request.getUserId());
             mockHandler.postDelayed(() -> {
                 Log.d(MOCK_TAG, "Mock device registration successful.");
                 callback.onSuccess(null);
-            }, 400); // Short delay
+            }, 400);
             return;
         }
-        apiService.registerDevice(token, request).enqueue(createRetrofitCallback(callback, "registerDevice"));
+        // Ensure token is prefixed with "Bearer " if needed by API
+        apiService.registerDevice("Bearer " + token, request).enqueue(createRetrofitCallback(callback, "registerDevice"));
     }
 
     public void unregisterDevice(String token, String userId, ApiCallback<Void> callback) {
@@ -217,255 +166,121 @@ public class TherapyApiImpl {
             mockHandler.postDelayed(() -> {
                 Log.d(MOCK_TAG, "Mock device unregistration successful.");
                 callback.onSuccess(null);
-            }, 300); // Short delay
+            }, 300);
             return;
         }
-        apiService.unregisterDevice(token, userId).enqueue(createRetrofitCallback(callback, "unregisterDevice"));
+        apiService.unregisterDevice("Bearer " + token, userId).enqueue(createRetrofitCallback(callback, "unregisterDevice"));
     }
 
-    // ----------------------------------------------------------------
-    // SESSIONS: getSessionAudio
-    // ----------------------------------------------------------------
-    public void getSessionAudio(String token, String sessionId, ApiCallback<AudioDataResponse> callback) {
+    // --- Search Methods ---
+
+    public void searchProfiles(String query, ApiCallback<List<ProfileResponse>> callback) {
         if (useMockData) {
-            callback.onSuccess(getMockAudioResponse());
+            Log.d(MOCK_TAG, "Using mock data for searchProfiles.");
+            mockHandler.postDelayed(() -> callback.onSuccess(getMockProfiles(query)), 500);
             return;
         }
+        String token = EphemeralPrefs.getInstance().getSessionToken(); // Check if still valid approach
+        if (token == null || token.isEmpty()) {
+            callback.onError("Authentication token not found. Please log in.");
+            return;
+        }
+        apiService.searchProfiles("Bearer " + token, query)
+                .enqueue(createRetrofitCallback(callback, "searchProfiles"));
+    }
 
-        apiService.getSessionAudio("Bearer " + token, sessionId)
-                .enqueue(new Callback<AudioDataResponse>() {
-                    @Override
-                    public void onResponse(Call<AudioDataResponse> call,
-                                           Response<AudioDataResponse> response) {
-                        if (response.isSuccessful() && response.body() != null) {
-                            callback.onSuccess(response.body());
-                        } else if (response.code() == 401) {
-                            // By now, the Authenticator has tried and failed to refresh
-                            // => Force user logout or show re-login flow
-                            SessionManager.getInstance().forceLogout();
-                            callback.onError("Session expired. Please log in again.");
-                        } else {
-                            callback.onError("getSessionAudio failed: " + response.code());
-                        }
-                    }
+    // Updated: Search for Session Summaries
+    public void searchSessions(String query, ApiCallback<List<SessionSummaryResponse>> callback) {
+        if (useMockData) {
+            Log.d(MOCK_TAG, "Using mock data for searchSessions.");
+            mockHandler.postDelayed(() -> callback.onSuccess(getMockSessionSummaries(query)), 600);
+            return;
+        }
+        String token = EphemeralPrefs.getInstance().getSessionToken();
+        if (token == null || token.isEmpty()) {
+            callback.onError("Authentication token not found. Please log in.");
+            return;
+        }
+        // Call the updated API endpoint
+        apiService.searchSessions("Bearer " + token, query)
+                .enqueue(createRetrofitCallback(callback, "searchSessions"));
+    }
 
-                    @Override
-                    public void onFailure(Call<AudioDataResponse> call, Throwable t) {
-                        callback.onError("Network error (getSessionAudio): " + t.getMessage());
-                    }
-                });
+    // --- Session Detail Method ---
+
+    // NEW: Get full details for a session
+    public void getSessionDetails(String sessionId, ApiCallback<SessionDetailResponse> callback) {
+        if (useMockData) {
+            Log.d(MOCK_TAG, "Using mock data for getSessionDetails (ID: " + sessionId + ").");
+            mockHandler.postDelayed(() -> callback.onSuccess(getMockSessionDetail(sessionId)), 700);
+            return;
+        }
+        String token = EphemeralPrefs.getInstance().getSessionToken();
+        if (token == null || token.isEmpty()) {
+            callback.onError("Authentication token not found. Please log in.");
+            return;
+        }
+        apiService.getSessionDetails("Bearer " + token, sessionId)
+                .enqueue(createRetrofitCallback(callback, "getSessionDetails"));
     }
 
 
-    /**
-     * New wrapper method for uploading encrypted session data.
-     *
-     * @param token    The auth token (without the "Bearer " prefix)
-     * @param file     The encrypted audio file wrapped in a MultipartBody.Part
-     * @param metadata The JSON metadata wrapped in a RequestBody
-     * @param callback Callback for success or error response.
-     */
-    public void uploadSessionData(String token, MultipartBody.Part file, RequestBody metadata,
-                                  ApiCallback<SessionSubmissionResponse> callback) {
+    // --- Upload / Editing Methods (Keep/Update if functionality still exists) ---
+
+    public void uploadSessionData(String token, MultipartBody.Part file, RequestBody metadata, ApiCallback<SessionSubmissionResponse> callback) {
         if (useMockData) {
-            SessionSubmissionResponse mockResponse = new SessionSubmissionResponse();
-            callback.onSuccess(mockResponse);
+            Log.d(MOCK_TAG, "Using mock data for uploadSessionData.");
+            mockHandler.postDelayed(() -> {
+                SessionSubmissionResponse mockResponse = new SessionSubmissionResponse();
+                // Populate mockResponse if needed
+                callback.onSuccess(mockResponse);
+            }, 800);
             return;
         }
-
         apiService.uploadSessionData("Bearer " + token, file, metadata)
-                .enqueue(new Callback<SessionSubmissionResponse>() {
-            @Override
-            public void onResponse(Call<SessionSubmissionResponse> call,
-                                   Response<SessionSubmissionResponse> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    callback.onSuccess(response.body());
-                } else {
-                    callback.onError("Upload failed with code: " + response.code());
-                }
-            }
-
-            @Override
-            public void onFailure(Call<SessionSubmissionResponse> call, Throwable t) {
-                callback.onError("Upload failed: " + t.getMessage());
-            }
-        });
+                .enqueue(createRetrofitCallback(callback, "uploadSessionData"));
     }
 
-    // Method to refresh pending data list (used by Repository)
     public void refreshPendingData(String token, final ApiCallback<List<ProcessedDataEntry>> callback) {
         if (useMockData) {
             Log.d(MOCK_TAG, "Using mock data for refreshPendingData.");
-            // Simulate network delay and call mock generator
             mockHandler.postDelayed(() -> callback.onSuccess(getMockPendingDataList()), 600);
             return;
         }
-        apiService.getPendingData(token).enqueue(new Callback<List<ProcessedDataEntry>>() {
-            @Override
-            public void onResponse(Call<List<ProcessedDataEntry>> call, Response<List<ProcessedDataEntry>> response) {
-                if (response.isSuccessful()) {
-                    callback.onSuccess(response.body()); // Can be null or empty list
-                } else {
-                    callback.onError("Failed to get pending data: " + response.code() + " " + response.message());
-                }
-            }
-            @Override
-            public void onFailure(Call<List<ProcessedDataEntry>> call, Throwable t) {
-                callback.onError("Network error (getPendingData): " + t.getMessage());
-            }
-        });
+        apiService.getPendingData("Bearer " + token).enqueue(createRetrofitCallback(callback, "refreshPendingData"));
     }
 
-    // Method to get session transcript JSON (used by Repository)
-    public void getSessionTranscript(String token, String dataId, final ApiCallback<String> callback) {
+    public void getSessionTranscriptForEditing(String token, String dataId, final ApiCallback<String> callback) {
         if (useMockData) {
-            Log.d(MOCK_TAG, "Using mock data for getSessionTranscript (ID: " + dataId + ").");
-            // Simulate network delay and call mock generator
-            mockHandler.postDelayed(() -> callback.onSuccess(getMockTranscriptJson(dataId)), 800);
+            Log.d(MOCK_TAG, "Using mock data for getSessionTranscriptForEditing (ID: " + dataId + ").");
+            mockHandler.postDelayed(() -> callback.onSuccess(getMockTranscriptJsonForEditing(dataId)), 800);
             return;
         }
-        apiService.getSessionTranscript(token, dataId).enqueue(new Callback<String>() {
-            @Override
-            public void onResponse(Call<String> call, Response<String> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    callback.onSuccess(response.body());
-                } else {
-                    callback.onError("Failed to get session transcript: " + response.code() + " " + response.message());
-                }
-            }
-            @Override
-            public void onFailure(Call<String> call, Throwable t) {
-                callback.onError("Network error (getSessionTranscript): " + t.getMessage());
-            }
-        });
+        apiService.getSessionTranscriptForEditing("Bearer " + token, dataId).enqueue(createRetrofitCallback(callback, "getSessionTranscriptForEditing"));
     }
 
-    // Method to submit the final transcript JSON (used by Repository)
     public void submitFinalTranscript(String token, String dataId, String transcriptJson, final ApiCallback<Void> callback) {
         if (useMockData) {
-            callback.onSuccess(null); // Mock success
+            Log.d(MOCK_TAG, "Using mock data for submitFinalTranscript (ID: " + dataId + ").");
+            mockHandler.postDelayed(() -> callback.onSuccess(null), 400);
             return;
         }
-        apiService.submitFinalTranscript(token, dataId, transcriptJson).enqueue(new Callback<Void>() {
-            @Override
-            public void onResponse(Call<Void> call, Response<Void> response) {
-                if (response.isSuccessful()) {
-                    callback.onSuccess(null);
-                } else {
-                    callback.onError("Failed to submit final transcript: " + response.code() + " " + response.message());
-                }
-            }
-            @Override
-            public void onFailure(Call<Void> call, Throwable t) {
-                callback.onError("Network error (submitFinalTranscript): " + t.getMessage());
-            }
-        });
+        apiService.submitFinalTranscript("Bearer " + token, dataId, transcriptJson).enqueue(createRetrofitCallback(callback, "submitFinalTranscript"));
     }
-
-
-
-
-
-    // ----------------------------------------------------------------
-    // SEARCH: Profiles
-    // ----------------------------------------------------------------
-    public void searchProfiles(String query, ApiCallback<List<ProfileResponse>> callback) {
-        if (useMockData) {
-            Log.d("TherapyApiImpl", "Using mock data for searchProfiles.");
-            callback.onSuccess(getMockProfiles(query));
-            return;
-        }
-
-        String token = EphemeralPrefs.getInstance().getSessionToken();
-        if (token == null) {
-            callback.onError("No token found. Please log in.");
-            return;
-        }
-
-        apiService.searchProfiles("Bearer " + token, query)
-                .enqueue(new Callback<List<ProfileResponse>>() {
-            @Override
-            public void onResponse(Call<List<ProfileResponse>> call,
-                                   Response<List<ProfileResponse>> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    callback.onSuccess(response.body());
-                } else if (response.code() == 401) {
-                    // By now, the Authenticator has tried and failed to refresh
-                    // => Force user logout or show re-login flow
-                    SessionManager.getInstance().forceLogout();
-                    callback.onError("Session expired. Please log in again.");
-                } else {
-                    callback.onError("searchProfiles failed: " + response.code());
-                }
-            }
-
-            @Override
-            public void onFailure(Call<List<ProfileResponse>> call, Throwable t) {
-                callback.onError("Network error (searchProfiles): " + t.getMessage());
-            }
-        });
-    }
-
-    // ----------------------------------------------------------------
-    // SEARCH: Data Entries
-    // ----------------------------------------------------------------
-    public void searchDataEntries(String query, ApiCallback<List<DataEntryResponse>> callback) {
-        if (useMockData) {
-            Log.d("TherapyApiImpl", "Using mock data for searchDataEntries.");
-            callback.onSuccess(getMockDataEntries(query));
-            return;
-        }
-
-        String token = EphemeralPrefs.getInstance().getSessionToken();
-        if (token == null) {
-            callback.onError("No token found. Please log in.");
-            return;
-        }
-
-        apiService.searchDataEntries("Bearer " + token, query).enqueue(new Callback<List<DataEntryResponse>>() {
-            @Override
-            public void onResponse(Call<List<DataEntryResponse>> call, Response<List<DataEntryResponse>> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    callback.onSuccess(response.body());
-                } else if (response.code() == 401) {
-                    // By now, the Authenticator has tried and failed to refresh
-                    // => Force user logout or show re-login flow
-                    SessionManager.getInstance().forceLogout();
-                    callback.onError("Session expired. Please log in again.");
-                } else {
-                    callback.onError("searchDataEntries failed: " + response.code());
-                }
-            }
-
-            @Override
-            public void onFailure(Call<List<DataEntryResponse>> call, Throwable t) {
-                callback.onError("Network error (searchDataEntries): " + t.getMessage());
-            }
-        });
-    }
-
-
-
-
 
 
     // ================================================================
-    // MOCK DATA UTILS
+    // MOCK DATA UTILS - **UPDATE THESE THOROUGHLY**
     // ================================================================
-
 
     private LoginResponse getMockLoginResponse(String username) {
+        // Keep this structure, adjust roles if needed
         LoginResponse response = new LoginResponse();
-        response.setToken("mock_token_123");
-        response.setUserId("mock_user_1");
-        response.setDateOfBirth("1990-01-01");
-        if (username.startsWith("pa")){
-            response.setUserType("PATIENT");
-        } else {
-            response.setUserType("THERAPIST");
-        }
-        response.setRefreshToken("mock_refresh_token_456");
-        response.setToken("mock_token_123");
+        response.setToken("mock_token_" + UUID.randomUUID().toString());
+        response.setRefreshToken("mock_refresh_" + UUID.randomUUID().toString());
+        response.setUserId(username.startsWith("pa") ? "patient_" + username : "therapist_" + username);
+        response.setDateOfBirth("1990-01-01"); // Example
+        response.setUserType(username.startsWith("pa") ? "PATIENT" : "THERAPIST");
         return response;
     }
 
@@ -476,50 +291,135 @@ public class TherapyApiImpl {
         return response;
     }
 
-    private AudioDataResponse getMockAudioResponse() {
-        AudioDataResponse response = new AudioDataResponse();
-        response.setAudioUrl("https://mock.audio.url/session123.mp3");
-        response.setAudioData(new byte[1024]); // Mock audio data
-        Map<String, String> metadata = new HashMap<>();
-        metadata.put("duration", "300");
-        metadata.put("format", "mp3");
-        response.setMetadata(metadata);
-        return response;
-    }
-
     private List<ProfileResponse> getMockProfiles(String query) {
         List<ProfileResponse> mockProfiles = new ArrayList<>();
-        for (int i = 1; i <= 5; i++) {
+        int count = query.isEmpty() ? 5 : 2; // Fewer results if query exists
+        for (int i = 1; i <= count; i++) {
             ProfileResponse profile = new ProfileResponse();
-            profile.setId("mockProfile_" + i);
-            profile.setName("Patient " + i);
-            profile.setPictureUrl("https://example.com/pic" + i + ".jpg");
-            profile.setAge(30 + i);
-            profile.setNationalId("1234567" + i);
-            profile.setDataEntryIds(new ArrayList<>());
-            profile.setPosition(i);
+            String patientId = "mock_P_" + (100 + i);
+            profile.setId(patientId);
+            profile.setName("Patient " + query + " " + i);
+            profile.setPictureUrl("https://i.pravatar.cc/150?img=" + i); // Placeholder image service
+            profile.setAge(25 + i * 3);
+            profile.setNationalId("NatID" + (123450 + i));
+            // Give some mock session IDs associated with this profile
+            List<String> sessionIds = new ArrayList<>();
+            sessionIds.add("mock_S_" + patientId + "_1");
+            sessionIds.add("mock_S_" + patientId + "_2");
+            profile.setDataEntryIds(sessionIds);
             mockProfiles.add(profile);
         }
+        Log.d(MOCK_TAG, "Generated " + mockProfiles.size() + " mock profiles for query: " + query);
         return mockProfiles;
     }
 
-    private List<DataEntryResponse> getMockDataEntries(String query) {
-        List<DataEntryResponse> mockEntries = new ArrayList<>();
-        for (int i = 1; i <= 5; i++) {
-            DataEntryResponse entry = new DataEntryResponse();
-            entry.setId("entry_" + i);
-            entry.setName("random_name_" + i);
-            entry.setTitle("Entry Title " + i);
-            entry.setDescription("Description for entry " + i);
-            entry.setDate("2024-01-" + (10 + i));
-            entry.setPatientId("patient_" + i);
-            entry.setTherapistId("therapist_" + i);
-            // you can set more fields if needed
+    // Updated: Mock Session Summaries for Search
+    private List<SessionSummaryResponse> getMockSessionSummaries(String query) {
+        List<SessionSummaryResponse> mockEntries = new ArrayList<>();
+        int count = query.isEmpty() ? 8 : 3;
+        for (int i = 1; i <= count; i++) {
+            SessionSummaryResponse entry = new SessionSummaryResponse();
+            String patientId = "mock_P_" + (100 + (i % 3)); // Cycle through a few patients
+            String sessionId = "mock_S_" + patientId + "_" + i;
+            entry.setId(sessionId);
+            entry.setPatientId(patientId);
+            entry.setPatientName("Patient " + (100 + (i % 3)));
+            entry.setTherapistId("mock_T_DrSmith");
+            entry.setTherapistName("Dr. Smith");
+            entry.setTitle("Session " + query + " #" + i + " with Patient " + (100 + (i % 3)));
+            entry.setDate("2024-04-" + (10 + i));
+            entry.setDescriptionPreview("Discussed progress on goals, explored coping mechanisms related to " + query + "...");
             mockEntries.add(entry);
         }
+        Log.d(MOCK_TAG, "Generated " + mockEntries.size() + " mock session summaries for query: " + query);
         return mockEntries;
     }
 
+    // NEW: Mock Full Session Detail
+    private SessionDetailResponse getMockSessionDetail(String sessionId) {
+        SessionDetailResponse detail = new SessionDetailResponse();
+        detail.setId(sessionId);
+        // Extract patient ID from session ID if possible (assuming format mock_S_mock_P_101_1)
+        String patientId = "mock_P_Unknown";
+        String[] parts = sessionId.split("_");
+        if (parts.length >= 4 && parts[2].equals("P")) {
+            patientId = parts[1] + "_" + parts[2] + "_" + parts[3]; // Reconstruct patient ID
+        }
+
+        detail.setPatient_id(patientId);
+        detail.setPatient_name("Mock Patient " + patientId.substring(patientId.length()-3)); // Extract number
+        detail.setPatient_email(patientId + "@mock.com");
+        detail.setTherapist_name("Dr. Mock Therapist");
+        detail.setTherapist_email("dr.mock@therapy.ai");
+        detail.setTreatment_date("2024-03-" + (10 + (sessionId.hashCode() % 15))); // Vary date
+
+        // Notes
+        SessionDetailResponse.Notes notes = new SessionDetailResponse.Notes();
+        List<String> generalNotes = new ArrayList<>();
+        generalNotes.add("Session started on time.");
+        generalNotes.add("Patient reported feeling anxious about upcoming presentation.");
+        generalNotes.add("Explored cognitive distortions related to the anxiety.");
+        notes.setRegular_notes(generalNotes);
+
+        List<SessionDetailResponse.TimedNoteEntry> timedNotes = new ArrayList<>();
+        SessionDetailResponse.TimedNoteEntry tne1 = new SessionDetailResponse.TimedNoteEntry();
+        tne1.setTime("00:05:30"); // 5 min 30 sec
+        tne1.setNote("Patient described physical symptoms of anxiety (racing heart).");
+        timedNotes.add(tne1);
+        SessionDetailResponse.TimedNoteEntry tne2 = new SessionDetailResponse.TimedNoteEntry();
+        tne2.setTime("00:15:10");
+        tne2.setNote("Identified 'catastrophizing' thought pattern.");
+        timedNotes.add(tne2);
+        SessionDetailResponse.TimedNoteEntry tne3 = new SessionDetailResponse.TimedNoteEntry();
+        tne3.setTime("00:35:00");
+        tne3.setNote("Discussed thought challenging techniques. Patient seemed responsive.");
+        timedNotes.add(tne3);
+        notes.setTimed_notes(timedNotes);
+
+        notes.setSummary("Productive session focusing on anxiety management for the presentation. Patient engaged well with identifying and challenging negative thoughts. Plan: Practice techniques discussed.");
+        detail.setNotes(notes);
+
+        // Transcript / Sentiment Scores
+        List<SessionDetailResponse.SentimentScoreEntry> transcript = new ArrayList<>();
+        String[] therapistLines = {"Good morning. How have you been feeling since our last session?", "Okay, tell me more about that anxiety.", "That sounds challenging. What thoughts go through your mind?", "I hear that. It sounds like a pattern of catastrophizing.", "Let's try a technique to challenge that thought. What's the evidence against it?", "That's a good start. What's a more balanced thought?"};
+        String[] patientLines = {"Okay, I guess. A bit anxious about the presentation next week.", "It's just... overwhelming. I keep thinking I'll mess up completely.", "Like, 'Everyone will think I'm incompetent', 'I'll forget everything'.", "Yeah... I guess I do jump to the worst conclusion.", "Well... I have prepared a lot. And I've given okay presentations before.", "Maybe... 'It's normal to be nervous, but I'm prepared and can handle it.'" };
+        float baseTime = 0;
+        for (int i = 0; i < Math.min(therapistLines.length, patientLines.length); i++) {
+            SessionDetailResponse.SentimentScoreEntry entry = new SessionDetailResponse.SentimentScoreEntry();
+            entry.setTherapist_sentence(therapistLines[i]);
+            entry.setTherapist_sentence_time(String.format("%.1f", baseTime)); // Time in seconds
+            baseTime += 5.0 + Math.random() * 15.0; // Add 5-20 sec
+            entry.setPatient_sentence(patientLines[i]);
+            entry.setPatient_sentence_time(String.format("%.1f", baseTime));
+            baseTime += 10.0 + Math.random() * 40.0; // Add 10-50 sec
+
+            // Assign mock sentiments (make them vary a bit)
+            double neg = Math.random() * 0.4; // More likely neutral/positive
+            double pos = Math.random() * 0.6;
+            if (i == 1 || i == 2) neg = Math.random() * 0.6; // More negative early on
+            if (i >= 4) pos = 0.4 + Math.random() * 0.6; // More positive later
+
+            double neu = 1.0 - neg - pos;
+            if (neu < 0) { // Basic normalization if sum > 1
+                double total = neg+pos;
+                neg = neg/total;
+                pos = pos/total;
+                neu = 0;
+            }
+
+            entry.setNegative(neg);
+            entry.setNeutral(neu);
+            entry.setPositive(pos);
+            transcript.add(entry);
+        }
+        detail.setSentiment_scores(transcript);
+
+        Log.d(MOCK_TAG, "Generated mock session detail for ID: " + sessionId);
+        return detail;
+    }
+
+
+    // --- Mocks for Transcript Editing (Keep/Update if needed) ---
     private List<ProcessedDataEntry> getMockPendingDataList() {
         List<ProcessedDataEntry> mockList = new ArrayList<>();
 
@@ -548,10 +448,7 @@ public class TherapyApiImpl {
         return mockList;
     }
 
-    /**
-     * Generates a mock transcript JSON string based on the dataId.
-     */
-    private String getMockTranscriptJson(String dataId) {
+    private String getMockTranscriptJsonForEditing(String dataId) {
         String mockJson;
         switch (dataId) {
             case "mock_transcript_id_001":
@@ -579,5 +476,5 @@ public class TherapyApiImpl {
         Log.d(MOCK_TAG, "Generated mock transcript JSON for ID: " + dataId);
         return mockJson;
     }
-}
 
+}

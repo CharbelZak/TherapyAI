@@ -1,112 +1,57 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:elevation="4dp"
-    android:radius="8dp"
-    android:layout_marginBottom="0.5dp"
-    >
+    style="?attr/materialCardViewElevatedStyle"
+    android:layout_marginStart="8dp"
+    android:layout_marginEnd="8dp"
+    android:layout_marginTop="4dp"
+    android:layout_marginBottom="4dp">
 
-    <LinearLayout
+    <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="8dp">
+        android:padding="12dp">
 
-        <!-- Title Section -->
-        <LinearLayout
-            android:layout_width="match_parent"
+        <TextView
+            android:id="@+id/tvSessionTitle"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingBottom="8dp">
+            android:layout_marginEnd="8dp"
+            tools:text="Session with Alex Johnson"
+            android:textAppearance="?attr/textAppearanceTitleMedium"
+            android:textColor="?attr/colorOnSurface"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintEnd_toStartOf="@+id/tvSessionDate" />
 
-            <TextView
-                android:id="@+id/tvSessionName"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Session Name"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:textColor="?attr/colorOnPrimaryBackground" />
-
-            <TextView
-                android:id="@+id/tvSessionDate"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Date: 01/14/2025"
-                android:textSize="14sp"
-                android:textColor="?attr/colorOnPrimaryBackground" />
-        </LinearLayout>
-
-        <!-- Details Section -->
-        <LinearLayout
-            android:layout_width="match_parent"
+        <TextView
+            android:id="@+id/tvSessionDate"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="horizontal">
+            tools:text="Mar 30, 2025"
+            android:textAppearance="?attr/textAppearanceLabelSmall"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="@id/tvSessionTitle"
+            app:layout_constraintBottom_toBottomOf="@id/tvSessionTitle"/>
 
-<!--            &lt;!&ndash; Icon &ndash;&gt;-->
-<!--            <ImageView-->
-<!--                android:id="@+id/ivEntryIcon"-->
-<!--                android:layout_width="48dp"-->
-<!--                android:layout_height="48dp"-->
-<!--                android:layout_gravity="center_vertical"-->
-<!--                android:scaleType="centerCrop"-->
-<!--                android:src="@drawable/default_icon"-->
-<!--                android:background="@drawable/circular_background" />-->
+        <TextView
+            android:id="@+id/tvSessionDescription"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            tools:text="Patient successfully navigated a discussion around a traumatic memory..."
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:maxLines="2"
+            android:ellipsize="end"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/tvSessionTitle"
+            app:layout_constraintBottom_toBottomOf="parent"/>
 
-            <!-- Main Info (Name and ID) -->
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical"
-                android:layout_marginStart="8dp"
-                android:gravity="center_vertical">
-
-                <TextView
-                    android:id="@+id/tvEntryName"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Name"
-                    android:textSize="16sp"
-                    android:textStyle="bold"
-                    android:textColor="?attr/colorOnPrimaryBackground" />
-
-                <TextView
-                    android:id="@+id/tvEntryId"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="ID: 12345678"
-                    android:textSize="14sp"
-                    android:textColor="?attr/colorOnPrimaryBackground" />
-            </LinearLayout>
-
-            <!-- Additional Fields -->
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="match_parent"
-                android:orientation="vertical"
-                android:gravity="center">
-
-                <TextView
-                    android:id="@+id/tvField1"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Field 1"
-                    android:textSize="14sp"
-                    android:textColor="?attr/colorOnPrimaryBackground" />
-
-                <TextView
-                    android:id="@+id/tvField2"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Field 2"
-                    android:textSize="14sp"
-                    android:textColor="?attr/colorOnPrimaryBackground" />
-            </LinearLayout>
-
-        </LinearLayout>
-
-    </LinearLayout>
-</androidx.cardview.widget.CardView>
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</com.google.android.material.card.MaterialCardView>

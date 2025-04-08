@@ -14,7 +14,6 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 
 import com.example.therapyai.R;
-import com.example.therapyai.TherapyAIApp;
 import com.example.therapyai.data.local.LocalStorageManager;
 
 
@@ -23,7 +22,7 @@ import java.util.Calendar;
 import java.util.Locale;
 
 import com.example.therapyai.data.local.SessionManager;
-import com.example.therapyai.utils.AESUtil;
+import com.example.therapyai.util.AESUtil;
 
 import android.view.WindowManager;
 

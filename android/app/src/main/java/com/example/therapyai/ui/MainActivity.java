@@ -1,18 +1,21 @@
 package com.example.therapyai.ui;
 
 import androidx.appcompat.widget.Toolbar;
-import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
-import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.WindowManager;
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
+
+import com.example.therapyai.util.DialogUtils;
+
 import android.widget.Toast;
 
 
@@ -29,7 +32,7 @@ import com.example.therapyai.ui.fragments.therapist.TherapistSessionFragment;
 import com.example.therapyai.ui.fragments.therapist.TherapistSearchFragment;
 
 import com.example.therapyai.ui.welcome.WelcomeActivity;
-import com.example.therapyai.utils.NotificationHelper;
+import com.example.therapyai.util.NotificationHelper;
 import com.google.android.material.badge.BadgeDrawable;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
@@ -56,22 +59,6 @@ public class MainActivity extends BaseSignedActivity {
 
         setContentView(R.layout.activity_main);
 
-        //TODO remove this when done testing
-        FloatingActionButton  testNotificationButton = findViewById(R.id.test_notification); // Add a button to your layout
-        if (testNotificationButton != null) {
-            testNotificationButton.setOnClickListener(v -> {
-                // Test the default notification
-                // sendTestNotification("Simple Test", "Goes to MainActivity.");
-
-                // Test the deep-link notification using the overloaded helper
-                sendDeepLinkNotificationHelper(
-                        "Transcript Ready",
-                        "Tap to review in your Inbox.",
-                        "mock_transcript_id_003" // Example ID
-                );
-            });
-        }
-
 
         currentType = SessionManager.getInstance().getUserType();
         if (currentType == null) {
@@ -92,7 +79,7 @@ public class MainActivity extends BaseSignedActivity {
 
         // Set up the inbox badge
         inboxBadge = bottomNavigation.getOrCreateBadge(R.id.nav_browse);
-        inboxBadge.setBackgroundColor(getResources().getColor(R.color.Plum));
+        inboxBadge.setBackgroundColor(getResources().getColor(R.color.m3_error_light));
         inboxBadge.setVisible(false);
 
         // Observe pending data count for the badge
@@ -130,6 +117,18 @@ public class MainActivity extends BaseSignedActivity {
         });
 
         // Check if we were launched from a notification
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                // Permission denied, show explanation dialog
+                DialogUtils.showEnableNotificationsDialog(this);
+            }
+        } else {
+            // On older versions, check channel status (if applicable)
+            NotificationHelper notificationHelper = new NotificationHelper(this); // Assuming check lives here now
+            if (!notificationHelper.areNotificationsEnabledForChannel()) { // Implement this check
+                DialogUtils.showEnableNotificationsDialog(this);
+            }
+        }
         handleNotificationIntent();
     }
 
@@ -205,37 +204,7 @@ public class MainActivity extends BaseSignedActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        // Refresh the pending data count
         ProcessedDataRepository.getInstance().refreshPendingData();
-    }
-
-
-
-    /** Test default notification using original helper method */
-    private void sendTestNotification(String title, String body) {
-        Log.d("MockNotification", "Sending default test notification");
-        NotificationHelper helper = new NotificationHelper(this);
-        helper.showNotification(title, body); // Calls the original method
-        Toast.makeText(this, "Default notification sent!", Toast.LENGTH_SHORT).show();
-    }
-
-    /** Test deep-link notification USING the new NotificationHelper method */
-    private void sendDeepLinkNotificationHelper(String title, String body, String dataId) {
-        Log.d("MockNotification", "Sending deep-link notification via Helper: DataId='" + dataId + "'");
-
-        Intent intent = new Intent(this, InboxActivity.class);
-        intent.putExtra("notification_source", "SESSION_READY"); // Match the source check
-        intent.putExtra("highlight_data_id", dataId); // Optional: pass ID
-        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-
-        int requestCode = (dataId != null) ? dataId.hashCode() : 1;
-        PendingIntent pendingIntent = PendingIntent.getActivity(this, requestCode, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-
-        NotificationHelper helper = new NotificationHelper(this);
-        helper.showNotificationWithPendingIntent(title, body, pendingIntent); // Call the overloaded method
-
-        Toast.makeText(this, "Deep-link notification sent via Helper!", Toast.LENGTH_SHORT).show();
     }
 
 

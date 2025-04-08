@@ -1,18 +1,14 @@
 package com.example.therapyai.ui.sessions;
 
-import android.app.DatePickerDialog;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.Editable;
-import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
-import android.widget.DatePicker;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
@@ -26,15 +22,9 @@ import androidx.appcompat.widget.Toolbar;
 
 import com.example.therapyai.R;
 import com.example.therapyai.ui.sessions.defaultAudio.AudioRecordActivity;
-import com.example.therapyai.utils.AESUtil;
-import com.example.therapyai.utils.DateInputMask;
-import com.google.android.material.datepicker.MaterialDatePicker;
+import com.example.therapyai.util.AESUtil;
+import com.example.therapyai.util.DateInputMask;
 import com.google.android.material.textfield.TextInputEditText;
-
-import java.text.SimpleDateFormat;
-import java.util.Calendar;
-import java.util.Date;
-import java.util.Locale;
 
 public class FormActivity extends AppCompatActivity {
 

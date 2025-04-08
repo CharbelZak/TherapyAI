@@ -47,8 +47,8 @@
     <!-- activity_send.xml -->
     <string name="header_review_session_notes">Review Session Notes</string>
     <string name="button_add_summary">Add Summary</string>
-    <string name="button_delete_session">Delete Session</string>
-    <string name="button_submit_session">Submit Session</string>
+    <string name="button_delete_session">Delete</string>
+    <string name="button_submit_session">Submit</string>
 
     <!-- Dialogs & Toasts (AudioRecordActivity) -->
     <string name="toast_service_not_ready">Recording service not ready yet.</string>
@@ -125,6 +125,11 @@
     <string name="loginTerms_LoginLayout">By Logging In You Accept The Terms &amp; Conditions</string>
 
 
+    <string name="dialog_enable_notifications_title">Enable Notifications?</string>
+    <string name="dialog_enable_notifications_message">To receive timely alerts when your session analysis is ready, please enable notifications for Therapy AI in your device settings.</string>
+    <string name="dialog_enable_notifications_button_settings">Go to Settings</string>
+    <string name="dialog_enable_notifications_button_cancel">Cancel</string>
+
     <string-array name="roles_array">
         <item>Patient</item>
         <item>Apotropos</item>
@@ -140,7 +145,95 @@
     <string name="up_button_description">Up Arrow</string>
     <string name="toolbarMainTitle">Session</string>
 
-<!--    dialog_qr_code.xml-->
+    <!-- Search & General -->
+    <string name="profiles_header">Profiles</string>
+    <string name="sessions_header">Sessions</string>
+    <string name="age_label">Age:</string>
+    <string name="error_loading_data">Error loading data</string>
+    <string name="error_network">Network error: %s</string>
+    <string name="error_search_profiles">Profile search error: %s</string>
+    <string name="error_search_sessions">Session search error: %s</string>
+
+    <!-- Profile Activity -->
+    <string name="session_history_title">Session History</string>
+    <string name="error_loading_profile">Failed to load profile</string>
+    <string name="error_loading_sessions">Failed to load sessions</string>
+
+    <!-- Session Detail Activity/Fragments -->
+    <string name="session_detail_title">Session Details</string>
+    <string name="session_summary_tab">Summary</string>
+    <string name="session_transcript_tab">Transcript</string>
+    <string name="patient_label">Patient:</string>
+    <string name="therapist_label">Therapist:</string>
+    <string name="session_date_label">Date:</string>
+    <string name="session_summary_header">Session Summary</string>
+    <string name="general_notes_header">General Notes</string>
+    <string name="sentiment_chart_desc">Session Sentiment Analysis</string>
+    <string name="timed_note_indicator">[Note]</string>
+    <string name="view_transcript_details">View Transcript &amp; Analysis</string>
+    <string name="therapist_utterance_label">Therapist:</string>
+    <string name="patient_utterance_label">Patient:</string>
+    <string name="timed_note_prefix">Note at %s:</string>
+
+
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="error">Error</string>
+    <string name="loading">Loading…</string>
+
+    <!-- Search -->
+    <string name="search_hint">Search Patients or Sessions…</string>
+    <string name="search_query_empty">Please enter a search query.</string>
+    <string name="search_error_profiles">Profile search error: %1$s</string>
+    <string name="search_error_sessions">Session search error: %1$s</string>
+    <string name="header_profiles">Profiles</string>
+    <string name="header_sessions">Sessions</string>
+    <string name="no_profiles_found">No profiles found matching your query.</string>
+    <string name="no_sessions_found">No sessions found matching your query.</string>
+
+    <!-- Profile Screen (ProfileActivity) -->
+    <string name="profile_title">Patient Profile</string>
+    <string name="profile_picture">Profile picture</string>
+    <string name="profile_age_format">Age: %1$d</string> <!-- Example: Age: 30 -->
+    <string name="profile_national_id_format">ID: %1$s</string> <!-- Example: ID: 12345 -->
+    <string name="error_missing_profile_id">Error: Profile ID not provided.</string>
+    <string name="error_profile_not_found">Profile could not be found.</string>
+    <string name="error_fetching_profile">Failed to load profile: %1$s</string>
+    <string name="error_fetching_sessions">Failed to load sessions: %1$s</string>
+
+    <!-- Session Screen (SessionActivity & Fragments) -->
+    <string name="tab_session_overview">Overview</string>
+    <string name="tab_session_transcript">Transcript</string>
+    <string name="error_missing_session_id">Error: Session ID not provided.</string>
+    <string name="error_loading_session_prefix">Failed to load session:</string>
+    <string name="session_title_format">%1$s - %2$s</string> <!-- Example: John Doe - 2024-05-15 -->
+
+    <!-- Session Overview Fragment -->
+    <string name="overview_patient_label">Patient:</string>
+    <string name="overview_therapist_label">Therapist:</string>
+    <string name="overview_date_label">Date:</string>
+    <string name="overview_summary_label">Session Summary</string>
+    <string name="overview_general_notes_label">General Notes</string>
+    <string name="overview_patient_format">%1$s (%2$s)</string> <!-- Example: John Doe (john.doe@email.com) -->
+    <string name="overview_therapist_format">%1$s (%2$s)</string> <!-- Example: Dr. Smith (smith@therapy.ai) -->
+    <string name="overview_date_format">%1$s</string> <!-- Example: 2024-05-15 -->
+    <string name="overview_no_general_notes">No general notes recorded for this session.</string>
+    <string name="overview_sentiment_chart_title">Sentiment Over Time</string>
+
+    <!-- Session Transcript Fragment -->
+    <string name="transcript_sentiment_chart_title">Sentiment Chart</string> <!-- Or hide title -->
+    <string name="transcript_timed_notes_label">Notes:</string>
+
+    <!-- Item Layouts -->
+    <string name="profile_item_age_label">Age</string> <!-- For item_profile_search.xml -->
+    <string name="session_item_date_label">Date:</string> <!-- If needed in item_session_summary -->
+    <string name="timed_note_time_format">%1$s</string> <!-- Example: 05:30 -->
+
+
+    <string name="error_cannot_load_history_no_id">Cannot load session history: User not identified.</string>
+    <string name="patient_no_sessions_found">You have no session history yet.</string>
+
+    <!--    dialog_qr_code.xml-->
     <string name="passphrase">Passphrase: ------</string>
     <string name="close">Close</string>
 
@@ -158,5 +251,7 @@
     <string name="session_timeout_title">Session About to Expire</string>
     <string name="session_timeout_message">You will be logged out in 1 minute due to inactivity. Touch the screen to remain logged in.</string>
     <string name="stay_logged_in">Stay Logged In</string>
+
+
 
 </resources>

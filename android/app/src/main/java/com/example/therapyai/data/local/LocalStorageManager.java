@@ -3,6 +3,8 @@ package com.example.therapyai.data.local;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
+import android.media.RingtoneManager;
+import android.net.Uri;
 import android.util.Log;
 
 import androidx.appcompat.app.AppCompatDelegate;
@@ -19,6 +21,9 @@ import com.example.therapyai.R;
 public class LocalStorageManager {
     private static final String PREF_NAME = "LocalStorage";
     private static final String KEY_THEME_MODE = "themeMode";
+    private static final String KEY_NOTIF_VIBRATE_ENABLED = "notificationVibrationEnabled";
+    private static final String KEY_NOTIF_SOUND_ENABLED = "notificationSoundEnabled";
+    private static final String KEY_NOTIF_POPUP_ENABLED = "notificationPopupEnabled"; // Heads-up
     private static LocalStorageManager instance;
     private final SharedPreferences prefs;
 
@@ -94,9 +99,9 @@ public class LocalStorageManager {
 
             // Set navigation bar color
             if (isLightTheme) {
-                window.setNavigationBarColor(activity.getResources().getColor(R.color.background_light));
+                window.setNavigationBarColor(activity.getResources().getColor(R.color.m3_background_light));
             } else {
-                window.setNavigationBarColor(activity.getResources().getColor(R.color.background_dark));
+                window.setNavigationBarColor(activity.getResources().getColor(R.color.m3_background_dark));
             }
 
             // Use WindowInsetsControllerCompat for consistent behavior
@@ -112,9 +117,9 @@ public class LocalStorageManager {
             Window window = activity.getWindow();
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) { // API 21+
                 if (isLightTheme) {
-                    window.setNavigationBarColor(activity.getResources().getColor(R.color.background_light));
+                    window.setNavigationBarColor(activity.getResources().getColor(R.color.m3_background_light));
                 } else {
-                    window.setNavigationBarColor(activity.getResources().getColor(R.color.background_dark));
+                    window.setNavigationBarColor(activity.getResources().getColor(R.color.m3_background_dark));
                 }
             }
         }
@@ -123,5 +128,37 @@ public class LocalStorageManager {
     public static boolean isSystemInDarkTheme(Context context) {
         int nightModeFlags = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         return nightModeFlags == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    public void setNotificationVibrationEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_NOTIF_VIBRATE_ENABLED, enabled).apply();
+    }
+
+    public boolean isNotificationVibrationEnabled() {
+        // Default to true
+        return prefs.getBoolean(KEY_NOTIF_VIBRATE_ENABLED, true);
+    }
+
+    public void setNotificationSoundEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_NOTIF_SOUND_ENABLED, enabled).apply();
+    }
+
+    public boolean isNotificationSoundEnabled() {
+        // Default to true
+        return prefs.getBoolean(KEY_NOTIF_SOUND_ENABLED, true);
+    }
+
+    public void setNotificationPopupEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_NOTIF_POPUP_ENABLED, enabled).apply();
+    }
+
+    public boolean isNotificationPopupEnabled() {
+        // Default to true (allow high priority/heads-up)
+        return prefs.getBoolean(KEY_NOTIF_POPUP_ENABLED, true);
+    }
+
+    // Helper to get default notification sound URI
+    public static Uri getDefaultNotificationSoundUri() {
+        return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
     }
 }

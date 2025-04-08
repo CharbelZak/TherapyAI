@@ -57,6 +57,7 @@ dependencies {
     implementation(libs.annotations)
     implementation(libs.firebase.messaging)
     implementation(libs.swiperefreshlayout)
+    implementation(libs.glide.v4151)
     annotationProcessor(libs.room.compiler)
 
     implementation(platform("com.google.firebase:firebase-bom:33.12.0"))

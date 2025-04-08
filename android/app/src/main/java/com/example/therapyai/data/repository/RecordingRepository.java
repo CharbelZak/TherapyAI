@@ -6,11 +6,10 @@ import android.util.Log;
 import com.example.therapyai.TherapyAIApp;
 import com.example.therapyai.data.local.EphemeralPrefs;
 import com.example.therapyai.data.local.models.NoteCard;
-import com.example.therapyai.data.local.models.RecordingData; // May not be needed directly if passing path/notes
 import com.example.therapyai.data.remote.TherapyApiImpl;
 import com.example.therapyai.data.remote.models.SessionSubmissionResponse;
-import com.example.therapyai.utils.AESUtil;
-import com.example.therapyai.utils.HIPAAKeyManager;
+import com.example.therapyai.util.AESUtil;
+import com.example.therapyai.util.HIPAAKeyManager;
 import com.google.gson.Gson; // For easier JSON creation in metadata
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
