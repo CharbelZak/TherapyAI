@@ -1,3 +1,4 @@
+<!-- res/layout/item_transcript_entry.xml -->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -5,26 +6,46 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:paddingTop="8dp"
-    android:paddingBottom="8dp">
+    android:paddingBottom="8dp"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="@drawable/selector_transcript_highlight"
+    >
 
-    <!-- Optional Sentiment Indicator -->
     <View
         android:id="@+id/viewTranscriptSentimentIndicator"
         android:layout_width="match_parent"
         android:layout_height="3dp"
         android:layout_marginBottom="6dp"
-        tools:background="@color/design_default_color_primary"
+        tools:background="?attr/colorPrimary"
         android:visibility="gone"
         tools:visibility="visible"/>
 
-    <!-- Therapist Utterance -->
+    <!-- Therapist Utterance Block -->
     <LinearLayout
         android:id="@+id/llTherapistBlock"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginBottom="4dp"
+        android:visibility="gone"
+    tools:visibility="visible">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:gravity="start|top"
-        android:layout_marginBottom="4dp">
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/tvTranscriptTherapistLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Therapist"
+        android:textAppearance="?attr/textAppearanceLabelMedium"
+        android:textStyle="bold"
+        android:textColor="?attr/colorSecondary"
+        android:layout_marginEnd="8dp"/>
 
         <TextView
             android:id="@+id/tvTranscriptTherapistTime"
@@ -32,63 +53,93 @@
             android:layout_height="wrap_content"
             tools:text="00:30"
             android:textAppearance="?attr/textAppearanceLabelSmall"
-            android:textColor="?attr/colorSecondary"
-            android:layout_marginEnd="8dp"/>
-
-        <TextView
-            android:id="@+id/tvTranscriptTherapistSentence"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            tools:text="Therapist: Tell me more about how that made you feel."
-            android:textAppearance="?attr/textAppearanceBodyMedium"
-            android:textColor="?attr/colorOnSurface"/>
+            android:textColor="?attr/colorOnSurfaceVariant"/>
     </LinearLayout>
 
-    <!-- Patient Utterance -->
-    <LinearLayout
-        android:id="@+id/llPatientBlock"
+    <TextView
+        android:id="@+id/tvTranscriptTherapistSentence"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="start|top"
-        android:layout_marginBottom="4dp">
-
-        <TextView
-            android:id="@+id/tvTranscriptPatientTime"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            tools:text="00:45"
-            android:textAppearance="?attr/textAppearanceLabelSmall"
-            android:textColor="?attr/colorPrimary"
-            android:layout_marginEnd="8dp"/>
-
-        <TextView
-            android:id="@+id/tvTranscriptPatientSentence"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            tools:text="Patient: It just felt overwhelming, like I couldn't handle it."
-            android:textAppearance="?attr/textAppearanceBodyMedium"
-            android:textColor="?attr/colorOnSurface"/>
-    </LinearLayout>
-
-    <!-- Container for Timed Notes -->
-    <LinearLayout
-        android:id="@+id/llTranscriptTimedNotesContainer"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:layout_marginTop="4dp"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="16dp"
-        android:visibility="gone"
-        tools:visibility="visible">
-        <!-- Timed notes will be added here dynamically -->
-        <TextView
-            tools:text="[Timed Note Placeholder]"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"/>
-    </LinearLayout>
-
+        android:layout_marginTop="2dp"
+        tools:text="Tell me more about how that made you feel."
+        android:textAppearance="?attr/textAppearanceBodyMedium"
+        android:textColor="?attr/colorOnSurface"/>
 </LinearLayout>
+
+    <!-- Patient Utterance Block -->
+<LinearLayout
+android:id="@+id/llPatientBlock"
+android:layout_width="match_parent"
+android:layout_height="wrap_content"
+android:orientation="vertical"
+android:layout_marginBottom="4dp"
+android:visibility="gone"
+    tools:visibility="visible">
+
+<LinearLayout
+android:layout_width="match_parent"
+android:layout_height="wrap_content"
+android:orientation="horizontal"
+android:gravity="center_vertical">
+
+<TextView
+    android:id="@+id/tvTranscriptPatientLabel"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:text="Patient"
+android:textAppearance="?attr/textAppearanceLabelMedium"
+android:textStyle="bold"
+android:textColor="?attr/colorPrimary"
+android:layout_marginEnd="8dp"/>
+
+<TextView
+    android:id="@+id/tvTranscriptPatientTime"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    tools:text="00:45"
+    android:textAppearance="?attr/textAppearanceLabelSmall"
+    android:textColor="?attr/colorOnSurfaceVariant"/>
+</LinearLayout>
+
+<TextView
+android:id="@+id/tvTranscriptPatientSentence"
+android:layout_width="match_parent"
+android:layout_height="wrap_content"
+android:layout_marginTop="2dp"
+tools:text="It just felt overwhelming, like I couldn't handle it."
+android:textAppearance="?attr/textAppearanceBodyMedium"
+android:textColor="?attr/colorOnSurface"/>
+    </LinearLayout>
+
+<LinearLayout
+android:id="@+id/llTranscriptTimedNotesContainer"
+android:layout_width="match_parent"
+android:layout_height="wrap_content"
+android:orientation="vertical"
+android:layout_marginTop="6dp"
+android:layout_marginStart="4dp"
+android:layout_marginEnd="4dp"
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp"
+    android:background="@drawable/background_timed_note_container"
+    android:visibility="gone"
+    tools:visibility="visible">
+<TextView
+android:layout_width="match_parent"
+android:layout_height="wrap_content"
+android:text="@string/transcript_timed_notes_label"
+android:textAppearance="?attr/textAppearanceLabelSmall"
+android:textStyle="italic"
+android:layout_marginBottom="4dp"
+tools:visibility="visible"/>
+<TextView
+tools:text="[Timed Note Placeholder 1]"
+android:layout_width="match_parent"
+android:layout_height="wrap_content"/>
+<TextView
+tools:text="[Timed Note Placeholder 2]"
+android:layout_width="match_parent"
+android:layout_height="wrap_content"/>
+    </LinearLayout>
+
+    </LinearLayout>

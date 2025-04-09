@@ -5,7 +5,7 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import com.example.therapyai.data.local.EphemeralPrefs;
 import com.example.therapyai.data.remote.TherapyApiImpl;
-import com.example.therapyai.data.remote.models.ProcessedDataEntry; // Keep for Inbox list display
+import com.example.therapyai.data.remote.models.ProcessedDataEntry;
 import java.util.List;
 
 public class ProcessedDataRepository {
@@ -35,23 +35,20 @@ public class ProcessedDataRepository {
 
     // Gets the list of pending items for the Inbox
     public LiveData<List<ProcessedDataEntry>> getPendingData() {
-        refreshPendingData(); // Trigger refresh when observed
+        refreshPendingData();
         return pendingDataLiveData;
     }
 
     public LiveData<Integer> getPendingCount() {
-        // Ensure count is updated when pending data is refreshed
         pendingDataLiveData.observeForever(list -> pendingCountLiveData.postValue(list != null ? list.size() : 0));
         return pendingCountLiveData;
     }
 
-    // Refreshes the list of pending items from the server
     public void refreshPendingData() {
         String token = EphemeralPrefs.getInstance().getSessionToken();
         if (token == null) {
             Log.d(TAG, "No token available, user might be logged out");
             pendingDataLiveData.postValue(null);
-            // pendingCountLiveData is updated via observer
             return;
         }
 
@@ -67,7 +64,6 @@ public class ProcessedDataRepository {
             public void onError(String error) {
                 Log.e(TAG, "Failed to get pending data: " + error);
                 pendingDataLiveData.postValue(null);
-                // pendingCountLiveData is updated via observer
             }
         });
     }
@@ -104,8 +100,6 @@ public class ProcessedDataRepository {
         apiImpl.submitFinalTranscript("Bearer " + token, dataId, transcriptJson, new TherapyApiImpl.ApiCallback<Void>() {
             @Override
             public void onSuccess(Void result) {
-                // IMPORTANT: Refresh the pending list after successful submission
-                // so the inbox updates when the user goes back.
                 refreshPendingData();
                 callback.onSuccess();
             }
@@ -119,13 +113,11 @@ public class ProcessedDataRepository {
 
     // --- Interfaces ---
 
-    // Callback for loading the initial transcript JSON
     public interface TranscriptCallback {
         void onTranscriptLoaded(String transcriptJson);
         void onError(String errorMessage);
     }
 
-    // General operation callback (for submit)
     public interface OperationCallback {
         void onSuccess();
         void onError(String errorMessage);

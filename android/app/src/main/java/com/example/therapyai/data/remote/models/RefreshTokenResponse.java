@@ -2,10 +2,9 @@ package com.example.therapyai.data.remote.models;
 
 public class RefreshTokenResponse {
     private String accessToken;
-    private String refreshToken; // sometimes servers also return a new refresh token
-    private long expiresIn;      // optional (in seconds, for example)
+    private String refreshToken;
+    private long expiresIn;
 
-    // getters and setters
     public String getAccessToken() { return accessToken; }
     public void setAccessToken(String accessToken) { this.accessToken = accessToken; }
 

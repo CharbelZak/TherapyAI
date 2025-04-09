@@ -51,7 +51,6 @@ public class TokenAuthenticator implements Authenticator {
         try {
             retrofit2.Response<RefreshTokenResponse> refreshResponse = refreshCall.execute();
             if (!refreshResponse.isSuccessful() || refreshResponse.body() == null) {
-                // Refresh failed
                 Log.e(TAG, "Token refresh failed: HTTP " + refreshResponse.code());
                 return null;
             }
@@ -66,13 +65,11 @@ public class TokenAuthenticator implements Authenticator {
                 return null;
             }
 
-            // Store them securely in EphemeralPrefs
             EphemeralPrefs.getInstance().storeSessionToken(newAccessToken);
             if (newRefreshToken != null) {
                 EphemeralPrefs.getInstance().storeRefreshToken(newRefreshToken);
             }
 
-            // Build a new request with the new access token
             return response.request().newBuilder()
                     .header("Authorization", "Bearer " + newAccessToken)
                     .build();

@@ -8,8 +8,8 @@ public class DataEntryMetadata {
     private String dataEntryId;    // same as DataEntry's id
     private String notes;
     private String summary;
-    private List<AudioGraphPoint> graphData;  // or whatever structure you need
-    private String audioUrl;       // link to media
+    private List<AudioGraphPoint> graphData;
+    private String audioUrl;
 
     public DataEntryMetadata(){}
 

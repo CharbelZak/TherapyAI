@@ -173,14 +173,6 @@ public class EphemeralPrefs {
         return getDecrypted(KEY_USER_DATE_BIRTH);
     }
 
-//    public void storeDeviceId(String deviceId) {
-//        putEncrypted(KEY_DEVICE_ID, deviceId);
-//    }
-//
-//    public String getDeviceId() {
-//        return getDecrypted(KEY_DEVICE_ID);
-//    }
-
 
 
     /**

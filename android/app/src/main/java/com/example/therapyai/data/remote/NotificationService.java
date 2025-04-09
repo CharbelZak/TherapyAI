@@ -33,7 +33,6 @@ public class NotificationService extends FirebaseMessagingService {
 
         // Check if user is signed in - only process notifications if logged in
         if (SessionManager.getInstance().isSessionValid()) {
-            // Handle notification here
             handleNotification(remoteMessage);
         } else {
             // User not signed in, ignore the notification
@@ -59,15 +58,12 @@ public class NotificationService extends FirebaseMessagingService {
             Log.d(TAG, "Message Notification Payload: " + remoteMessage.getNotification().getBody());
             title = remoteMessage.getNotification().getTitle();
             body = remoteMessage.getNotification().getBody();
-            // Cannot get dataId from notification payload easily
         }
 
         // Use default title/body if none provided
-        if (title == null) title = getString(R.string.app_name); // Use app name or a default
-        if (body == null) body = "You have a new notification."; // Default body
+        if (title == null) title = getString(R.string.app_name);
+        if (body == null) body = "You have a new notification.";
 
-        // Show notification, passing the type and dataId for the intent
-//        showNotification(title, body, notificationType, dataId);
 
 
         Intent intent;
@@ -100,63 +96,6 @@ public class NotificationService extends FirebaseMessagingService {
         // Call the specific helper method with the created PendingIntent
         NotificationHelper notificationHelper = new NotificationHelper(this);
         notificationHelper.showNotificationWithPendingIntent(title, body, pendingIntent);
-    }
-
-    //TODO: remove this method later, functionality moved to NotificationHelper and handleNotification
-    private void showNotification(String title, String messageBody, String notificationType, String dataId) {
-        Intent intent;
-        if ("SESSION_READY".equals(notificationType)) {
-            if (dataId != null) {
-                intent = new Intent(this, ProcessedDataDetailActivity.class);
-                intent.putExtra("notification_source", notificationType);
-                intent.putExtra("data_id", dataId);
-            }
-            else{
-                intent = new Intent(this, InboxActivity.class);
-                intent.putExtra("notification_source", notificationType);
-            }
-        } else { // other notifications in the future
-            intent = new Intent(this, MainActivity.class);
-        }
-
-        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP); // Use SINGLE_TOP
-
-        // Use a unique request code if you might have different intents based on dataId later
-        int requestCode = (dataId != null) ? dataId.hashCode() : 0;
-        PendingIntent pendingIntent = PendingIntent.getActivity(this, requestCode, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-
-        createNotificationChannel(); // Ensure channel exists
-
-        NotificationCompat.Builder notificationBuilder =
-                new NotificationCompat.Builder(this, CHANNEL_ID)
-                        .setSmallIcon(R.drawable.ic_notification)
-                        .setContentTitle(title)
-                        .setContentText(messageBody)
-                        .setAutoCancel(true)
-                        .setContentIntent(pendingIntent)
-                        .setPriority(NotificationCompat.PRIORITY_HIGH);
-
-        NotificationManager notificationManager =
-                (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-
-
-        notificationManager.notify(1 , notificationBuilder.build());
-    }
-
-
-    private void createNotificationChannel() {
-        // API 26+ because the NotificationChannel class is new and not in the support library
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(
-                    CHANNEL_ID,
-                    CHANNEL_NAME,
-                    NotificationManager.IMPORTANCE_HIGH);
-            channel.setDescription(CHANNEL_DESC);
-
-            NotificationManager notificationManager = getSystemService(NotificationManager.class);
-            notificationManager.createNotificationChannel(channel);
-        }
     }
 
     @Override

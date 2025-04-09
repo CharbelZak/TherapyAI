@@ -33,19 +33,18 @@ public class ProfileActivity extends AppCompatActivity {
     private static final String TAG = "ProfileActivity";
 
     private ImageView ivProfilePic;
-    private TextView tvName, tvAge; // Add other fields if needed (e.g., tvNationalId)
-    private RecyclerView rvProfileSessions; // Renamed for clarity
+    private TextView tvName, tvAge;
+    private RecyclerView rvProfileSessions;
     private SessionSummaryAdapter sessionSummaryAdapter;
     private ProgressBar progressBarProfile, progressBarSessions;
     private MaterialToolbar toolbar;
-    private View groupProfileContent; // Group for profile content
+    private View groupProfileContent;
 
     private SearchRepository searchRepository;
     private String profileId;
-    private Profile currentProfile; // Hold the fetched profile data
+    private Profile currentProfile;
 
-    // Consider using a ViewModel scoped to this activity
-    // private ProfileViewModel profileViewModel;
+
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -53,14 +52,12 @@ public class ProfileActivity extends AppCompatActivity {
         setContentView(R.layout.activity_profile);
 
         searchRepository = SearchRepository.getInstance();
-        // profileViewModel = new ViewModelProvider(this).get(ProfileViewModel.class);
 
-        // Get profileId from intent
         profileId = getIntent().getStringExtra(EXTRA_PROFILE_ID);
         if (profileId == null || profileId.isEmpty()) {
             Log.e(TAG, "Profile ID is missing in Intent extras.");
             Toast.makeText(this, R.string.error_missing_profile_id, Toast.LENGTH_LONG).show();
-            finish(); // Close activity if ID is missing
+            finish();
             return;
         }
 
@@ -68,7 +65,6 @@ public class ProfileActivity extends AppCompatActivity {
         setupToolbar();
         setupRecyclerView();
 
-        // Fetch data (or observe ViewModel)
         fetchProfile(profileId);
     }
 
@@ -77,10 +73,9 @@ public class ProfileActivity extends AppCompatActivity {
         ivProfilePic = findViewById(R.id.ivProfilePic);
         tvName = findViewById(R.id.tvName);
         tvAge = findViewById(R.id.tvAge);
-        // tvNationalId = findViewById(R.id.tvNationalId); // Example
-        rvProfileSessions = findViewById(R.id.rvProfileSessions); // Match XML ID
-        progressBarProfile = findViewById(R.id.progressBarProfile); // Add to XML
-        progressBarSessions = findViewById(R.id.progressBarSessions); // Add to XML
+        rvProfileSessions = findViewById(R.id.rvProfileSessions);
+        progressBarProfile = findViewById(R.id.progressBarProfile);
+        progressBarSessions = findViewById(R.id.progressBarSessions);
         groupProfileContent = findViewById(R.id.groupProfileContent);
     }
 
@@ -89,15 +84,14 @@ public class ProfileActivity extends AppCompatActivity {
         if (getSupportActionBar() != null) {
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
             getSupportActionBar().setDisplayShowHomeEnabled(true);
-            getSupportActionBar().setTitle(R.string.profile_title); // Set title
+            getSupportActionBar().setTitle(R.string.profile_title);
         }
     }
 
-    // Handle toolbar back button press
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         if (item.getItemId() == android.R.id.home) {
-            finish(); // Close this activity
+            finish();
             return true;
         }
         return super.onOptionsItemSelected(item);
@@ -115,35 +109,29 @@ public class ProfileActivity extends AppCompatActivity {
         });
         rvProfileSessions.setLayoutManager(new LinearLayoutManager(this));
         rvProfileSessions.setAdapter(sessionSummaryAdapter);
-        rvProfileSessions.setNestedScrollingEnabled(false); // Important if inside NestedScrollView
+        rvProfileSessions.setNestedScrollingEnabled(false);
     }
 
     private void fetchProfile(String id) {
         Log.d(TAG, "Fetching profile data for ID: " + id);
         progressBarProfile.setVisibility(View.VISIBLE);
-        progressBarSessions.setVisibility(View.VISIBLE); // Show session progress too initially
+        progressBarSessions.setVisibility(View.VISIBLE);
 
-        // In a real app, use ViewModel and Repository.
-        // Using repository directly here for simplicity, but handle threading appropriately.
-
-        // Simplified: Use searchProfiles with the exact ID if API supports it,
-        // or have a dedicated getProfile(id) endpoint. Assuming search works for now.
         searchRepository.performProfileSearch(id, new SearchRepository.ProfileSearchCallback() {
             @Override
             public void onProfilesFound(List<Profile> profiles) {
-                runOnUiThread(() -> { // Ensure UI updates on main thread
+                runOnUiThread(() -> {
                     if (profiles != null && !profiles.isEmpty()) {
                         currentProfile = profiles.get(0);
                         Log.d(TAG, "Profile found: " + currentProfile.getName());
                         updateUIWithProfile(currentProfile);
-                        showProfileLoading(false); // Hide loading, show content
-                        fetchSessionsForProfile(currentProfile); // Fetch sessions AFTER profile is loaded
+                        showProfileLoading(false);
+                        fetchSessionsForProfile(currentProfile);
                     } else {
                         Log.w(TAG, "Profile not found for ID: " + profileId);
                         Toast.makeText(ProfileActivity.this, R.string.error_profile_not_found, Toast.LENGTH_LONG).show();
-                        showProfileLoading(false); // Hide loading
+                        showProfileLoading(false);
                         progressBarSessions.setVisibility(View.GONE);
-                        // Show an error message instead of profile content
                     }
                 });
             }
@@ -164,7 +152,6 @@ public class ProfileActivity extends AppCompatActivity {
         if (profile == null) return;
         tvName.setText(profile.getName());
         tvAge.setText(getString(R.string.profile_age_format, profile.getAge()));
-        // Load image with Glide
         Glide.with(this)
                 .load(profile.getPictureUrl())
                 .placeholder(R.drawable.baseline_account_circle_24)
@@ -184,7 +171,6 @@ public class ProfileActivity extends AppCompatActivity {
         if (groupProfileContent != null) {
             groupProfileContent.setVisibility(isLoading ? View.GONE : View.VISIBLE);
         }
-        // Hide session progress bar if profile loading fails before session fetch starts
         if (isLoading && progressBarSessions != null) {
             progressBarSessions.setVisibility(View.VISIBLE);
         }
@@ -204,28 +190,16 @@ public class ProfileActivity extends AppCompatActivity {
         Log.d(TAG, "Fetching " + sessionIds.size() + " sessions for profile: " + profileId);
         progressBarSessions.setVisibility(View.VISIBLE);
 
-        // --- Strategy for fetching multiple sessions ---
-        // Option 1: Backend provides endpoint `GET /sessions/batch?ids=id1,id2,id3` (BEST)
-        // Option 2: Backend provides endpoint `GET /profiles/{profileId}/sessions`
-        // Option 3: Frontend makes multiple `getSessionDetails` calls (WORST - inefficient)
-        // Option 4: Use `searchSessions` with a query that might fetch these (e.g., patient ID) - less precise
 
-        // Assuming Option 4 for now (using searchSessions with patient ID) - Requires API support
-        // NOTE: This might return sessions not explicitly in profile.getDataEntryIds if API filters broadly
-        String patientIdQuery = "patientId:" + profile.getId(); // Example query format, adjust as needed
+        // TODO: use repository to fetch sessions for profile from backend with something like `GET /sessions/batch?ids=id1,id2,id3` using ids from profile
+        String patientIdQuery = "patientId:" + profile.getId();
         searchRepository.performSessionSearch(patientIdQuery, new SearchRepository.SessionSearchCallback() {
             @Override
             public void onSessionsFound(List<SessionSummary> sessionSummaries) {
                 runOnUiThread(() -> {
                     progressBarSessions.setVisibility(View.GONE);
                     Log.d(TAG, "Fetched " + sessionSummaries.size() + " session summaries for profile " + profileId);
-                    // Optional: Filter summaries to ONLY include those in profile.getDataEntryIds if needed
-                    // List<SessionSummary> filteredSummaries = sessionSummaries.stream()
-                    //      .filter(s -> sessionIds.contains(s.getId()))
-                    //      .collect(Collectors.toList());
-                    // sessionSummaryAdapter.setSessionSummaries(filteredSummaries);
-                    sessionSummaryAdapter.setSessionSummaries(sessionSummaries); // Display all found for now
-                    // Handle empty state if needed
+                    sessionSummaryAdapter.setSessionSummaries(sessionSummaries);
                 });
             }
 

@@ -76,19 +76,15 @@ public class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.Catego
         @ColorInt int colorOnCategoryBtnText = typedValue.data;
 
         if (item.isSelected()) {
-            // Selected state - green background (like WhatsApp)
             holder.categoryBtn.setBackgroundTintList(ColorStateList.valueOf(colorSelectedCategoryBtn));
             holder.categoryBtn.setTextColor(colorOnCategoryBtnText);
-            // Optional: make the text bold when selected
             holder.categoryBtn.setTypeface(Typeface.DEFAULT_BOLD);
         } else {
-            // Unselected state - subtle gray background
             holder.categoryBtn.setBackgroundTintList(ColorStateList.valueOf(colorCategoryBtn));
             holder.categoryBtn.setTextColor(colorOnCategoryBtnText);
             holder.categoryBtn.setTypeface(Typeface.DEFAULT);
         }
 
-        // Click and long press handlers remain the same
         holder.categoryBtn.setOnClickListener(v -> {
             listener.onCategorySelected(item.getName());
         });
@@ -106,7 +102,7 @@ public class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.Catego
 
 
     static class CategoryViewHolder extends RecyclerView.ViewHolder {
-        Button categoryBtn;  // or MaterialButton/Chip
+        Button categoryBtn;
 
         public CategoryViewHolder(@NonNull View itemView) {
             super(itemView);

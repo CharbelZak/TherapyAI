@@ -8,7 +8,6 @@ public class SearchItem {
 
     private int viewType;
 
-    // Optional flags / data
     private boolean showProgress;
     private Profile profile;
     private SessionSummary sessionSummary;

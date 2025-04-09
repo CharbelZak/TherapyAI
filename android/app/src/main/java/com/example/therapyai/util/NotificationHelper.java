@@ -35,15 +35,12 @@ public class NotificationHelper {
 
     private void createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            // Use HIGH importance so pop-up CAN be enabled by default/system setting
             int importance = NotificationManager.IMPORTANCE_HIGH;
             NotificationChannel channel = new NotificationChannel(CHANNEL_ID, CHANNEL_NAME, importance);
             channel.setDescription(CHANNEL_DESC);
 
-            // Configuration on the channel is the MAX the user allows in system settings
-            // We will override specific notifications based on in-app prefs below
-            channel.enableVibration(true); // Allow vibration by default on channel
-            channel.enableLights(true);   // Allow lights by default on channel
+            channel.enableVibration(true);
+            channel.enableLights(true);
 
             NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (manager != null) {
@@ -71,9 +68,7 @@ public class NotificationHelper {
             } else if (channel == null) {
                 // Should not happen if createNotificationChannel was called, but check anyway
                 Log.w(TAG, "Notification channel " + CHANNEL_ID + " not found/yet created.");
-                // We might still be able to post if app notifications are on,
-                // but let's consider it potentially problematic. Depending on desired behavior.
-                // return true; or return false;
+
                 return true; // Let's assume it will be created when needed.
             }
         }
@@ -96,18 +91,12 @@ public class NotificationHelper {
             return;
         }
 
-        // Check 2: Explicit permission check for POST_NOTIFICATIONS (Required by Lint for API 33+)
-        // We check *inside* the method because the helper could potentially be called
-        // from different contexts where prior checks might not have happened.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) { // Android 13+
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                // If this happens, it means areNotificationsEnabledForChannel might have returned true
-                // incorrectly OR the permission was revoked between the check and now (unlikely but possible).
-                // In a Service context like NotificationService, we usually can't request permission here.
-                // Logging is the appropriate action.
+
                 Log.e(TAG, "POST_NOTIFICATIONS permission is missing, cannot show notification. " +
                         "Ensure permission is requested in the foreground Activity.");
-                return; // Exit the method
+                return;
             }
         }
 
@@ -128,36 +117,29 @@ public class NotificationHelper {
                         .setPriority(priority)
                         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
 
-        // Apply sound (Requires NO specific permission for default sound)
         if (soundEnabled) {
             notificationBuilder.setSound(LocalStorageManager.getDefaultNotificationSoundUri());
         } else {
             notificationBuilder.setSound(null);
         }
 
-        // Apply vibration (Requires VIBRATE permission - checked via Manifest)
-        // No runtime check needed for VIBRATE itself.
         if (vibrateEnabled) {
             notificationBuilder.setVibrate(new long[]{0}); // Default pattern
         } else {
             notificationBuilder.setVibrate(null);
         }
 
-        int notificationId = 1; // Or generate dynamically
+        int notificationId = 1;
 
-        // The actual call, now guarded by the checks above
         try {
             Log.d(TAG, "Attempting to show notification (ID: " + notificationId + ") with Vibrate=" + vibrateEnabled + ", Sound=" + soundEnabled);
-            // The ContextCompat.checkSelfPermission handles the lint warning for notify() on API 33+
             notificationManager.notify(notificationId, notificationBuilder.build());
             Log.i(TAG, "Notification successfully posted (ID: " + notificationId + ")");
         } catch (SecurityException se) {
-            // Catching SecurityException explicitly is good practice, although the checks should prevent it.
-            // This might happen if permission is revoked *exactly* between the check and the call.
+
             Log.e(TAG, "SecurityException while posting notification (ID: " + notificationId + "). " +
                     "This indicates a potential permission issue despite checks.", se);
         } catch (Exception e) {
-            // Catch other potential runtime errors during notification display
             Log.e(TAG, "Failed to show notification (ID: " + notificationId + ") due to an unexpected error.", e);
         }
     }

@@ -1,3 +1,4 @@
+
 package com.example.therapyai.ui.viewmodels;
 import android.app.Application;
 import androidx.annotation.NonNull;
@@ -7,7 +8,7 @@ import androidx.lifecycle.MutableLiveData;
 
 import com.example.therapyai.data.local.models.SessionDetail;
 import com.example.therapyai.data.repository.SearchRepository;
-import com.example.therapyai.util.Event; // Simple Event wrapper class
+import com.example.therapyai.util.Event;
 
 public class SessionViewModel extends AndroidViewModel {
 
@@ -20,14 +21,14 @@ public class SessionViewModel extends AndroidViewModel {
     public final LiveData<Boolean> isLoading = _isLoading;
 
     private final MutableLiveData<String> _error = new MutableLiveData<>();
-    // FIX: Make the getter public
-    public final LiveData<String> getError() { return _error; } // <--- Ensure this line is public
+    public final LiveData<String> getError() { return _error; }
 
     private final MutableLiveData<Event<Boolean>> _navigateToTranscriptEvent = new MutableLiveData<>();
     public LiveData<Event<Boolean>> getNavigateToTranscriptEvent() { return _navigateToTranscriptEvent; }
 
-    private final MutableLiveData<Integer> _transcriptScrollPosition = new MutableLiveData<>(0);
-    public LiveData<Integer> getTranscriptScrollPosition() { return _transcriptScrollPosition; }
+
+    private final MutableLiveData<Event<Integer>> _highlightRequest = new MutableLiveData<>();
+    public LiveData<Event<Integer>> getHighlightRequest() { return _highlightRequest; }
 
 
     public SessionViewModel(@NonNull Application application) {
@@ -61,10 +62,13 @@ public class SessionViewModel extends AndroidViewModel {
         _navigateToTranscriptEvent.setValue(new Event<>(true));
     }
 
-    public void setTranscriptScrollPosition(int position) {
-        if (_transcriptScrollPosition.getValue() == null || !_transcriptScrollPosition.getValue().equals(position)) {
-            _transcriptScrollPosition.postValue(position);
-        }
+    public void requestNavigationAndHighlight(int index) {
+        _highlightRequest.setValue(new Event<>(index)); // Request highlight
+        _navigateToTranscriptEvent.setValue(new Event<>(true)); // Request navigation
+    }
+
+    public void requestHighlight(int index) {
+        _highlightRequest.setValue(new Event<>(index));
     }
 
     public LiveData<SessionDetail> getSessionDetail() {

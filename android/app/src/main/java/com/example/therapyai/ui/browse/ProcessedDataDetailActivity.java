@@ -48,7 +48,6 @@ public class ProcessedDataDetailActivity extends AppCompatActivity {
             return;
         }
 
-        // Init Views
         progressBar = findViewById(R.id.progressBar);
         transcriptRecyclerView = findViewById(R.id.transcriptRecyclerView);
         btnSendRevised = findViewById(R.id.btnSendRevised);
@@ -71,7 +70,7 @@ public class ProcessedDataDetailActivity extends AppCompatActivity {
 
         btnSendRevised.setOnClickListener(v -> sendRevisedData());
 
-        OnBackPressedCallback callback = new OnBackPressedCallback(true /* enabled by default */) {
+        OnBackPressedCallback callback = new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
                 // Check for changes using the adapter's method
@@ -83,21 +82,16 @@ public class ProcessedDataDetailActivity extends AppCompatActivity {
                                 // If confirmed, disable this callback and let the default back press happen
                                 setEnabled(false); // Disable this callback
                                 ProcessedDataDetailActivity.this.getOnBackPressedDispatcher().onBackPressed(); // Trigger default behavior
-                                // finish(); // Alternatively, just call finish():
                             })
                             .setNegativeButton("Cancel", (dialog, which) -> {
-                                // Do nothing, stay on the screen
                             })
                             .show();
                 } else {
-                    // No changes, disable this callback and let the default back press happen
-                    setEnabled(false); // Disable this callback
-                    ProcessedDataDetailActivity.this.getOnBackPressedDispatcher().onBackPressed(); // Trigger default behavior
-                    // finish(); // Alternatively, just call finish():
+                    setEnabled(false);
+                    ProcessedDataDetailActivity.this.getOnBackPressedDispatcher().onBackPressed();
                 }
             }
         };
-        // Add the callback to the dispatcher
         getOnBackPressedDispatcher().addCallback(this, callback);
 
 
@@ -116,10 +110,9 @@ public class ProcessedDataDetailActivity extends AppCompatActivity {
                     try {
                         Type listType = new TypeToken<ArrayList<SessionTranscript>>(){}.getType();
                         List<SessionTranscript> loadedData = gson.fromJson(transcriptJson, listType);
-                        // Use adapter's update method
                         transcriptAdapter.updateData(loadedData != null ? loadedData : new ArrayList<>());
                     } catch (Exception e) {
-                        transcriptAdapter.updateData(new ArrayList<>()); // Clear data on error
+                        transcriptAdapter.updateData(new ArrayList<>());
                         Toast.makeText(ProcessedDataDetailActivity.this, "Error parsing transcript.", Toast.LENGTH_SHORT).show();
                         Log.e("ProcessedDataDetail", "JSON Parsing error", e);
                     }
@@ -131,7 +124,6 @@ public class ProcessedDataDetailActivity extends AppCompatActivity {
                 runOnUiThread(() -> {
                     progressBar.setVisibility(View.GONE);
                     Toast.makeText(ProcessedDataDetailActivity.this, "Error loading transcript: " + errorMessage, Toast.LENGTH_SHORT).show();
-                    // Maybe finish or show retry option
                 });
             }
         });
@@ -141,9 +133,7 @@ public class ProcessedDataDetailActivity extends AppCompatActivity {
         progressBar.setVisibility(View.VISIBLE);
         btnSendRevised.setEnabled(false);
 
-        // Get final data (adapter should have updated the list)
         String revisedTranscriptJson = gson.toJson(transcriptAdapter.getCurrentData());
-
 
         repository.submitFinalTranscript(dataId, revisedTranscriptJson, new ProcessedDataRepository.OperationCallback() {
             @Override
@@ -151,7 +141,6 @@ public class ProcessedDataDetailActivity extends AppCompatActivity {
                 runOnUiThread(() -> {
                     progressBar.setVisibility(View.GONE);
                     Toast.makeText(ProcessedDataDetailActivity.this, "Transcript submitted successfully!", Toast.LENGTH_SHORT).show();
-                    // Server handles removing from pending. Client just finishes.
                     finish(); // Go back to the (now refreshed) inbox
                 });
             }
@@ -160,7 +149,7 @@ public class ProcessedDataDetailActivity extends AppCompatActivity {
             public void onError(String errorMessage) {
                 runOnUiThread(() -> {
                     progressBar.setVisibility(View.GONE);
-                    btnSendRevised.setEnabled(true); // Re-enable button on error
+                    btnSendRevised.setEnabled(true);
                     Toast.makeText(ProcessedDataDetailActivity.this, "Error submitting transcript: " + errorMessage, Toast.LENGTH_LONG).show();
                 });
             }
@@ -170,22 +159,22 @@ public class ProcessedDataDetailActivity extends AppCompatActivity {
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
         if (item.getItemId() == android.R.id.home) {
-            handleBackPress(); // Use custom back press handler
+            handleBackPress();
             return true;
         }
         return super.onOptionsItemSelected(item);
     }
 
     private void handleBackPress() {
-        if (transcriptAdapter.hasChanges()) { // Check adapter flag
+        if (transcriptAdapter.hasChanges()) {
             new AlertDialog.Builder(this)
                     .setTitle("Unsaved Changes")
                     .setMessage("Discard edits and go back?")
-                    .setPositiveButton("Discard", (dialog, which) -> finish()) // Use finish() to go back
+                    .setPositiveButton("Discard", (dialog, which) -> finish())
                     .setNegativeButton("Cancel", null)
                     .show();
         } else {
-            finish(); // No changes, just go back
+            finish();
         }
     }
 

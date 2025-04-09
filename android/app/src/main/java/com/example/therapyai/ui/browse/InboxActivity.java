@@ -86,7 +86,6 @@ public class InboxActivity extends AppCompatActivity {
         String source = getIntent().getStringExtra("notification_source");
 
         if (dataId != null && "SESSION_READY".equals(source)) {
-            // Open the detail activity directly
             Intent intent = new Intent(this, ProcessedDataDetailActivity.class);
             intent.putExtra("data_id", dataId);
             startActivity(intent);

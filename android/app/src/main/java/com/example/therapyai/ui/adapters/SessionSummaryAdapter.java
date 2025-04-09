@@ -9,7 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.therapyai.R;
-import com.example.therapyai.data.local.models.SessionSummary; // Use SessionSummary
+import com.example.therapyai.data.local.models.SessionSummary;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -30,7 +30,7 @@ public class SessionSummaryAdapter extends RecyclerView.Adapter<SessionSummaryAd
 
     public void setSessionSummaries(List<SessionSummary> summaries) {
         this.sessionSummaries = (summaries != null) ? new ArrayList<>(summaries) : new ArrayList<>();
-        notifyDataSetChanged(); // Consider DiffUtil
+        notifyDataSetChanged();
     }
 
     public List<SessionSummary> getSessionSummaries() {
@@ -41,7 +41,6 @@ public class SessionSummaryAdapter extends RecyclerView.Adapter<SessionSummaryAd
     @NonNull
     @Override
     public SessionSummaryViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        // Use the same layout as the search results for consistency, or a dedicated one
         View view = LayoutInflater.from(context).inflate(R.layout.item_session_summary_search, parent, false);
         return new SessionSummaryViewHolder(view);
     }
@@ -62,7 +61,6 @@ public class SessionSummaryAdapter extends RecyclerView.Adapter<SessionSummaryAd
 
         SessionSummaryViewHolder(@NonNull View itemView) {
             super(itemView);
-            // Find views by ID from R.layout.item_session_summary_search
             tvSessionTitle = itemView.findViewById(R.id.tvSessionTitle);
             tvSessionDate = itemView.findViewById(R.id.tvSessionDate);
             tvSessionDescription = itemView.findViewById(R.id.tvSessionDescription);
@@ -70,7 +68,7 @@ public class SessionSummaryAdapter extends RecyclerView.Adapter<SessionSummaryAd
 
         void bind(final SessionSummary summary, final OnSessionSummaryClickListener listener) {
             tvSessionTitle.setText(summary.getTitle());
-            tvSessionDate.setText(summary.getDate()); // Format if needed
+            tvSessionDate.setText(summary.getDate());
             tvSessionDescription.setText(summary.getDescriptionPreview());
 
             itemView.setOnClickListener(v -> {

@@ -1,6 +1,5 @@
 package com.example.therapyai.data.repository;
 
-// ... other imports ...
 import android.util.Log;
 
 import com.example.therapyai.TherapyAIApp;
@@ -36,12 +35,12 @@ public class RecordingRepository {
     private static RecordingRepository instance;
     private final TherapyApiImpl apiImpl;
     private final EphemeralPrefs ephemeralPrefs;
-    private final Gson gson; // Use Gson for easier JSON handling
+    private final Gson gson;
 
     private RecordingRepository(TherapyApiImpl apiImpl) {
         this.ephemeralPrefs = EphemeralPrefs.getInstance();
         this.apiImpl = apiImpl;
-        this.gson = new Gson(); // Initialize Gson
+        this.gson = new Gson();
     }
 
     public static synchronized void init(boolean useMockData) {
@@ -56,8 +55,6 @@ public class RecordingRepository {
         }
         return instance;
     }
-
-    // init and getInstance remain the same
 
     public interface RecordingSubmissionCallback {
         void onSuccess(SessionSubmissionResponse response);
@@ -89,16 +86,13 @@ public class RecordingRepository {
             }
             Log.d(TAG, "Original file size: " + originalFile.length());
 
-            // Prepare Encrypted File Path
             encryptedFilePath = TherapyAIApp.getInstance().getCacheDir().getAbsolutePath() + "/enc_" + UUID.randomUUID().toString() + ".aes";
             encryptedFile = new File(encryptedFilePath);
             Log.d(TAG, "Encrypting to: " + encryptedFilePath);
 
 
-            // Get Encryption Key
             SecretKey sessionKey = HIPAAKeyManager.getOrCreateKey(); // May prompt for auth if needed
 
-            // Encrypt the File
             AESUtil.encryptFile(originalFile, encryptedFile, sessionKey);
             Log.d(TAG, "File encrypted successfully. Encrypted size: " + encryptedFile.length());
 
@@ -110,13 +104,12 @@ public class RecordingRepository {
             RequestBody requestFile = RequestBody.create(MediaType.parse("application/octet-stream"), encryptedFile);
             MultipartBody.Part filePart = MultipartBody.Part.createFormData("audio_file", encryptedFile.getName(), requestFile);
 
-            String sessionId = UUID.randomUUID().toString(); // Generate unique session ID
-            String metadataJson = prepareMetadata(noteCards, sessionId); // Pass noteCards list
+            String sessionId = UUID.randomUUID().toString();
+            String metadataJson = prepareMetadata(noteCards, sessionId);
             RequestBody metadataBody = RequestBody.create(MediaType.parse("application/json"), metadataJson);
             Log.d(TAG, "Metadata JSON: " + metadataJson);
 
 
-            // 5. Get Auth Token
             String token = ephemeralPrefs.getSessionToken();
             if (token == null) {
                 throw new IllegalStateException("User session token is missing. Cannot upload.");
@@ -124,9 +117,8 @@ public class RecordingRepository {
             String authTokenHeader = "Bearer " + token;
 
 
-            // 6. Make API Call
             Log.d(TAG, "Initiating API call to upload session...");
-            final File finalEncryptedFile = encryptedFile; // Need final variable for lambda
+            final File finalEncryptedFile = encryptedFile;
             apiImpl.uploadSessionData(
                     authTokenHeader, // Pass the full header
                     filePart,
@@ -137,7 +129,6 @@ public class RecordingRepository {
                             Log.i(TAG, "Session upload successful for session ID: " + sessionId);
                             logAuditEvent("SESSION_UPLOAD_SUCCESS", "Session ID: " + sessionId);
                             callback.onSuccess(result);
-                            // Cleanup happens in finally block
                         }
 
                         @Override
@@ -145,7 +136,6 @@ public class RecordingRepository {
                             Log.e(TAG, "Session upload failed for session ID: " + sessionId + " - Error: " + error);
                             logAuditEvent("SESSION_UPLOAD_FAILURE", "Session ID: " + sessionId + ", Error: " + error);
                             callback.onFailure("Upload failed: " + error);
-                            // Cleanup happens in finally block
                         }
                     });
 
@@ -153,17 +143,14 @@ public class RecordingRepository {
             Log.e(TAG, "Error during upload preparation or execution", e);
             callback.onFailure("Error preparing upload: " + e.getMessage());
             logAuditEvent("SESSION_UPLOAD_PREPARATION_ERROR", e.getMessage());
-            // Cleanup happens in finally block even if exception occurs before API call
 
         } finally {
             // --- CRITICAL CLEANUP ---
             // Always attempt to delete both the original and encrypted files
 
-            // Delete original raw file securely
             if (originalFile.exists()) {
                 Log.d(TAG, "Cleaning up original file: " + originalFile.getAbsolutePath());
                 AESUtil.secureDelete(originalFile);
-                // originalFile.delete(); // Simple delete if secure is problematic
             } else {
                 Log.w(TAG, "Original file cleanup skipped, file did not exist: " + originalFile.getAbsolutePath());
             }
@@ -171,7 +158,6 @@ public class RecordingRepository {
             // Delete temporary encrypted file
             if (encryptedFile != null && encryptedFile.exists()) {
                 Log.d(TAG, "Cleaning up encrypted file: " + encryptedFile.getAbsolutePath());
-                // Encrypted file doesn't need secure delete, simple delete is fine
                 if (!encryptedFile.delete()) {
                     Log.w(TAG, "Failed to delete temporary encrypted file: " + encryptedFile.getAbsolutePath());
                 }
@@ -229,202 +215,3 @@ public class RecordingRepository {
         // apiImpl.logAuditEvent(....);
     }
 }
-
-
-//package com.example.therapyai.data.repository;
-//
-//import android.content.Context;
-//import android.util.Log;
-//
-//import com.example.therapyai.TherapyAIApp;
-//import com.example.therapyai.data.local.EphemeralPrefs;
-//import com.example.therapyai.data.local.models.NoteCard;
-//import com.example.therapyai.data.local.models.RecordingData;
-//import com.example.therapyai.data.remote.ApiServiceProvider;
-//import com.example.therapyai.data.remote.TherapyApiImpl;
-//import com.example.therapyai.data.remote.TherapyApiService;
-//import com.example.therapyai.data.remote.models.SessionSubmissionResponse;
-//import com.example.therapyai.utils.AESUtil;
-//import com.example.therapyai.utils.HIPAAKeyManager;
-//
-//import java.io.File;
-//import java.io.IOException;
-//import java.text.SimpleDateFormat;
-//import java.util.Date;
-//import java.util.List;
-//import java.util.Locale;
-//import java.util.UUID;
-//
-//import javax.crypto.SecretKey;
-//
-//import okhttp3.MediaType;
-//import okhttp3.MultipartBody;
-//import okhttp3.RequestBody;
-//import retrofit2.Call;
-//import retrofit2.Callback;
-//import retrofit2.Response;
-//
-//public class RecordingRepository {
-//    private static final String TAG = "RecordingRepository";
-//
-//    private static RecordingRepository instance;
-//    private final TherapyApiImpl apiImpl;
-//    private final EphemeralPrefs ephemeralPrefs;
-//
-//    public RecordingRepository(TherapyApiImpl apiImpl) {
-//        this.ephemeralPrefs = EphemeralPrefs.getInstance();
-//        this.apiImpl = apiImpl;
-//    }
-//
-//    public static synchronized void init(boolean useMockData) {
-//        if (instance == null) {
-//            instance = new RecordingRepository(TherapyApiImpl.getInstance(useMockData));
-//        }
-//    }
-//
-//    public static synchronized RecordingRepository getInstance() {
-//        if (instance == null) {
-//            throw new IllegalStateException("RecordingRepository not initialized!");
-//        }
-//        return instance;
-//    }
-//
-//
-//
-//    /**
-//     * Interface for callbacks on recording submission
-//     */
-//    public interface RecordingSubmissionCallback {
-//        void onSuccess(SessionSubmissionResponse response);
-//        void onFailure(String errorMessage);
-//    }
-//
-//    /**
-//     * Uploads a recording session to the server with HIPAA-compliant encryption
-//     *
-//     * @param recordingData The recording data to upload
-//     * @param noteCards     List of notes associated with the recording
-//     * @param callback      Callback to report submission results
-//     */
-//    public void uploadRecordingSession(RecordingData recordingData,
-//                                       List<NoteCard> noteCards,
-//                                       RecordingSubmissionCallback callback) {
-//        try {
-//            File originalFile = new File(recordingData.getAudioFilePath());
-//            if (!originalFile.exists()) {
-//                callback.onFailure("Audio file not found");
-//                return;
-//            }
-//
-//            String encryptedFilePath = TherapyAIApp.getInstance().getCacheDir() + "/encrypted_" + System.currentTimeMillis() + ".aes";
-//            File encryptedFile = new File(encryptedFilePath);
-//
-//            SecretKey sessionKey = HIPAAKeyManager.getOrCreateKey();
-//
-//            AESUtil.encryptFile(originalFile, encryptedFile, sessionKey);
-//
-//            RequestBody requestFile = RequestBody.create(MediaType.parse("application/octet-stream"), encryptedFile);
-//
-//            MultipartBody.Part filePart = MultipartBody.Part.createFormData("audio_file",
-//                    encryptedFile.getName(), requestFile);
-//
-//            String sessionId = UUID.randomUUID().toString();
-//
-//            String metadata = prepareMetadata(recordingData, noteCards, sessionId);
-//            RequestBody metadataBody = RequestBody.create(MediaType.parse("application/json"), metadata);
-//
-//            String authToken = "Bearer " + ephemeralPrefs.getSessionToken();
-//
-//            TherapyApiImpl.getInstance(false)
-//                    .uploadSessionData(
-//                            authToken,
-//                            filePart,
-//                            metadataBody,
-//                            new TherapyApiImpl.ApiCallback<SessionSubmissionResponse>() {
-//                @Override
-//                public void onSuccess(SessionSubmissionResponse result) {
-//                    // handle success and cleanup
-//                }
-//                @Override
-//                public void onError(String error) {
-//                    // handle error and cleanup
-//                }
-//            });
-//
-//        } catch (Exception e) {
-//            Log.e(TAG, "Error uploading session", e);
-//            callback.onFailure("Error preparing upload: " + e.getMessage());
-//
-//            // Log error for audit purposes
-//            logAuditEvent("SESSION_UPLOAD_PREPARATION_ERROR", e.getMessage());
-//        }
-//    }
-//
-//    /**
-//     * Creates a JSON string containing metadata about the recording session
-//     */
-//    private String prepareMetadata(RecordingData recordingData, List<NoteCard> noteCards, String sessionId) {
-//        StringBuilder notesJson = new StringBuilder("[");
-//        String summary = "";
-//
-//        // Process notes
-//        for (int i = 0; i < noteCards.size(); i++) {
-//            NoteCard card = noteCards.get(i);
-//
-//            if (card.getTitle().equals("Summary")) {
-//                summary = card.getContent();
-//                continue;
-//            }
-//
-//            notesJson.append("{")
-//                    .append("\"title\":\"").append(escape(card.getTitle())).append("\",")
-//                    .append("\"timestamp\":\"").append(escape(card.getTimestamp())).append("\",")
-//                    .append("\"content\":\"").append(escape(card.getContent())).append("\"")
-//                    .append("}");
-//
-//            if (i < noteCards.size() - 1) {
-//                notesJson.append(",");
-//            }
-//        }
-//        notesJson.append("]");
-//
-//        // Format date
-//        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
-//        String currentDatetime = sdf.format(new Date());
-//
-//        // Build complete JSON
-//        return "{"
-//                + "\"session_id\":\"" + sessionId + "\","
-//                + "\"user_id\":\"" + ephemeralPrefs.getUserId() + "\","
-//                + "\"timestamp\":\"" + currentDatetime + "\","
-//                + "\"file_encryption\":\"AES-GCM-256\","
-//                + "\"summary\":\"" + escape(summary) + "\","
-//                + "\"notes\":" + notesJson.toString()
-//                + "}";
-//    }
-//
-//    /**
-//     * Basic string escaping for JSON
-//     */
-//    private String escape(String input) {
-//        if (input == null) return "";
-//        return input.replace("\\", "\\\\")
-//                .replace("\"", "\\\"")
-//                .replace("\n", "\\n")
-//                .replace("\r", "\\r")
-//                .replace("\t", "\\t");
-//    }
-//
-//    /**
-//     * Logs audit events for HIPAA compliance
-//     */
-//    private void logAuditEvent(String eventType, String details) {
-//        // TODO: implement later logging to server
-//        // apiService.logAuditEvent(authToken, eventType, details);
-//
-//        // For now, we'll just log locally
-//        Log.i(TAG, "AUDIT: " + eventType + " - " + details);
-//    }
-//}
-//
-//

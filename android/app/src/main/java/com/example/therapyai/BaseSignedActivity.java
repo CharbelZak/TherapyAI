@@ -144,9 +144,6 @@ public abstract class BaseSignedActivity extends AppCompatActivity
             );
             startActivityForResult(authIntent, REQUEST_CODE_REAUTH);
         } else {
-            // we should not reach here, but in case:
-            // If no lock screen is set, we can’t re-auth
-            // You can force logout or ask user to set a screen lock
             SessionManager.getInstance().forceLogout();
         }
     }

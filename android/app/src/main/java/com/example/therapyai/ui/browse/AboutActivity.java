@@ -13,7 +13,6 @@ public class AboutActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_about);
 
-        // Enable clickable links in the client section
         TextView clientContent = findViewById(R.id.text_client_content);
         clientContent.setMovementMethod(LinkMovementMethod.getInstance());
     }

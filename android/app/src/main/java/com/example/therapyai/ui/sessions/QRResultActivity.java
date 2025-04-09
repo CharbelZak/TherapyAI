@@ -16,7 +16,7 @@ public class QRResultActivity extends AppCompatActivity {
     private Button decryptButton;
     private TextView decryptedResultTextView;
 
-    private String encryptedData;  // from the QR code
+    private String encryptedData;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {

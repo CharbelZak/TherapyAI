@@ -71,16 +71,12 @@ public class FormActivity extends AppCompatActivity {
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         }
 
-        // Register QR scan result handler
         registerQrScanResultHandler();
 
-        // Initialize UI references
         initViews();
 
-        // Set up the form listeners
         setupListeners();
 
-        // Initial state (no selection)
         updateStartSessionButton();
     }
 
@@ -107,34 +103,28 @@ public class FormActivity extends AppCompatActivity {
     }
 
     private void initViews() {
-        // Radio options
         radioGroup = findViewById(R.id.radioGroup);
         radioQrCode = findViewById(R.id.radioQrCode);
         radioManual = findViewById(R.id.radioManual);
 
-        // Layouts
         layoutQrCode = findViewById(R.id.layoutQrCode);
         layoutManual = findViewById(R.id.layoutManual);
 
-        // QR Code fields
         etPasscode = findViewById(R.id.etPasscode);
         btnScanQr = findViewById(R.id.btnScanQr);
         tvQrStatus = findViewById(R.id.tvQrStatus);
         tvPassCodeStatus = findViewById(R.id.tvPassCodeStatus);
 
-        // Manual entry fields
         etFirstName = findViewById(R.id.etFirstName);
         etLastName = findViewById(R.id.etLastName);
         etDateOfBirth = findViewById(R.id.etDateOfBirth);
         etPatientId = findViewById(R.id.etPatientId);
         checkboxAccept = findViewById(R.id.checkboxAccept);
 
-        // Common
         btnStartSession = findViewById(R.id.btnStartSession);
     }
 
     private void setupListeners() {
-        // Radio group: show/hide layouts
         radioGroup.setOnCheckedChangeListener((group, checkedId) -> {
             if (checkedId == R.id.radioQrCode) {
                 layoutQrCode.setVisibility(View.VISIBLE);
@@ -148,10 +138,8 @@ public class FormActivity extends AppCompatActivity {
             updateStartSessionButton();
         });
 
-        // QR scan button
         btnScanQr.setOnClickListener(v -> launchQrScanner());
 
-        // Passcode input listener
         etPasscode.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) { /* no-op */ }
@@ -163,7 +151,6 @@ public class FormActivity extends AppCompatActivity {
             }
         });
 
-        // Manual entry field watchers (simplified for brevity)
         TextWatcher manualFieldWatcher = new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) { /* no-op */ }
@@ -184,11 +171,9 @@ public class FormActivity extends AppCompatActivity {
 
         etDateOfBirth.setOnFocusChangeListener((v, hasFocus) -> {
             if (hasFocus) {
-                // If the field is completely empty, display "DD/MM/YYYY"
                 String currentText = etDateOfBirth.getText().toString().trim();
                 if (currentText.isEmpty()) {
                     etDateOfBirth.setText("DD/MM/YYYY");
-                    // Optionally place the cursor at the start
                     etDateOfBirth.setSelection(0);
                 }
             }

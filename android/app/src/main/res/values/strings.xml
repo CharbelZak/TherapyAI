@@ -229,6 +229,9 @@
     <string name="session_item_date_label">Date:</string> <!-- If needed in item_session_summary -->
     <string name="timed_note_time_format">%1$s</string> <!-- Example: 05:30 -->
 
+    <string name="unknown_value">Unknown</string>
+    <string name="not_available_abbr">na</string>
+    <string name="overview_no_summary">No Summary Available</string>
 
     <string name="error_cannot_load_history_no_id">Cannot load session history: User not identified.</string>
     <string name="patient_no_sessions_found">You have no session history yet.</string>

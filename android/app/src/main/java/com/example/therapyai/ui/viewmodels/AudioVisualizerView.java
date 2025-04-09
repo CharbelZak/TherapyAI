@@ -9,12 +9,11 @@ import android.graphics.Shader;
 import android.util.AttributeSet;
 import android.view.View;
 
-// An enhanced wave view that draws amplitude values with a gradient effect
 public class AudioVisualizerView extends View {
 
-    private static final int MAX_POINTS = 200; // number of points to draw
+    private static final int MAX_POINTS = 200;
 
-    private float[] amplitudes;  // circular buffer
+    private float[] amplitudes;
     private int index = 0;
     private float lastAmplitude = 0;
 
@@ -49,15 +48,11 @@ public class AudioVisualizerView extends View {
      * @param amplitude the new amplitude (0 - 32767 range typical)
      */
     public void updateAmplitude(float amplitude) {
-        // Smooth the transition between amplitude values
         float scaledAmplitude = Math.min(amplitude / 200.0f, 100f);
 
-        // Apply some smoothing for more natural visualization
         if (Math.abs(scaledAmplitude - lastAmplitude) > 40) {
-            // Big change - follow it but dampen a bit
             lastAmplitude = lastAmplitude + (scaledAmplitude - lastAmplitude) * 0.7f;
         } else {
-            // Small change - smooth transition
             lastAmplitude = lastAmplitude + (scaledAmplitude - lastAmplitude) * 0.3f;
         }
 
@@ -79,10 +74,8 @@ public class AudioVisualizerView extends View {
         float height = getHeight();
         float centerY = height / 2;
 
-        // Draw background
         canvas.drawRect(0, 0, width, height, bgPaint);
 
-        // Set up gradient paint
         LinearGradient gradient = new LinearGradient(
                 0, centerY - 100, 0, centerY + 100,
                 Color.parseColor("#4CAF50"), Color.parseColor("#2196F3"),
@@ -90,32 +83,26 @@ public class AudioVisualizerView extends View {
         paint.setShader(gradient);
 
         if (!isRecording) {
-            // Draw flat line in middle when not recording
             canvas.drawLine(0, centerY, width, centerY, paint);
             return;
         }
 
-        // Draw the waveform
         float spacing = width / (float)MAX_POINTS;
         float x = 0;
 
-        // Start drawing from the 'index' as the latest point
         int currentIndex = index;
         for (int i = 0; i < MAX_POINTS; i++) {
             int drawIndex = (currentIndex + i) % MAX_POINTS;
             float y = amplitudes[drawIndex];
 
-            // Create a mirrored effect for better visualization
             float posY1 = centerY - y;
             float posY2 = centerY + y;
 
             if (i > 0) {
-                // Draw line from previous x,y to current
                 float prevX = x - spacing;
                 float prevY1 = centerY - amplitudes[(drawIndex - 1 + MAX_POINTS) % MAX_POINTS];
                 float prevY2 = centerY + amplitudes[(drawIndex - 1 + MAX_POINTS) % MAX_POINTS];
 
-                // Draw top and bottom lines to create symmetric effect
                 canvas.drawLine(prevX, prevY1, x, posY1, paint);
                 canvas.drawLine(prevX, prevY2, x, posY2, paint);
             }

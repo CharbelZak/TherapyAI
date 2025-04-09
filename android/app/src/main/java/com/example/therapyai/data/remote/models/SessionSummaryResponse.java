@@ -1,6 +1,5 @@
 package com.example.therapyai.data.remote.models;
 
-// Assuming the search API returns a *subset* of the full session details
 public class SessionSummaryResponse {
     private String id;
     private String patientId;

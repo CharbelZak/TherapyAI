@@ -32,15 +32,12 @@ public class ThemeSelectionDialog extends Dialog implements View.OnClickListener
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         setContentView(R.layout.dialog_theme_selection);
 
-        // Set transparent background for rounded corners
         getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
 
-        // Initialize views
         lightThemeOption = findViewById(R.id.light_theme_option);
         darkThemeOption = findViewById(R.id.dark_theme_option);
         systemThemeOption = findViewById(R.id.system_theme_option);
 
-        // Set click listeners
         lightThemeOption.setOnClickListener(this);
         darkThemeOption.setOnClickListener(this);
         systemThemeOption.setOnClickListener(this);

@@ -8,16 +8,6 @@ public class RecordingData extends SessionData implements Serializable {
     private String rawAudioFilePath;
     private ArrayList<NoteCard> noteCards;
 
-//    public RecordingData(SessionData sessionData, String audioFilePath, ArrayList<NoteCard> notes) {
-//        super.setPatientId(sessionData.getPatientId());
-//        super.setPatientEmail(sessionData.getPatientEmail());
-//        super.setDate(sessionData.getDate());
-//        super.setTherapistId(sessionData.getTherapistId());
-//        super.setTherapistEmail(sessionData.getTherapistEmail());
-//
-//        this.audioFilePath = audioFilePath;
-//        this.notes = notes;
-//    }
 
     public RecordingData(String rawAudioFilePath, ArrayList<NoteCard> noteCards) {
         this.rawAudioFilePath = rawAudioFilePath;

@@ -15,8 +15,8 @@ public class CardDividerDecoration extends RecyclerView.ItemDecoration {
 
     public CardDividerDecoration(Context context) {
         paint = new Paint();
-        paint.setColor(ContextCompat.getColor(context, android.R.color.darker_gray)); // You can change this color
-        paint.setStrokeWidth(1); // Divider thickness in pixels
+        paint.setColor(ContextCompat.getColor(context, android.R.color.darker_gray));
+        paint.setStrokeWidth(1);
     }
 
     @Override
@@ -28,11 +28,9 @@ public class CardDividerDecoration extends RecyclerView.ItemDecoration {
             View child = parent.getChildAt(i);
             RecyclerView.LayoutParams params = (RecyclerView.LayoutParams) child.getLayoutParams();
 
-            // Draw top divider
             float top = child.getTop() + params.topMargin;
             canvas.drawLine(left, top, right, top, paint);
 
-            // Draw bottom divider for the last item
             if (i == parent.getChildCount() - 1) {
                 float bottom = child.getBottom() + params.bottomMargin;
                 canvas.drawLine(left, bottom, right, bottom, paint);

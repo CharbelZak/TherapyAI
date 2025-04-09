@@ -30,18 +30,15 @@ public class SplashActivity extends AppCompatActivity {
         setContentView(R.layout.activity_splash);
 
 
-        // Initialize UI elements
         ImageView splashLogo = findViewById(R.id.splashLogo);
         TextView appName = findViewById(R.id.appName);
         ProgressBar loadingIndicator = findViewById(R.id.loadingIndicator);
 
-        // Animations
         Animation fadeIn = AnimationUtils.loadAnimation(this, R.anim.fade_in);
         splashLogo.startAnimation(fadeIn);
         appName.startAnimation(fadeIn);
         loadingIndicator.startAnimation(fadeIn);
 
-        // Optional: Hide Action Bar
         if (getSupportActionBar() != null) {
             getSupportActionBar().hide();
         }

@@ -23,14 +23,14 @@ public class TranscriptAdapter extends RecyclerView.Adapter<TranscriptAdapter.Vi
 
     private List<SessionTranscript> transcriptData;
     private List<String> originalTexts;
-    private List<String> originalSpeakers; // Store original speakers too
+    private List<String> originalSpeakers;
     private Context context;
     private boolean changesMade = false;
 
     public TranscriptAdapter(List<SessionTranscript> transcriptData, Context context) {
-        this.transcriptData = transcriptData != null ? transcriptData : new ArrayList<>(); // Handle null input
+        this.transcriptData = transcriptData != null ? transcriptData : new ArrayList<>();
         this.context = context;
-        storeOriginals(); // Store originals on init
+        storeOriginals();
     }
 
     private void storeOriginals() {
@@ -40,10 +40,9 @@ public class TranscriptAdapter extends RecyclerView.Adapter<TranscriptAdapter.Vi
             originalTexts.add(transcript.getText());
             originalSpeakers.add(transcript.getSpeaker());
         }
-        changesMade = false; // Reset changes flag
+        changesMade = false;
     }
 
-    // Method to get the current (possibly edited) data list
     public List<SessionTranscript> getCurrentData() {
         return transcriptData;
     }
@@ -57,8 +56,6 @@ public class TranscriptAdapter extends RecyclerView.Adapter<TranscriptAdapter.Vi
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        // ... (binding logic remains the same)
-
         SessionTranscript transcript = transcriptData.get(position);
         holder.speakerTextView.setText(transcript.getSpeaker() + ":");
 
@@ -80,12 +77,12 @@ public class TranscriptAdapter extends RecyclerView.Adapter<TranscriptAdapter.Vi
         if (newData != null) {
             this.transcriptData.addAll(newData);
         }
-        storeOriginals(); // Update originals and reset flag
+        storeOriginals();
         notifyDataSetChanged();
     }
 
     public boolean hasChanges() {
-        if (transcriptData.size() != originalTexts.size()) return true; // Size mismatch is a change
+        if (transcriptData.size() != originalTexts.size()) return true;
 
         for (int i = 0; i < transcriptData.size(); i++) {
             // Check both text and speaker against originals
@@ -94,7 +91,7 @@ public class TranscriptAdapter extends RecyclerView.Adapter<TranscriptAdapter.Vi
                 return true;
             }
         }
-        return changesMade; // Return flag if set by direct interaction like speaker swap
+        return changesMade;
     }
 
 
@@ -110,14 +107,13 @@ public class TranscriptAdapter extends RecyclerView.Adapter<TranscriptAdapter.Vi
             textEditText = itemView.findViewById(R.id.textEditText);
 
             speakerTextView.setOnClickListener(v -> {
-                int currentPosition = getBindingAdapterPosition(); // Use getBindingAdapterPosition
+                int currentPosition = getBindingAdapterPosition();
                 if (currentPosition != RecyclerView.NO_POSITION) {
                     SessionTranscript item = transcriptData.get(currentPosition);
                     String currentSpeaker = item.getSpeaker();
-                    String newSpeaker = "Patient".equals(currentSpeaker) ? "Therapist" : "Patient"; // Simple swap logic
+                    String newSpeaker = "Patient".equals(currentSpeaker) ? "Therapist" : "Patient";
                     item.setSpeaker(newSpeaker);
                     notifyItemChanged(currentPosition);
-                    // Check against original to set changesMade accurately
                     if (currentPosition < originalSpeakers.size() && !Objects.equals(newSpeaker, originalSpeakers.get(currentPosition))) {
                         changesMade = true;
                     }
@@ -142,11 +138,10 @@ public class TranscriptAdapter extends RecyclerView.Adapter<TranscriptAdapter.Vi
 
         @Override
         public void afterTextChanged(Editable s) {
-            int position = holder.getBindingAdapterPosition(); // Use getBindingAdapterPosition
+            int position = holder.getBindingAdapterPosition();
             if (position != RecyclerView.NO_POSITION && position < transcriptData.size()) {
                 String newText = s.toString();
                 transcriptData.get(position).setText(newText);
-                // Check against original to set changesMade accurately
                 if (position < originalTexts.size() && !Objects.equals(newText, originalTexts.get(position))) {
                     changesMade = true;
                 }

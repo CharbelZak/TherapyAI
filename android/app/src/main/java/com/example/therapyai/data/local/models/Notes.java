@@ -8,7 +8,6 @@ public class Notes implements Serializable {
     private List<TimedNote> timedNotes;
     private String summary;
 
-    // Constructor
     public Notes(List<String> regularNotes, List<TimedNote> timedNotes, String summary) {
         this.regularNotes = regularNotes;
         this.timedNotes = timedNotes;
@@ -18,7 +17,6 @@ public class Notes implements Serializable {
     // Default constructor for frameworks like Gson
     public Notes() {}
 
-    // Getters and Setters
     public List<String> getRegularNotes() {
         return regularNotes;
     }

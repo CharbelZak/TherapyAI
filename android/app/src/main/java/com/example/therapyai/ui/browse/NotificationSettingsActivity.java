@@ -24,16 +24,12 @@ public class NotificationSettingsActivity extends AppCompatActivity {
 
         localStorageManager = LocalStorageManager.getInstance();
 
-        // Find views
         switchVibration = findViewById(R.id.switch_vibration);
         switchSound = findViewById(R.id.switch_sound);
         switchPopup = findViewById(R.id.switch_popup);
         buttonOpenSystemSettings = findViewById(R.id.button_open_system_settings);
 
-        // Load initial settings
         loadSettings();
-
-        // Setup listeners
         setupListeners();
     }
 
@@ -61,7 +57,6 @@ public class NotificationSettingsActivity extends AppCompatActivity {
         });
     }
 
-    // Handle back button in action bar
     @Override
     public boolean onSupportNavigateUp() {
         onBackPressed();

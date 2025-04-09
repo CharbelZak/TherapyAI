@@ -15,9 +15,7 @@ import android.widget.ProgressBar;
 import android.widget.Toast;
 
 import com.example.therapyai.R;
-import com.example.therapyai.data.local.models.SessionDetail;
-import com.example.therapyai.ui.search.SessionOverviewFragment;
-import com.example.therapyai.ui.search.SessionTranscriptFragment;
+
 import com.example.therapyai.ui.viewmodels.SessionViewModel;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.tabs.TabLayout;
@@ -32,7 +30,7 @@ public class SessionActivity extends AppCompatActivity {
 
     private static final String TAG = "SessionActivity";
 
-    private SessionViewModel sessionViewModel; // ViewModel to hold SessionDetail
+    private SessionViewModel sessionViewModel;
     private ViewPager2 viewPager;
     private TabLayout tabLayout;
     private MaterialToolbar toolbar;
@@ -43,7 +41,7 @@ public class SessionActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_session); // Create this layout
+        setContentView(R.layout.activity_session);
 
         sessionId = getIntent().getStringExtra(EXTRA_SESSION_ID);
         if (sessionId == null || sessionId.isEmpty()) {
@@ -53,7 +51,6 @@ public class SessionActivity extends AppCompatActivity {
             return;
         }
 
-        // Initialize ViewModel
         sessionViewModel = new ViewModelProvider(this).get(SessionViewModel.class);
 
         bindViews();
@@ -61,7 +58,6 @@ public class SessionActivity extends AppCompatActivity {
         setupViewPagerAndTabs();
         observeViewModel();
 
-        // Fetch data if not already loaded (ViewModel handles persistence)
         if (sessionViewModel.getSessionDetail().getValue() == null) {
             sessionViewModel.fetchSessionDetails(sessionId);
         }
@@ -71,7 +67,7 @@ public class SessionActivity extends AppCompatActivity {
         toolbar = findViewById(R.id.toolbar);
         viewPager = findViewById(R.id.sessionViewPager);
         tabLayout = findViewById(R.id.sessionTabLayout);
-        progressBar = findViewById(R.id.progressBarSession); // Add to XML
+        progressBar = findViewById(R.id.progressBarSession);
     }
 
     private void setupToolbar() {
@@ -79,7 +75,7 @@ public class SessionActivity extends AppCompatActivity {
         if (getSupportActionBar() != null) {
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
             getSupportActionBar().setDisplayShowHomeEnabled(true);
-            getSupportActionBar().setTitle(R.string.session_detail_title); // Default title
+            getSupportActionBar().setTitle(R.string.session_detail_title);
         }
     }
 
@@ -101,11 +97,11 @@ public class SessionActivity extends AppCompatActivity {
             switch (position) {
                 case 0:
                     tab.setText(R.string.tab_session_overview);
-                    // tab.setIcon(R.drawable.ic_overview); // Optional icon
+                    // tab.setIcon(R.drawable.ic_overview);
                     break;
                 case 1:
                     tab.setText(R.string.tab_session_transcript);
-                    // tab.setIcon(R.drawable.ic_transcript); // Optional icon
+                    // tab.setIcon(R.drawable.ic_transcript);
                     break;
             }
         }).attach();
@@ -128,15 +124,11 @@ public class SessionActivity extends AppCompatActivity {
             }
         });
 
-        // FIX: Corrected the error handling
         sessionViewModel.getError().observe(this, error -> { // Now getError() is accessible
             if (error != null && !error.isEmpty()) {
                 Log.e(TAG, "Error loading session details: " + error);
-                // FIX: Show the error message directly, R.string.error_loading_session should be a generic prefix if needed
-                String fullErrorMessage = getString(R.string.error_loading_session_prefix) + " " + error; // Use a prefix string resource
+                String fullErrorMessage = getString(R.string.error_loading_session_prefix) + " " + error;
                 Toast.makeText(this, fullErrorMessage, Toast.LENGTH_LONG).show();
-                // Or, if error contains the full user-friendly message:
-                // Toast.makeText(this, error, Toast.LENGTH_LONG).show();
             }
         });
 
@@ -147,7 +139,6 @@ public class SessionActivity extends AppCompatActivity {
         });
     }
 
-    // --- Adapter for ViewPager ---
     private static class SessionFragmentAdapter extends FragmentStateAdapter {
         public SessionFragmentAdapter(@NonNull AppCompatActivity activity) {
             super(activity);
@@ -158,9 +149,9 @@ public class SessionActivity extends AppCompatActivity {
         public Fragment createFragment(int position) {
             switch (position) {
                 case 0:
-                    return new SessionOverviewFragment(); // Create this Fragment
+                    return new SessionOverviewFragment();
                 case 1:
-                    return new SessionTranscriptFragment(); // Create this Fragment
+                    return new SessionTranscriptFragment();
                 default:
                     throw new IllegalStateException("Invalid position: " + position);
             }
@@ -168,7 +159,7 @@ public class SessionActivity extends AppCompatActivity {
 
         @Override
         public int getItemCount() {
-            return 2; // Number of tabs/fragments
+            return 2;
         }
     }
 }

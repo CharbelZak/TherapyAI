@@ -11,7 +11,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
-import android.widget.PopupMenu;
+
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -24,7 +24,7 @@ import com.example.therapyai.R;
 import com.example.therapyai.data.local.LocalStorageManager;
 import com.example.therapyai.data.local.SessionManager;
 import com.example.therapyai.data.repository.ProcessedDataRepository;
-import com.example.therapyai.ui.MainActivity;
+
 import com.example.therapyai.ui.browse.AboutActivity;
 import com.example.therapyai.ui.browse.AccountActivity;
 import com.example.therapyai.ui.browse.InboxActivity;
@@ -32,7 +32,6 @@ import com.example.therapyai.ui.browse.NotificationSettingsActivity;
 import com.example.therapyai.ui.browse.SupportActivity;
 import com.example.therapyai.ui.browse.ThemeSelectionDialog;
 import com.example.therapyai.ui.welcome.WelcomeActivity;
-import com.google.android.material.badge.BadgeDrawable;
 
 public class BrowseFragment extends Fragment {
     private LocalStorageManager localStorageManager;
@@ -43,7 +42,6 @@ public class BrowseFragment extends Fragment {
     private TextView inboxBadgeView;
 
     public BrowseFragment() {
-        // Required empty public constructor
     }
 
     @Nullable
@@ -51,10 +49,7 @@ public class BrowseFragment extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_browse, container, false);
 
-        // Initialize all option views
         initializeViews(view);
-
-        // Set click listeners for all options
         setupClickListeners();
 
         localStorageManager = LocalStorageManager.getInstance();
@@ -96,7 +91,6 @@ public class BrowseFragment extends Fragment {
     }
 
     private void showThemeMenu(View view) {
-        // Use our custom theme selection dialog instead of PopupMenu
         ThemeSelectionDialog dialog = new ThemeSelectionDialog(requireContext(),
                 new ThemeSelectionDialog.ThemeSelectedListener() {
                     @Override
@@ -155,12 +149,10 @@ public class BrowseFragment extends Fragment {
         if (activity != null && activity.getSupportActionBar() != null) {
             activity.getSupportActionBar().setTitle("Browse");
         }
-        // Update the badge count when the fragment becomes visible
         updateInboxBadgeCount();
     }
 
     private void updateInboxBadgeCount() {
-        // Observe pending data count
         ProcessedDataRepository.getInstance().getPendingCount().observe(getViewLifecycleOwner(), count -> {
             if (count > 0) {
                 inboxBadgeView.setVisibility(View.VISIBLE);

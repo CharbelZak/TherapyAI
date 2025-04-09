@@ -16,7 +16,6 @@ public class AuthRepository {
     private static AuthRepository instance;
     private final TherapyApiImpl apiImpl;
 
-    // Private constructor
     private AuthRepository(TherapyApiImpl apiImpl) {
         this.apiImpl = apiImpl;
     }
@@ -160,9 +159,4 @@ public class AuthRepository {
             }
         });
     }
-
-
-
-    // maybe store token or user info in session manager
-
 }

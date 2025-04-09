@@ -156,25 +156,6 @@ public class DataEntryActivity extends AppCompatActivity {
     }
 
     private void setupChartTouchListener() {
-        /*
-         * With MPAndroidChart, you can use the setOnChartValueSelectedListener for actual points.
-         * Or you can use OnChartGestureListener for capturing gestures anywhere on the chart.
-         * Below is a simplified approach if you only want to jump to a specific data point.
-         * In a real scenario, you'd probably use getEntryForHighlight or something similar.
-         */
-
-//        lineChart.setOnChartValueSelectedListener(new com.github.mikephil.charting.listener.OnChartValueSelectedListener() {
-//            @Override
-//            public void onValueSelected(Entry e, com.github.mikephil.charting.highlight.Highlight h) {
-//                // e.getX() -> the x value (timestamp)
-//                // e.getY() -> the y value
-//                float selectedTimestamp = e.getX();
-//                jumpToAudioTimestamp(selectedTimestamp);
-//            }
-//
-//            @Override
-//            public void onNothingSelected() { }
-//        });
 
         lineChart.setOnChartGestureListener(new OnChartGestureListener() {
             @Override

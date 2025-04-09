@@ -7,7 +7,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.SearchView;
 import androidx.fragment.app.Fragment;
-import androidx.lifecycle.ViewModelProvider; // Consider using ViewModel
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import android.util.Log;
@@ -19,15 +18,13 @@ import android.widget.ProgressBar;
 import android.widget.Toast;
 
 import com.example.therapyai.R;
-// Import NEW models
 import com.example.therapyai.data.local.models.Profile;
 import com.example.therapyai.data.local.models.SessionSummary;
 import com.example.therapyai.data.local.models.SearchItem;
 import com.example.therapyai.data.repository.SearchRepository;
-// Import NEW Activity/Adapters
-import com.example.therapyai.ui.search.SessionActivity; // The NEW session detail activity
-import com.example.therapyai.ui.search.ProfileActivity; // The existing profile activity
-import com.example.therapyai.ui.adapters.SearchAdapter; // Updated adapter
+import com.example.therapyai.ui.search.SessionActivity;
+import com.example.therapyai.ui.search.ProfileActivity;
+import com.example.therapyai.ui.adapters.SearchAdapter;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -42,21 +39,18 @@ public class TherapistSearchFragment extends Fragment {
     private ProgressBar progressBar;
     private SearchView searchView;
 
-    // Store results separately before combining
     private final List<Profile> profilesList = new ArrayList<>();
-    private final List<SessionSummary> sessionsList = new ArrayList<>(); // Use SessionSummary
+    private final List<SessionSummary> sessionsList = new ArrayList<>();
 
     private boolean profilesLoading = false;
     private boolean sessionsLoading = false;
 
-    // Consider using a ViewModel to hold state and data, surviving configuration changes.
-    // private SearchViewModel searchViewModel;
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        searchRepository = SearchRepository.getInstance(); // Get instance
-        // searchViewModel = new ViewModelProvider(this).get(SearchViewModel.class); // Example ViewModel setup
+        searchRepository = SearchRepository.getInstance();
+
     }
 
     @Nullable
@@ -64,23 +58,19 @@ public class TherapistSearchFragment extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_therapist_search, container, false);
 
-        // Bind views
         rvSearchResults = view.findViewById(R.id.rvSearchResults);
-        progressBar = view.findViewById(R.id.progressBar); // Ensure XML ID matches
+        progressBar = view.findViewById(R.id.progressBar);
         searchView = view.findViewById(R.id.searchView);
 
         setupSearchView();
         setupRecyclerView();
-
-        // Restore state or observe ViewModel if using one
-        // updateUnifiedList(); // Initial update (might show empty headers)
 
         return view;
     }
 
     private void setupSearchView() {
         searchView.setIconifiedByDefault(false);
-        searchView.setQueryHint(getString(R.string.search_hint)); // Use string resource
+        searchView.setQueryHint(getString(R.string.search_hint));
         searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
             @Override
             public boolean onQueryTextSubmit(String query) {
@@ -91,7 +81,6 @@ public class TherapistSearchFragment extends Fragment {
 
             @Override
             public boolean onQueryTextChange(String newText) {
-                // Optional: Implement search-as-you-type with debouncing
                 return false;
             }
         });
@@ -103,16 +92,15 @@ public class TherapistSearchFragment extends Fragment {
             public void onProfileClick(Profile profile) {
                 Log.d(TAG, "Profile clicked: " + profile.getId());
                 Intent intent = new Intent(requireContext(), ProfileActivity.class);
-                intent.putExtra(ProfileActivity.EXTRA_PROFILE_ID, profile.getId()); // Use constant for key
+                intent.putExtra(ProfileActivity.EXTRA_PROFILE_ID, profile.getId());
                 startActivity(intent);
             }
 
             @Override
-            public void onSessionClick(SessionSummary sessionSummary) { // Use SessionSummary
+            public void onSessionClick(SessionSummary sessionSummary) {
                 Log.d(TAG, "Session clicked: " + sessionSummary.getId());
-                Intent intent = new Intent(requireContext(), SessionActivity.class); // Launch NEW activity
-                intent.putExtra(SessionActivity.EXTRA_SESSION_ID, sessionSummary.getId()); // Use constant for key
-                // Optionally pass patient/therapist IDs if needed immediately by SessionActivity
+                Intent intent = new Intent(requireContext(), SessionActivity.class);
+                intent.putExtra(SessionActivity.EXTRA_SESSION_ID, sessionSummary.getId());
                 intent.putExtra(SessionActivity.EXTRA_PATIENT_ID, sessionSummary.getPatientId());
                 intent.putExtra(SessionActivity.EXTRA_THERAPIST_ID, sessionSummary.getTherapistId());
                 startActivity(intent);
@@ -121,7 +109,7 @@ public class TherapistSearchFragment extends Fragment {
 
         rvSearchResults.setLayoutManager(new LinearLayoutManager(requireContext()));
         rvSearchResults.setAdapter(adapter);
-        // Optional: Add item decorations for spacing
+
     }
 
     private void performSearch(String query) {
@@ -138,13 +126,11 @@ public class TherapistSearchFragment extends Fragment {
         profilesList.clear();
         sessionsList.clear();
 
-        updateUnifiedList(); // Show headers with loading indicators immediately
+        updateUnifiedList();
 
-        // Fetch profiles
         searchRepository.performProfileSearch(query, new SearchRepository.ProfileSearchCallback() {
             @Override
             public void onProfilesFound(List<Profile> profiles) {
-                // Ensure fragment is still attached
                 if (!isAdded() || getActivity() == null) return;
                 getActivity().runOnUiThread(() -> {
                     profilesLoading = false;
@@ -161,12 +147,11 @@ public class TherapistSearchFragment extends Fragment {
                     profilesLoading = false;
                     Log.e(TAG, "Profile search error: " + error);
                     Toast.makeText(requireContext(), getString(R.string.search_error_profiles, error), Toast.LENGTH_SHORT).show();
-                    updateUnifiedList(); // Update UI even on error
+                    updateUnifiedList();
                 });
             }
         });
 
-        // Fetch sessions (Summaries)
         searchRepository.performSessionSearch(query, new SearchRepository.SessionSearchCallback() {
             @Override
             public void onSessionsFound(List<SessionSummary> sessionSummaries) {
@@ -193,42 +178,33 @@ public class TherapistSearchFragment extends Fragment {
     }
 
     private void updateUnifiedList() {
-        if (!isAdded()) return; // Check if fragment is attached
+        if (!isAdded()) return;
 
         List<SearchItem> newList = new ArrayList<>();
 
-        // Profile Header
         newList.add(new SearchItem(SearchItem.TYPE_HEADER_PROFILES, getString(R.string.header_profiles), profilesLoading));
 
-        // Add profiles only if not loading OR if already loaded some
         if (!profilesLoading || !profilesList.isEmpty()) {
             for (Profile p : profilesList) {
                 newList.add(new SearchItem(p));
             }
-            // Optionally add "No profiles found" item if !profilesLoading && profilesList.isEmpty()
-            if (!profilesLoading && profilesList.isEmpty()) {
-                // Add a specific placeholder item type if needed
+            if (!profilesLoading && profilesList.isEmpty()) {// we can place a placeholder here
             }
         }
 
-        // Sessions Header
         newList.add(new SearchItem(SearchItem.TYPE_HEADER_SESSIONS, getString(R.string.header_sessions), sessionsLoading));
 
-        // Add sessions only if not loading OR if already loaded some
         if (!sessionsLoading || !sessionsList.isEmpty()) {
             for (SessionSummary s : sessionsList) {
                 newList.add(new SearchItem(s));
             }
-            // Optionally add "No sessions found" item
-            if (!sessionsLoading && sessionsList.isEmpty()) {
-                // Add placeholder
+            if (!sessionsLoading && sessionsList.isEmpty()) { // we can place a placeholder here
             }
         }
 
 
         adapter.setItems(newList);
 
-        // Hide global progress bar only when both searches are complete
         if (!profilesLoading && !sessionsLoading) {
             progressBar.setVisibility(View.GONE);
         }
@@ -239,11 +215,11 @@ public class TherapistSearchFragment extends Fragment {
         InputMethodManager imm = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
         View view = getActivity().getCurrentFocus();
         if (view == null) {
-            view = new View(getContext()); // Create a temporary view if needed
+            view = new View(getContext());
         }
         if (imm != null) {
             imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
         }
-        searchView.clearFocus(); // Also clear focus from search view
+        searchView.clearFocus();
     }
 }

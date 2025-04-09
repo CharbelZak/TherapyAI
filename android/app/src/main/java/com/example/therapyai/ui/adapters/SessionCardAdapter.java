@@ -141,7 +141,6 @@ public class SessionCardAdapter extends RecyclerView.Adapter<SessionCardAdapter.
 
     public void setEditMode(boolean editMode) {
         if (!editMode) {
-            // Clear all selections when exiting edit mode
             for (CardItem item : cardItems) {
                 item.setSelected(false);
             }

@@ -59,7 +59,7 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
 
     private boolean isSearchActive = false;
     private String currentSearchQuery = "";
-    private String selectedCategory = "All"; // by default
+    private String selectedCategory = "All";
     private CategoryItem allCategoryItem;
     private CategoryItem addCategoryItem;
 
@@ -84,86 +84,38 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
         return view;
     }
 
-//    @Override
-//    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-//        super.onViewCreated(view, savedInstanceState);
-//
-//        // After the view is created, we can refresh the category row
-//        refreshCategoryButtons();
-//    }
-
     private void setupCardRecyclerView(View view) {
         cardRecyclerView = view.findViewById(R.id.cardRecyclerView);
         cardRecyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
 
-        // Create adapter with the interaction listener
         sessionCardAdapter = new SessionCardAdapter(requireContext(), this);
         cardRecyclerView.setAdapter(sessionCardAdapter);
 
-        // Remove default padding/margin
         cardRecyclerView.setPadding(0, 0, 0, 0);
         cardRecyclerView.setClipToPadding(true);
 
-        // Add divider decoration
         cardRecyclerView.addItemDecoration(new CardDividerDecoration(requireContext()));
 
-        // Setup both swipe and drag functionality
         setupItemTouchHelper();
 
 
-        // Load cards from database instead of adding test items
         List<CardItem> savedCards = db.cardDao().getAllCards();
         if (savedCards != null && !savedCards.isEmpty()) {
             for (CardItem card : savedCards) {
                 sessionCardAdapter.addItem(card);
             }
         } else {
-            // Add default cards only if none exist
             sessionCardAdapter.addItem(new CardItem("Default - Dialog", "Regular dialog", "All"));
             sessionCardAdapter.addItem(new CardItem("Recreation - Dialog", "Dialog with special focus", "All"));
             sessionCardAdapter.addItem(new CardItem("VR", "Description 3", "All"));
             sessionCardAdapter.addItem(new CardItem("Relax Session - Name", "Description 4", "All"));
 
-            // Save these default cards to the database
             for (CardItem card : sessionCardAdapter.getAllItems()) {
                 db.cardDao().insertCard(card);
             }
         }
     }
 
-//    private void setupCategoryRecyclerView(View view) {
-//        recyclerViewCategories = view.findViewById(R.id.categoryRecyclerView);
-//        recyclerViewCategories.setLayoutManager(
-//                new LinearLayoutManager(requireContext(),
-//                        LinearLayoutManager.HORIZONTAL,
-//                        false));
-//
-//        categoryAdapter = new CategoryAdapter(requireContext(), this);
-//        recyclerViewCategories.setAdapter(categoryAdapter);
-//
-//        categoryItemList = db.categoryDao().getNonDefaultCategories();
-//
-//        allCategoryItem = db.categoryDao().getDefaultAllCategory();
-//        allCategoryItem.setSelected(true);
-//
-//        addCategoryItem = db.categoryDao().getDefaultAddCategory();
-//
-//
-//        categoryItemList.add(0, allCategoryItem);
-//        categoryItemList.add(addCategoryItem);
-//
-//
-////        // test items
-////        categoryItemList.add(new CategoryItem("Dialog"));
-////        categoryItemList.add(new CategoryItem("VR"));
-////        categoryItemList.add(new CategoryItem("Special"));
-//
-//        Log.d("CategoryItemList", "allCategoryItem: " + allCategoryItem.getName());
-//        Log.d("CategoryItemList", "addCategoryItem: " + addCategoryItem.getName());
-//        Log.d("CategoryItemList", "categoryItemList: " + categoryItemList.toString());
-//
-//        categoryAdapter.setCategories(categoryItemList);
-//    }
 
     private void setupCategoryRecyclerView(View view) {
         recyclerViewCategories = view.findViewById(R.id.categoryRecyclerView);
@@ -175,13 +127,10 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
         categoryAdapter = new CategoryAdapter(requireContext(), this);
         recyclerViewCategories.setAdapter(categoryAdapter);
 
-        // Get categories from database
         categoryItemList = new ArrayList<>();
 
-        // First add the default "All" category which should always be first
         allCategoryItem = db.categoryDao().getDefaultAllCategory();
         if (allCategoryItem == null) {
-            // Create it if it doesn't exist
             allCategoryItem = new CategoryItem("All");
             allCategoryItem.setSelected(true);
             db.categoryDao().insertCategory(allCategoryItem);
@@ -190,16 +139,13 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
         }
         categoryItemList.add(allCategoryItem);
 
-        // Then add all user-created categories
         List<CategoryItem> userCategories = db.categoryDao().getNonDefaultCategories();
         if (userCategories != null) {
             categoryItemList.addAll(userCategories);
         }
 
-        // Always add the "+" category at the end
         addCategoryItem = db.categoryDao().getDefaultAddCategory();
         if (addCategoryItem == null) {
-            // Create it if it doesn't exist
             addCategoryItem = new CategoryItem("+");
             db.categoryDao().insertCategory(addCategoryItem);
         }
@@ -227,45 +173,19 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
                 return false;
             }
 
-//            @Override
-//            public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
-//                int position = viewHolder.getAdapterPosition();
-//
-//                // Only allow swipe actions in non-edit mode
-//                if (!isEditMode) {
-//                    if (direction == ItemTouchHelper.LEFT) {
-//                        // Show delete confirmation
-//                        showDeleteDialog(position);
-//                    } else if (direction == ItemTouchHelper.RIGHT) {
-//                        // Archive action
-//                        editItem(position);
-//                    }
-//                } else {
-//                    // Reset the swipe if in edit mode
-//                    cardAdapter.notifyItemChanged(position);
-//                }
-//
-//            }
-
             @Override
             public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
                 int position = viewHolder.getAdapterPosition();
 
-                // Only allow swipe actions in non-edit mode
                 if (!isEditMode) {
                     if (direction == ItemTouchHelper.LEFT) {
-                        // Show delete confirmation
                         showDeleteDialog(position);
-                        // Reset the swiped item if not deleted within the dialog
                         sessionCardAdapter.notifyItemChanged(position);
                     } else if (direction == ItemTouchHelper.RIGHT) {
-                        // Archive action or edit action
                         editItem(position);
-                        // Reset the swiped item immediately after starting the edit activity
                         sessionCardAdapter.notifyItemChanged(position);
                     }
                 } else {
-                    // Reset the swipe if in edit mode
                     sessionCardAdapter.notifyItemChanged(position);
                 }
             }
@@ -275,11 +195,9 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
             public void onChildDraw(@NonNull Canvas c, @NonNull RecyclerView recyclerView,
                                     @NonNull RecyclerView.ViewHolder viewHolder,
                                     float dX, float dY, int actionState, boolean isCurrentlyActive) {
-                // Only draw swipe backgrounds in non-edit mode
                 if (actionState == ItemTouchHelper.ACTION_STATE_SWIPE && !isEditMode) {
                     View itemView = viewHolder.itemView;
 
-                    // Draw red delete background for left swipe
                     if (dX < 0) {
                         Paint paint = new Paint();
                         paint.setColor(Color.rgb(244, 67, 54));
@@ -291,7 +209,6 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
                                 paint
                         );
 
-                        // Draw delete icon
                         Drawable deleteIcon = ContextCompat.getDrawable(requireContext(), R.drawable.baseline_delete_forever_24);
                         if (deleteIcon != null) {
                             int iconSize = deleteIcon.getIntrinsicHeight();
@@ -305,7 +222,6 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
                         }
                     }
 
-                    // Draw archive background for right swipe
                     else if (dX > 0) {
                         Paint paint = new Paint();
                         paint.setColor(Color.rgb(76, 175, 80));
@@ -317,7 +233,6 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
                                 paint
                         );
 
-                        // Draw archive icon
                         Drawable archiveIcon = ContextCompat.getDrawable(requireContext(), R.drawable.baseline_edit_24);
                         if (archiveIcon != null) {
                             int iconSize = archiveIcon.getIntrinsicHeight();
@@ -378,7 +293,6 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
                 MenuItem searchItem = menu.findItem(R.id.action_search);
                 SearchView searchView = (SearchView) searchItem.getActionView();
 
-                // Optional: Customize SearchView hints, icons, etc.
                 searchView.setQueryHint("Search cards...");
 
                 searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
@@ -395,22 +309,20 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
                     }
                 });
 
-                // Listen for expand/collapse
                 searchItem.setOnActionExpandListener(new MenuItem.OnActionExpandListener() {
                     @Override
                     public boolean onMenuItemActionExpand(MenuItem item) {
                         finalMenu.findItem(R.id.action_edit_cards).setVisible(false);
                         finalMenu.findItem(R.id.action_delete).setVisible(false);
-                        return true; // return true to allow expansion
+                        return true;
                     }
 
                     @Override
                     public boolean onMenuItemActionCollapse(MenuItem item) {
                         finalMenu.findItem(R.id.action_edit_cards).setVisible(true);
                         finalMenu.findItem(R.id.action_delete).setVisible(isEditMode);
-                        // Clear the search filter if you want
                         sessionCardAdapter.filter("");
-                        return true; // return true to allow collapse
+                        return true;
                     }
                 });
             }
@@ -427,34 +339,18 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
                 return false;
             }
 
-//            @Override
-//            public void onPrepareMenu(@NonNull Menu menu) {
-//                MenuItem editItem = menu.findItem(R.id.action_edit_cards);
-//                MenuItem deleteItem = menu.findItem(R.id.action_delete);
-//
-//
-//                editItem.setIcon(isEditMode ?
-//                        R.drawable.baseline_done_all_24 :
-//                        R.drawable.baseline_edit_24);
-//                deleteItem.setVisible(isEditMode);
-//
-//            }
             @Override
             public void onPrepareMenu(@NonNull Menu menu) {
                 MenuItem editItem = menu.findItem(R.id.action_edit_cards);
                 MenuItem deleteItem = menu.findItem(R.id.action_delete);
                 MenuItem searchItem = menu.findItem(R.id.action_search);
 
-                // Update icons based on edit mode
                 editItem.setIcon(isEditMode ?
                         R.drawable.baseline_done_all_24 :
                         R.drawable.baseline_edit_24);
                 deleteItem.setVisible(isEditMode);
-//                editItem.setVisible(!isSearchActive);
 
-                // Manage search item visibility and collapse if needed
                 if (isEditMode) {
-                    // Collapse the search view if expanded and hide search
                     if (searchItem.isActionViewExpanded()) {
                         searchItem.collapseActionView();
                     }
@@ -464,7 +360,6 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
                 }
 
 
-                // Tint icons based on a theme attribute
                 int tintColor = getThemeColor(R.attr.colorOnPrimaryBackground);
                 if (editItem.getIcon() != null) {
                     editItem.getIcon().setTint(tintColor);
@@ -497,7 +392,6 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
         );
     }
 
-    // Helper methods
     private void toggleEditMode() {
         isEditMode = !isEditMode;
         sessionCardAdapter.setEditMode(isEditMode);
@@ -522,7 +416,6 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
         CardItem item = sessionCardAdapter.getItem(position);
         if (item == null) return;
 
-        // Launch an EditActivity and pass the card info
         Intent intent = new Intent(requireContext(), EditCardActivity.class);
         intent.putExtra(EditCardActivity.EXTRA_TITLE, item.getTitle());
         intent.putExtra(EditCardActivity.EXTRA_DESCRIPTION, item.getDescription());
@@ -549,7 +442,6 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
                 .show();
     }
 
-    // OnCardInteractionListener implementation
     @Override
     public void onCardClick(int position) {
         if (isEditMode) {
@@ -598,20 +490,16 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
     @Override
     public void onDragHandle(RecyclerView.ViewHolder viewHolder) {
         if (isEditMode) {
-            // Start drag using ItemTouchHelper instead of native drag-and-drop
             itemTouchHelper.startDrag(viewHolder);
         }
     }
 
     private void filterCards() {
         if (isSearchActive && !currentSearchQuery.isEmpty()) {
-            // Filter among ALL cards by the search query
             sessionCardAdapter.filter(currentSearchQuery);
         } else {
-            // Search not active. Filter by selectedCategory (unless it's "All")
             if ("All".equalsIgnoreCase(selectedCategory)) {
                 sessionCardAdapter.filterCategory(null);
-                // or pass "ALL" to show everything
             } else {
                 sessionCardAdapter.filterCategory(selectedCategory);
             }
@@ -624,7 +512,6 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
             return;
         }
         if (!Objects.equals(categoryName, "+")) {
-            // Mark this category as selected, unselect others, unselect if already selected
             boolean selectedFlag = false;
             for (CategoryItem cat : categoryItemList) {
                 if (cat.getName().equalsIgnoreCase(categoryName)) {
@@ -641,13 +528,11 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
 
             categoryAdapter.notifyDataSetChanged();
 
-            // Update the currently selected category
 
             selectedCategory = !selectedFlag ? categoryName : "All";
 
-            // Apply the filter logic
-            isSearchActive = false;         // or keep it active if you want combined logic
-            currentSearchQuery = "";        // clear search
+            isSearchActive = false;
+            currentSearchQuery = "";
             filterCards();
         }
         else{
@@ -660,38 +545,6 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
         // Show an edit/delete dialog
         showEditDeleteCategoryDialog(categoryName, position);
     }
-
-//    private void showEditDeleteCategoryDialog(String categoryName, int position) {
-//        new AlertDialog.Builder(requireContext())
-//                .setTitle("Edit/Delete Category")
-//                .setItems(new String[]{"Edit", "Delete"}, (dialog, which) -> {
-//                    switch (which) {
-//                        case 0: // Edit
-//                            showEditCategoryDialog(categoryName, position);
-//                            break;
-//                        case 1: // Delete
-//                            // If it's "All", maybe disallow
-//                            if ("All".equalsIgnoreCase(categoryName) || "+".equalsIgnoreCase(categoryName)) {
-//                                Toast.makeText(requireContext(),
-//                                        "Cannot delete 'All' category",
-//                                        Toast.LENGTH_SHORT).show();
-//                                return;
-//                            }
-//                            categoryItemList.remove(position);
-//                            categoryAdapter.setCategories(categoryItemList);
-//
-//                            // If user removed the selected category,
-//                            // fall back to "All"
-//                            if (selectedCategory.equalsIgnoreCase(categoryName)) {
-//                                selectedCategory = "All";
-//                                selectCategoryByName("All");
-//                            }
-//                            break;
-//                    }
-//                })
-//                .setNegativeButton("Cancel", null)
-//                .show();
-//    }
 
     private void showEditDeleteCategoryDialog(String categoryName, int position) {
         // Don't allow operations on system categories
@@ -727,21 +580,17 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
                                                 }
                                             }
 
-                                            // Delete from database
                                             db.categoryDao().deleteCategory(categoryToDelete);
 
-                                            // Remove from UI list
                                             categoryItemList.remove(position);
                                             categoryAdapter.setCategories(categoryItemList);
 
-                                            // If user removed the selected category,
-                                            // fall back to "All"
+
                                             if (selectedCategory.equalsIgnoreCase(categoryName)) {
                                                 selectedCategory = "All";
                                                 selectCategoryByName("All");
                                             }
 
-                                            // Refresh card display
                                             filterCards();
                                         })
                                         .setNegativeButton("Cancel", null)
@@ -753,31 +602,6 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
                 .setNegativeButton("Cancel", null)
                 .show();
     }
-
-//    private void showEditCategoryDialog(String oldName, int position) {
-//        final EditText input = new EditText(requireContext());
-//        input.setText(oldName);
-//
-//        new AlertDialog.Builder(requireContext())
-//                .setTitle("Edit Category")
-//                .setView(input)
-//                .setPositiveButton("Save", (dialog, which) -> {
-//                    String newName = input.getText().toString().trim();
-//                    if (!newName.isEmpty()) {
-//                        // rename in the list
-//                        categoryItemList.get(position).setName(newName);
-//
-//                        // if it was selected, update selectedCategory
-//                        if (selectedCategory.equalsIgnoreCase(oldName)) {
-//                            selectedCategory = newName;
-//                        }
-//
-//                        categoryAdapter.setCategories(categoryItemList);
-//                    }
-//                })
-//                .setNegativeButton("Cancel", null)
-//                .show();
-//    }
 
     private void showEditCategoryDialog(String oldName, int position) {
         // Don't allow editing "All" or "+" categories
@@ -797,17 +621,13 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
                 .setPositiveButton("Save", (dialog, which) -> {
                     String newName = input.getText().toString().trim();
                     if (!newName.isEmpty()) {
-                        // Get the category from database
                         CategoryItem categoryToUpdate = db.categoryDao().getCategoryByName(oldName);
                         if (categoryToUpdate != null) {
-                            // Update in database
                             categoryToUpdate.setName(newName);
                             db.categoryDao().updateCategory(categoryToUpdate);
 
-                            // Update in the list
                             categoryItemList.get(position).setName(newName);
 
-                            // If it was selected, update selectedCategory
                             if (selectedCategory.equalsIgnoreCase(oldName)) {
                                 selectedCategory = newName;
                             }
@@ -837,37 +657,6 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
         filterCards();
     }
 
-//    private void showAddCategoryDialog() {
-//        final EditText input = new EditText(requireContext());
-//        input.setHint("Category name");
-//
-//        new AlertDialog.Builder(requireContext())
-//                .setTitle("Add Category")
-//                .setView(input)
-//                .setPositiveButton("Add", (dialog, which) -> {
-//                    String newCat = input.getText().toString().trim();
-//                    if (!newCat.isEmpty()) {
-//                        // Check if category already exists
-//                        boolean exists = false;
-//                        for (CategoryItem cat : categoryItemList) {
-//                            if (cat.getName().equalsIgnoreCase(newCat)) {
-//                                exists = true;
-//                                break;
-//                            }
-//                        }
-//                        if (!exists) {
-//                            categoryItemList.add(new CategoryItem(newCat));
-//                            categoryAdapter.setCategories(categoryItemList);
-//                        } else {
-//                            Toast.makeText(requireContext(),
-//                                    "Category already exists",
-//                                    Toast.LENGTH_SHORT).show();
-//                        }
-//                    }
-//                })
-//                .setNegativeButton("Cancel", null)
-//                .show();
-//    }
 
     private void showAddCategoryDialog() {
         final EditText input = new EditText(requireContext());
@@ -879,7 +668,6 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
                 .setPositiveButton("Add", (dialog, which) -> {
                     String newCat = input.getText().toString().trim();
                     if (!newCat.isEmpty()) {
-                        // Check if category already exists
                         boolean exists = false;
                         for (CategoryItem cat : categoryItemList) {
                             if (cat.getName().equalsIgnoreCase(newCat)) {
@@ -890,10 +678,8 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
                         if (!exists) {
                             CategoryItem newCategory = new CategoryItem(newCat);
 
-                            // Insert into database
                             db.categoryDao().insertCategory(newCategory);
 
-                            // Add to list before the "+" button
                             categoryItemList.add(categoryItemList.size() - 1, newCategory);
                             categoryAdapter.setCategories(categoryItemList);
                         } else {
@@ -912,7 +698,4 @@ public class TherapistSessionFragment extends Fragment implements SessionCardAda
         requireContext().getTheme().resolveAttribute(attr, typedValue, true);
         return typedValue.data;
     }
-
-
-
 }

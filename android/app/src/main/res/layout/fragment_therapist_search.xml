@@ -19,15 +19,18 @@
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            android:background="?attr/colorSurface"
-            app:title="@string/app_name"> <!-- Or a specific title -->
+            android:background="?attr/colorSurface">
+            <!--            app:title="@string/app_name"-->
 
             <androidx.appcompat.widget.SearchView
                 android:id="@+id/searchView"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
                 app:iconifiedByDefault="false"
-                app:queryHint="@string/search_hint"/>
+                app:queryHint="@string/search_hint"
+                />
 
         </androidx.appcompat.widget.Toolbar>
 

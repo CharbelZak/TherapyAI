@@ -1,8 +1,5 @@
 package com.example.therapyai.data.local.models;
 
-import com.example.therapyai.data.AudioGraphPoint;
-
-import java.util.List;
 
 public class DataEntry {
 

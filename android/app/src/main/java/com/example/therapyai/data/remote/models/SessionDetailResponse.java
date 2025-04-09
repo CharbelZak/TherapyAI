@@ -31,8 +31,8 @@ public class SessionDetailResponse {
 
     // Nested class for Timed Notes Entries
     public static class TimedNoteEntry {
-        private String time; // Matches JSON key
-        private String note; // Matches JSON key
+        private String time;
+        private String note;
 
         public String getTime() { return time; }
         public void setTime(String time) { this.time = time; }

@@ -61,7 +61,6 @@ public class PatientSessionFragment extends Fragment {
 
     private void onAcceptClicked() {
         try {
-            // Encrypt the message
             String passphrase = generateSixDigitCode();
 
             Calendar calendar = Calendar.getInstance();
@@ -109,23 +108,19 @@ public class PatientSessionFragment extends Fragment {
     private void showQRCodePopup(Bitmap qrBitmap, String passphrase) {
         if (getContext() == null) return;
 
-        // Inflate the dialog layout
         AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
         LayoutInflater inflater = getLayoutInflater();
         View dialogView = inflater.inflate(R.layout.dialog_qr_code, null);
 
-        // Find views
         ImageView qrCodeImageView = dialogView.findViewById(R.id.dialog_qrCodeImageView);
         Button closeButton = dialogView.findViewById(R.id.dialog_closeButton);
         TextView passphraseTextView = dialogView.findViewById(R.id.passphraseTextView);
 
-        // Set the QR code + passphrase
         if (qrBitmap != null) {
             qrCodeImageView.setImageBitmap(qrBitmap);
         }
         passphraseTextView.setText("Passphrase: " + passphrase);
 
-        // Set up the dialog
         builder.setView(dialogView);
         AlertDialog dialog = builder.create();
 
@@ -139,7 +134,7 @@ public class PatientSessionFragment extends Fragment {
      */
     private String generateSixDigitCode() {
         SecureRandom random = new SecureRandom();
-        int num = random.nextInt(1000000); // 0 to 999999
+        int num = random.nextInt(1000000);
         return String.format(Locale.US, "%06d", num);
     }
 

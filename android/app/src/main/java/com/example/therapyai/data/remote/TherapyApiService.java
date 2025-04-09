@@ -9,7 +9,6 @@ import com.example.therapyai.data.remote.models.PasswordChangeRequest;
 import com.example.therapyai.data.remote.models.PasswordResetResponse;
 import com.example.therapyai.data.remote.models.ProcessedDataEntry;
 import com.example.therapyai.data.remote.models.ProfileResponse;
-import com.example.therapyai.data.remote.models.DataEntryResponse;
 import com.example.therapyai.data.remote.models.RefreshTokenRequest;
 import com.example.therapyai.data.remote.models.RefreshTokenResponse;
 import com.example.therapyai.data.remote.models.SessionDetailResponse;
@@ -89,19 +88,6 @@ public interface TherapyApiService {
             @Part("metadata") RequestBody metadata);
 
 
-    @GET("data/processed/{dataId}")
-    Call<ProcessedDataEntry> getProcessedDataDetails(
-            @Header("Authorization") String token,
-            @Path("dataId") String dataId);
-
-
-
-    @GET("sessions/{sessionId}/audio")
-    Call<AudioDataResponse> getSessionAudio(
-            @Header("Authorization") String token,
-            @Path("sessionId") String sessionId
-    );
-
 
     // --- Inbox ---
     @GET("data/pending")
@@ -110,7 +96,7 @@ public interface TherapyApiService {
 
     // --- Transcript Editing ---
     @GET("data/transcript/{dataId}") // Gets the (raw?) transcript JSON for editing
-    Call<String> getSessionTranscriptForEditing( // Renamed for clarity
+    Call<String> getSessionTranscriptForEditing(
              @Header("Authorization") String token,
              @Path("dataId") String dataId);
 

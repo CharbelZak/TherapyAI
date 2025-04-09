@@ -25,7 +25,6 @@ public class AddCardActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_add_card);
 
-        // Get the title and description from the intent
         String title = getIntent().getStringExtra(EXTRA_TITLE);
         String description = getIntent().getStringExtra(EXTRA_DESCRIPTION);
 
@@ -44,14 +43,12 @@ public class AddCardActivity extends AppCompatActivity {
             String cardTitle = titleEditText.getText().toString().trim();
             String desc = descEditText.getText().toString().trim();
 
-            // Don't save if title is empty
             if (title.isEmpty()) {
                 titleEditText.setError("Title is required");
                 return;
             }
 
-            // Create new card and save to database
-            CardItem newCard = new CardItem(cardTitle, desc, "All"); // Default to "All" category
+            CardItem newCard = new CardItem(cardTitle, desc, "All");
             AppDatabase db = TherapyAIApp.getInstance().getDb();
             db.cardDao().insertCard(newCard);
 

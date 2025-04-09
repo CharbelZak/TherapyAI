@@ -39,7 +39,7 @@ public class TherapyApiImpl {
     private final TherapyApiService apiService;
     private final boolean useMockData;
     private final Handler mockHandler = new Handler(Looper.getMainLooper());
-    private final Gson gson = new Gson(); // For potential mock data generation
+    private final Gson gson = new Gson();
 
     private TherapyApiImpl(TherapyApiService apiService, boolean useMockData) {
         this.apiService = apiService;
@@ -53,7 +53,6 @@ public class TherapyApiImpl {
         return instance;
     }
 
-    // ApiCallback and createRetrofitCallback remain the same (good DRY)
     public interface ApiCallback<T> {
         void onSuccess(T result);
         void onError(String error);
@@ -112,7 +111,6 @@ public class TherapyApiImpl {
     }
 
 
-    // --- Auth Methods (Largely unchanged, use createRetrofitCallback for consistency) ---
 
     public void loginUser(String username, String password, ApiCallback<LoginResponse> callback) {
         if (useMockData) {
@@ -130,7 +128,6 @@ public class TherapyApiImpl {
             mockHandler.postDelayed(() -> callback.onSuccess(getMockPasswordResetResponse()), 300);
             return;
         }
-        // Note: forgotPassword in ApiService takes email as @Query, not @Body
         apiService.forgotPassword(email).enqueue(createRetrofitCallback(callback, "forgotPassword"));
     }
 
@@ -141,7 +138,7 @@ public class TherapyApiImpl {
             return;
         }
         PasswordChangeRequest request = new PasswordChangeRequest();
-        request.setTokenSec(secToken); // Assuming these setters exist
+        request.setTokenSec(secToken);
         request.setNewPassword(newPassword);
         apiService.changePassword("Bearer " + token, request)
                 .enqueue(createRetrofitCallback(callback, "changePassword"));
@@ -156,7 +153,6 @@ public class TherapyApiImpl {
             }, 400);
             return;
         }
-        // Ensure token is prefixed with "Bearer " if needed by API
         apiService.registerDevice("Bearer " + token, request).enqueue(createRetrofitCallback(callback, "registerDevice"));
     }
 
@@ -189,7 +185,6 @@ public class TherapyApiImpl {
                 .enqueue(createRetrofitCallback(callback, "searchProfiles"));
     }
 
-    // Updated: Search for Session Summaries
     public void searchSessions(String query, ApiCallback<List<SessionSummaryResponse>> callback) {
         if (useMockData) {
             Log.d(MOCK_TAG, "Using mock data for searchSessions.");
@@ -208,7 +203,6 @@ public class TherapyApiImpl {
 
     // --- Session Detail Method ---
 
-    // NEW: Get full details for a session
     public void getSessionDetails(String sessionId, ApiCallback<SessionDetailResponse> callback) {
         if (useMockData) {
             Log.d(MOCK_TAG, "Using mock data for getSessionDetails (ID: " + sessionId + ").");
@@ -224,8 +218,6 @@ public class TherapyApiImpl {
                 .enqueue(createRetrofitCallback(callback, "getSessionDetails"));
     }
 
-
-    // --- Upload / Editing Methods (Keep/Update if functionality still exists) ---
 
     public void uploadSessionData(String token, MultipartBody.Part file, RequestBody metadata, ApiCallback<SessionSubmissionResponse> callback) {
         if (useMockData) {
@@ -313,13 +305,12 @@ public class TherapyApiImpl {
         return mockProfiles;
     }
 
-    // Updated: Mock Session Summaries for Search
     private List<SessionSummaryResponse> getMockSessionSummaries(String query) {
         List<SessionSummaryResponse> mockEntries = new ArrayList<>();
         int count = query.isEmpty() ? 8 : 3;
         for (int i = 1; i <= count; i++) {
             SessionSummaryResponse entry = new SessionSummaryResponse();
-            String patientId = "mock_P_" + (100 + (i % 3)); // Cycle through a few patients
+            String patientId = "mock_P_" + (100 + (i % 3));
             String sessionId = "mock_S_" + patientId + "_" + i;
             entry.setId(sessionId);
             entry.setPatientId(patientId);
@@ -335,15 +326,13 @@ public class TherapyApiImpl {
         return mockEntries;
     }
 
-    // NEW: Mock Full Session Detail
     private SessionDetailResponse getMockSessionDetail(String sessionId) {
         SessionDetailResponse detail = new SessionDetailResponse();
         detail.setId(sessionId);
-        // Extract patient ID from session ID if possible (assuming format mock_S_mock_P_101_1)
         String patientId = "mock_P_Unknown";
         String[] parts = sessionId.split("_");
         if (parts.length >= 4 && parts[2].equals("P")) {
-            patientId = parts[1] + "_" + parts[2] + "_" + parts[3]; // Reconstruct patient ID
+            patientId = parts[1] + "_" + parts[2] + "_" + parts[3];
         }
 
         detail.setPatient_id(patientId);
@@ -351,7 +340,7 @@ public class TherapyApiImpl {
         detail.setPatient_email(patientId + "@mock.com");
         detail.setTherapist_name("Dr. Mock Therapist");
         detail.setTherapist_email("dr.mock@therapy.ai");
-        detail.setTreatment_date("2024-03-" + (10 + (sessionId.hashCode() % 15))); // Vary date
+        detail.setTreatment_date("2024-03-" + (10 + (sessionId.hashCode() % 15)));
 
         // Notes
         SessionDetailResponse.Notes notes = new SessionDetailResponse.Notes();
@@ -381,8 +370,8 @@ public class TherapyApiImpl {
 
         // Transcript / Sentiment Scores
         List<SessionDetailResponse.SentimentScoreEntry> transcript = new ArrayList<>();
-        String[] therapistLines = {"Good morning. How have you been feeling since our last session?", "Okay, tell me more about that anxiety.", "That sounds challenging. What thoughts go through your mind?", "I hear that. It sounds like a pattern of catastrophizing.", "Let's try a technique to challenge that thought. What's the evidence against it?", "That's a good start. What's a more balanced thought?"};
-        String[] patientLines = {"Okay, I guess. A bit anxious about the presentation next week.", "It's just... overwhelming. I keep thinking I'll mess up completely.", "Like, 'Everyone will think I'm incompetent', 'I'll forget everything'.", "Yeah... I guess I do jump to the worst conclusion.", "Well... I have prepared a lot. And I've given okay presentations before.", "Maybe... 'It's normal to be nervous, but I'm prepared and can handle it.'" };
+        String[] therapistLines = {"Good morning. How have you been feeling since our last session?", "Okay, tell me more about that anxiety.", "That sounds challenging. What thoughts go through your mind?", "I hear that. It sounds like a pattern of catastrophizing.", "Let's try a technique to challenge that thought. What's the evidence against it?", "That's a good start. What's a more balanced thought?", "Good morning. How have you been feeling since our last session?", "Okay, tell me more about that anxiety.", "That sounds challenging. What thoughts go through your mind?", "I hear that. It sounds like a pattern of catastrophizing.", "Let's try a technique to challenge that thought. What's the evidence against it?", "That's a good start. What's a more balanced thought?"};
+        String[] patientLines = {"Okay, I guess. A bit anxious about the presentation next week.", "It's just... overwhelming. I keep thinking I'll mess up completely.", "Like, 'Everyone will think I'm incompetent', 'I'll forget everything'.", "Yeah... I guess I do jump to the worst conclusion.", "Well... I have prepared a lot. And I've given okay presentations before.", "Maybe... 'It's normal to be nervous, but I'm prepared and can handle it.'", "Okay, I guess. A bit anxious about the presentation next week.", "It's just... overwhelming. I keep thinking I'll mess up completely.", "Like, 'Everyone will think I'm incompetent', 'I'll forget everything'.", "Yeah... I guess I do jump to the worst conclusion.", "Well... I have prepared a lot. And I've given okay presentations before.", "Maybe... 'It's normal to be nervous, but I'm prepared and can handle it.'" };
         float baseTime = 0;
         for (int i = 0; i < Math.min(therapistLines.length, patientLines.length); i++) {
             SessionDetailResponse.SentimentScoreEntry entry = new SessionDetailResponse.SentimentScoreEntry();
@@ -419,7 +408,6 @@ public class TherapyApiImpl {
     }
 
 
-    // --- Mocks for Transcript Editing (Keep/Update if needed) ---
     private List<ProcessedDataEntry> getMockPendingDataList() {
         List<ProcessedDataEntry> mockList = new ArrayList<>();
 

@@ -70,19 +70,16 @@ public class MainActivity extends BaseSignedActivity {
             return;
         }
 
-        // log with logcat usertype
         Log.d("UserType", "Use Type: " + currentType);
 
         bottomNavigation = findViewById(R.id.bottomNavigation);
         Toolbar toolbar = findViewById(R.id.mainToolbar);
         setSupportActionBar(toolbar);
 
-        // Set up the inbox badge
         inboxBadge = bottomNavigation.getOrCreateBadge(R.id.nav_browse);
         inboxBadge.setBackgroundColor(getResources().getColor(R.color.m3_error_light));
         inboxBadge.setVisible(false);
 
-        // Observe pending data count for the badge
         ProcessedDataRepository.getInstance().getPendingCount().observe(this, count -> {
             if (count > 0) {
                 inboxBadge.setVisible(true);
@@ -92,7 +89,6 @@ public class MainActivity extends BaseSignedActivity {
             }
         });
 
-        // If no previous state, open default tab
         if (savedInstanceState == null) {
             bottomNavigation.setSelectedItemId(R.id.nav_session);
             getSupportActionBar().setTitle("Session");
@@ -116,16 +112,13 @@ public class MainActivity extends BaseSignedActivity {
             return false;
         });
 
-        // Check if we were launched from a notification
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                // Permission denied, show explanation dialog
                 DialogUtils.showEnableNotificationsDialog(this);
             }
         } else {
-            // On older versions, check channel status (if applicable)
-            NotificationHelper notificationHelper = new NotificationHelper(this); // Assuming check lives here now
-            if (!notificationHelper.areNotificationsEnabledForChannel()) { // Implement this check
+            NotificationHelper notificationHelper = new NotificationHelper(this);
+            if (!notificationHelper.areNotificationsEnabledForChannel()) {
                 DialogUtils.showEnableNotificationsDialog(this);
             }
         }

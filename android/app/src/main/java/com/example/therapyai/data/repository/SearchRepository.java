@@ -2,24 +2,21 @@ package com.example.therapyai.data.repository;
 
 import android.util.Log;
 
-// Import NEW local models
 import com.example.therapyai.data.local.models.Profile;
 import com.example.therapyai.data.local.models.SessionDetail;
 import com.example.therapyai.data.local.models.SessionSummary;
 import com.example.therapyai.data.local.models.SentimentScore;
 import com.example.therapyai.data.local.models.TimedNote;
 import com.example.therapyai.data.local.models.TranscriptEntry;
-// Import NEW remote response models
 import com.example.therapyai.data.remote.models.SessionDetailResponse;
 import com.example.therapyai.data.remote.models.SessionSummaryResponse;
 import com.example.therapyai.data.remote.models.ProfileResponse;
-// Import API implementation
 import com.example.therapyai.data.remote.TherapyApiImpl;
 
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors; // Using streams for cleaner conversion
+import java.util.stream.Collectors;
 
 public class SearchRepository {
 
@@ -31,7 +28,6 @@ public class SearchRepository {
         this.apiImpl = apiImpl;
     }
 
-    // Initialization remains the same
     public static synchronized void init(boolean useMockData) {
         if (instance == null) {
             instance = new SearchRepository(TherapyApiImpl.getInstance(useMockData));
@@ -40,16 +36,11 @@ public class SearchRepository {
 
     public static synchronized SearchRepository getInstance() {
         if (instance == null) {
-            // Consider using dependency injection framework in a real app
-            // For now, ensure init() is called in Application class or similar entry point
-            Log.w(TAG, "SearchRepository accessed before init(). Initializing with useMockData=false.");
-            init(false); // Default to false if not initialized, but this is risky
-            // throw new IllegalStateException("SearchRepository not initialized! Call init() first.");
+            throw new IllegalStateException("SearchRepository not initialized!");
         }
         return instance;
     }
 
-    // --- Callback Interfaces ---
 
     // Callback for profile search results
     public interface ProfileSearchCallback {
@@ -69,8 +60,6 @@ public class SearchRepository {
         void onError(String error);
     }
 
-
-    // --- Public Methods ---
 
     public void performProfileSearch(String query, ProfileSearchCallback callback) {
         apiImpl.searchProfiles(query, new TherapyApiImpl.ApiCallback<List<ProfileResponse>>() {
@@ -94,7 +83,6 @@ public class SearchRepository {
         });
     }
 
-    // Updated: Perform search for session summaries
     public void performSessionSearch(String query, SessionSearchCallback callback) {
         apiImpl.searchSessions(query, new TherapyApiImpl.ApiCallback<List<SessionSummaryResponse>>() {
             @Override
@@ -117,7 +105,6 @@ public class SearchRepository {
         });
     }
 
-    // NEW: Fetch full details for a specific session
     public void getSessionDetails(String sessionId, SessionDetailCallback callback) {
         apiImpl.getSessionDetails(sessionId, new TherapyApiImpl.ApiCallback<SessionDetailResponse>() {
             @Override
@@ -132,7 +119,6 @@ public class SearchRepository {
                     Log.d(TAG, "Session detail fetch success for ID: " + sessionId);
                     callback.onSessionDetailFound(detail);
                 } catch (Exception e) {
-                    // Catch potential errors during conversion (e.g., null fields in response)
                     Log.e(TAG, "Error converting SessionDetailResponse to SessionDetail for ID: " + sessionId, e);
                     callback.onError("Failed to process session details: " + e.getMessage());
                 }
@@ -147,11 +133,9 @@ public class SearchRepository {
     }
 
 
-    // --- Conversion Helper Methods ---
 
     private List<Profile> convertToProfiles(List<ProfileResponse> responses) {
         if (responses == null) return new ArrayList<>();
-        // Using Java 8 streams for concise conversion
         return responses.stream()
                 .map(response -> new Profile(
                         response.getId(),
@@ -159,7 +143,6 @@ public class SearchRepository {
                         response.getAge(),
                         response.getNationalId(),
                         response.getPictureUrl(),
-                        // Ensure dataEntryIds list is not null
                         response.getDataEntryIds() != null ? new ArrayList<>(response.getDataEntryIds()) : new ArrayList<>()
                 ))
                 .collect(Collectors.toList());
@@ -223,7 +206,7 @@ public class SearchRepository {
         // Create the final SessionDetail object
         return new SessionDetail(
                 response.getId(),
-                null, // therapistId is not in the response JSON provided! API needs update or assume from name/email?
+                null,
                 response.getTherapist_name(),
                 response.getTherapist_email(),
                 response.getPatient_id(),

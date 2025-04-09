@@ -120,13 +120,13 @@ public class NotificationRepository {
         //     return;
         // }
 
-        String userId = SessionManager.getInstance().getUserId(); // Get user ID *before* potential clear
+        String userId = SessionManager.getInstance().getUserId();
         if (userId == null) {
             Log.w(TAG, "No user ID available, cannot unregister device token.");
             return;
         }
 
-        String bearerToken = (authToken != null) ? "Bearer " + authToken : null; // Handle null token gracefully if needed
+        String bearerToken = (authToken != null) ? "Bearer " + authToken : null;
 
         Log.d(TAG, "Attempting to unregister device token (Attempt " + (attempt + 1) + ")");
         apiImpl.unregisterDevice(bearerToken, userId, new TherapyApiImpl.ApiCallback<Void>() {

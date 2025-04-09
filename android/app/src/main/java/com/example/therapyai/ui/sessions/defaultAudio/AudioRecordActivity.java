@@ -158,9 +158,7 @@ public class AudioRecordActivity extends AppCompatActivity {
         blinkHandler.removeCallbacksAndMessages(null);
         executorService.shutdown(); // Shutdown executor
 
-        // If bound to the service...
         if (isBound && recordingService != null) {
-            // Check if the session was *not* explicitly stopped by the user (finish/cancel)
             if (!sessionFinishedOrCancelled && recordingService.isRecording()) {
                 Log.w(TAG, "onDestroy: Session was active but not finished/cancelled by user. Stopping service and attempting cleanup.");
                 File rawFile = recordingService.getRawRecordingFile();
@@ -188,7 +186,6 @@ public class AudioRecordActivity extends AppCompatActivity {
         Log.d(TAG, "onDestroy finished.");
     }
 
-    // --- Initialization ---
 
     private void initViews() {
         waveView = findViewById(R.id.waveView);
@@ -242,7 +239,6 @@ public class AudioRecordActivity extends AppCompatActivity {
         }
     }
 
-    // --- Service Connection ---
     private ServiceConnection serviceConnection = new ServiceConnection() {
         @Override
         public void onServiceConnected(ComponentName componentName, IBinder iBinder) {
@@ -274,7 +270,6 @@ public class AudioRecordActivity extends AppCompatActivity {
     };
 
 
-    // --- UI Update Logic ---
 
     private void startUiUpdates() {
         stopUiUpdates();
@@ -315,108 +310,49 @@ public class AudioRecordActivity extends AppCompatActivity {
 
         timerTextView.setText(formatElapsedTime(currentElapsedTime));
 
-        // --- Visibility Control ---
         if (sessionRunning) {
             btnStart.setVisibility(View.GONE);
             btnPauseResume.setVisibility(View.VISIBLE);
             btnStop.setVisibility(View.VISIBLE);
         } else {
-            // Not running (Ready or Service disconnected)
             btnStart.setVisibility(View.VISIBLE);
-            btnPauseResume.setVisibility(View.GONE); // Hide when not running
-            btnStop.setVisibility(View.GONE);      // Hide when not running
+            btnPauseResume.setVisibility(View.GONE);
+            btnStop.setVisibility(View.GONE);
         }
 
-        // --- Enable/Disable Control ---
         btnStart.setEnabled(!sessionRunning && serviceBound && hasPermission);
-        btnPauseResume.setEnabled(sessionRunning); // Visibility handles the initial state
-        btnStop.setEnabled(sessionRunning);        // Visibility handles the initial state
-        btnAddNote.setEnabled(sessionRunning);     // Can add notes if running or paused
+        btnPauseResume.setEnabled(sessionRunning);
+        btnStop.setEnabled(sessionRunning);
+        btnAddNote.setEnabled(sessionRunning);
 
-        // --- Button Text/Icon & Indicator ---
         if (sessionRunning) {
             if (sessionPaused) {
                 btnPauseResume.setText(R.string.button_resume);
-                btnPauseResume.setIconResource(R.drawable.ic_play); // Ensure you have this drawable
+                btnPauseResume.setIconResource(R.drawable.ic_play);
                 pauseRecordingIndicator();
             } else {
                 btnPauseResume.setText(R.string.button_pause);
                 btnPauseResume.setIconResource(R.drawable.baseline_paused_24);
-                resumeRecordingIndicator(); // This handles text/color too via startRecordingIndicator
+                resumeRecordingIndicator();
             }
-        } else { // Not running
-            // Reset pause/resume button appearance for when it becomes visible again
+        } else {
             btnPauseResume.setText(R.string.button_pause);
             btnPauseResume.setIconResource(R.drawable.baseline_paused_24);
-            stopRecordingIndicator(); // Show ready indicator
+            stopRecordingIndicator();
             waveView.resetWaveform();
-            // Ensure timer is 00:00 when stopped and reset
             if (currentElapsedTime == 0) timerTextView.setText(formatElapsedTime(0));
         }
 
-        // --- Status Text ---
         if (!serviceBound) {
             recordingStatusText.setText(R.string.status_service_connecting);
             recordingStatusText.setTextColor(themedTextColorSecondary);
-            stopRecordingIndicator(); // Ensure indicator is off
+            stopRecordingIndicator();
         } else if (!sessionRunning) {
             recordingStatusText.setText(R.string.status_ready_to_record);
             recordingStatusText.setTextColor(themedTextColorSecondary);
-            stopRecordingIndicator(); // Ensure indicator is off
+            stopRecordingIndicator();
         }
-        // Note: The recording/paused status text is handled within the indicator methods
     }
-
-//    private void updateUiBasedOnServiceState() {
-//        boolean sessionRunning = false;
-//        boolean sessionPaused = false;
-//        long currentElapsedTime = 0;
-//
-//        if (isBound && recordingService != null) {
-//            sessionRunning = recordingService.isRecording();
-//            sessionPaused = recordingService.isPaused();
-//            currentElapsedTime = recordingService.getElapsedTimeMillis();
-//        }
-//
-//        timerTextView.setText(formatElapsedTime(currentElapsedTime));
-//
-//        boolean canStart = !sessionRunning && isBound && (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED);
-//        btnStart.setEnabled(canStart);
-//        btnPauseResume.setEnabled(sessionRunning);
-//        btnStop.setEnabled(sessionRunning);
-//        btnAddNote.setEnabled(sessionRunning);
-//
-//        if (sessionRunning) {
-//            if (sessionPaused) {
-//                btnPauseResume.setText(R.string.button_resume);
-//                btnPauseResume.setIconResource(R.drawable.ic_play);
-//                pauseRecordingIndicator();
-//            } else {
-//                btnPauseResume.setText(R.string.button_pause);
-//                btnPauseResume.setIconResource(R.drawable.baseline_paused_24);
-//                resumeRecordingIndicator();
-//            }
-//        } else { // Not running (Ready or Disconnected)
-//            btnPauseResume.setText(R.string.button_pause);
-//            btnPauseResume.setIconResource(R.drawable.baseline_paused_24);
-//            stopRecordingIndicator(); // Show ready indicator
-//            waveView.resetWaveform();
-//            // Ensure timer is 00:00 when not running
-//            if (currentElapsedTime == 0) timerTextView.setText(formatElapsedTime(0));
-//        }
-//
-//        // Update Status Text (Handle disconnected case)
-//        if (!isBound) {
-//            recordingStatusText.setText(R.string.status_service_connecting);
-//            recordingStatusText.setTextColor(themedTextColorSecondary);
-//        } else if (!sessionRunning) {
-//            recordingStatusText.setText(R.string.status_ready_to_record);
-//            recordingStatusText.setTextColor(themedTextColorSecondary);
-//        }
-//    }
-
-
-    // --- Recording Control Logic ---
 
     private void setupButtonListeners() {
         btnStart.setOnClickListener(v -> attemptStartRecording());
@@ -434,15 +370,13 @@ public class AudioRecordActivity extends AppCompatActivity {
             Log.w(TAG, "Start attempt ignored: Service is already recording.");
             return;
         }
-        // Check permission before showing consent
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            showConsentDialog(); // -> startActualRecording on positive
+            showConsentDialog();
         } else {
             checkAudioPermission();
         }
     }
 
-    // Called after consent granted
     private void startActualRecording() {
         if (!isBound || recordingService == null) {
             Log.e(TAG, "Cannot start recording, service not bound.");
@@ -475,7 +409,7 @@ public class AudioRecordActivity extends AppCompatActivity {
     private void confirmStopRecording() {
         if (!isBound || recordingService == null || !recordingService.isRecording()) return;
         stopUiUpdates();
-        showStopConfirmationDialog(); // -> stopActualRecordingAndProceed on positive
+        showStopConfirmationDialog();
     }
 
 
@@ -535,13 +469,12 @@ public class AudioRecordActivity extends AppCompatActivity {
                 .setMessage(R.string.dialog_message_cancel_recording)
                 .setPositiveButton(R.string.button_yes_cancel, (dialog, which) -> {
                     cancelRecordingAndCleanup(); // Stop service, delete file
-                    // No need to disable callback, finish will trigger onDestroy
-                    finish(); // Finish the activity
+                    finish();
                 })
                 .setNegativeButton(R.string.button_no_keep_recording, (dialog, which) -> {
-                    startUiUpdates(); // Resume UI polling if they don't cancel
+                    startUiUpdates();
                 })
-                .setOnCancelListener(dialog -> startUiUpdates()) // Also resume if dialog dismissed
+                .setOnCancelListener(dialog -> startUiUpdates())
                 .show();
     }
 
@@ -560,7 +493,6 @@ public class AudioRecordActivity extends AppCompatActivity {
                 });
             }
         }
-        // UI state doesn't matter as we are finishing
     }
 
 
@@ -573,7 +505,6 @@ public class AudioRecordActivity extends AppCompatActivity {
                     new String[]{Manifest.permission.RECORD_AUDIO},
                     REQUEST_RECORD_AUDIO_PERMISSION);
         } else {
-            // Permission exists, update UI state (might enable Start button)
             updateUiBasedOnServiceState();
         }
     }
@@ -584,17 +515,15 @@ public class AudioRecordActivity extends AppCompatActivity {
         if (requestCode == REQUEST_RECORD_AUDIO_PERMISSION) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 Log.i(TAG, "RECORD_AUDIO permission granted.");
-                updateUiBasedOnServiceState(); // Update UI (may enable Start)
+                updateUiBasedOnServiceState();
             } else {
                 Log.w(TAG, "RECORD_AUDIO permission denied.");
                 Toast.makeText(this, R.string.toast_permission_denied, Toast.LENGTH_LONG).show();
-                updateUiBasedOnServiceState(); // Update UI (Start should be disabled)
-                // Consider showing a rationale dialog if permission is permanently denied
+                updateUiBasedOnServiceState();
             }
         }
     }
 
-    // --- Dialogs (Consent, Stop Confirmation, Error) ---
 
     private void showConsentDialog() {
         new AlertDialog.Builder(this)
@@ -635,7 +564,6 @@ public class AudioRecordActivity extends AppCompatActivity {
         });
     }
 
-    // --- Navigation ---
 
     private void goToSendActivity(String audioFilePath) {
         Log.d(TAG, "Navigating to SendActivity with file: " + audioFilePath);
@@ -643,16 +571,10 @@ public class AudioRecordActivity extends AppCompatActivity {
         Intent intent = new Intent(this, SendActivity.class);
         intent.putExtra("recordingData", recordingData);
         startActivity(intent);
-        finish(); // Close this activity after starting the next one
+        finish();
     }
 
-    // --- Note Dialogs (Add/Edit) ---
-    // (Keep the showAddNoteDialog and showEditNoteDialog implementations from the previous response)
-    // Ensure they check `isBound` and `recordingService` before accessing `recordingService.getElapsedTimeMillis()` etc.
-    // Use `recordingService.getElapsedTimeMillis()` instead of activity-local timers for timestamps.
-
     private void showAddNoteDialog() {
-        // Check if session is active (running or paused)
         if (!isBound || recordingService == null || !recordingService.isRecording()) {
             Toast.makeText(this, "Cannot add note - no active session.", Toast.LENGTH_SHORT).show();
             return;
@@ -661,7 +583,6 @@ public class AudioRecordActivity extends AppCompatActivity {
         View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_add_note, null);
         EditText etNote = dialogView.findViewById(R.id.etNote);
         CheckBox cbTimestamp = dialogView.findViewById(R.id.cbTimestamp);
-        // Default timestamp checked only if *actively* recording (not paused)
         cbTimestamp.setChecked(!recordingService.isPaused());
 
         new AlertDialog.Builder(this)
@@ -673,7 +594,6 @@ public class AudioRecordActivity extends AppCompatActivity {
                         String title;
                         String timestampStr = "";
                         if (cbTimestamp.isChecked()) {
-                            // Get current elapsed time from service
                             long currentElapsedMillis = recordingService.getElapsedTimeMillis();
                             timestampStr = formatElapsedTime(currentElapsedMillis);
                             title = getString(R.string.note_title_timestamped, timestampStr);
@@ -697,7 +617,7 @@ public class AudioRecordActivity extends AppCompatActivity {
                 break;
             }
         }
-        if (currentAdapterPosition == -1) { return; /* Error handled previously */ }
+        if (currentAdapterPosition == -1) { return; }
         final int adapterPos = currentAdapterPosition;
 
         View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_add_note, null);
@@ -729,23 +649,17 @@ public class AudioRecordActivity extends AppCompatActivity {
     }
 
 
-    // --- Recording Indicator Logic ---
-    // (Keep startRecordingIndicator, pauseRecordingIndicator, resumeRecordingIndicator, stopRecordingIndicator methods
-    // exactly as they were in the previous response, they handle the visual state correctly)
 
-
-    // Ensure startRecordingIndicator sets the text and color
     private void startRecordingIndicator() {
         recordingIndicator.setVisibility(View.VISIBLE);
-        recordingStatusText.setText(R.string.status_recording); // Make sure this line is here
-        recordingStatusText.setTextColor(Color.RED);             // And this one
+        recordingStatusText.setText(R.string.status_recording);
+        recordingStatusText.setTextColor(Color.RED);
 
         if (blinkRunnable == null) {
             blinkRunnable = new Runnable() {
                 private boolean isVisible = true;
                 @Override
                 public void run() {
-                    // Check if still recording and not paused before blinking
                     if (isBound && recordingService != null && recordingService.isRecording() && !recordingService.isPaused()) {
                         isVisible = !isVisible;
                         recordingIndicator.setAlpha(isVisible ? 1.0f : 0.3f);
@@ -763,42 +677,21 @@ public class AudioRecordActivity extends AppCompatActivity {
         blinkHandler.post(blinkRunnable); // Start blinking
     }
 
-//    private void startRecordingIndicator() {
-//        recordingIndicator.setVisibility(View.VISIBLE);
-//        recordingStatusText.setText(R.string.status_recording);
-//        recordingStatusText.setTextColor(Color.RED);
-//
-//        if (blinkRunnable == null) {
-//            blinkRunnable = new Runnable() {
-//                private boolean isVisible = true;
-//                @Override
-//                public void run() {
-//                    isVisible = !isVisible;
-//                    recordingIndicator.setAlpha(isVisible ? 1.0f : 0.3f);
-//                    blinkHandler.postDelayed(this, 500);
-//                }
-//            };
-//        }
-//        blinkHandler.removeCallbacks(blinkRunnable);
-//        blinkHandler.post(blinkRunnable);
-//    }
-
     private void pauseRecordingIndicator() {
         blinkHandler.removeCallbacks(blinkRunnable);
         recordingIndicator.setAlpha(1.0f);
         recordingIndicator.setVisibility(View.VISIBLE);
         recordingStatusText.setText(R.string.status_paused);
-        recordingStatusText.setTextColor(Color.parseColor("#FFA000")); // Orange
+        recordingStatusText.setTextColor(Color.parseColor("#FFA000"));
     }
 
     private void resumeRecordingIndicator() {
-        startRecordingIndicator(); // Restart blinking, text/color handled here
+        startRecordingIndicator();
     }
 
     private void stopRecordingIndicator() {
         blinkHandler.removeCallbacks(blinkRunnable);
         recordingIndicator.setVisibility(View.INVISIBLE);
-        // Status text is set in updateUiBasedOnServiceState
     }
 
 
@@ -806,7 +699,6 @@ public class AudioRecordActivity extends AppCompatActivity {
     private String formatElapsedTime(long elapsedMillis) {
         long seconds = (elapsedMillis / 1000) % 60;
         long minutes = (elapsedMillis / (1000 * 60)) % 60;
-        // Add hours if necessary: long hours = ...
         return String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds);
     }
 }

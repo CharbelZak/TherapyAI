@@ -1,56 +1,69 @@
 package com.example.therapyai.ui.search;
 
-
+import android.content.Context;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.view.LayoutInflater;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.LinearSmoothScroller;
 import androidx.recyclerview.widget.RecyclerView;
-import android.util.Log;
-import android.view.LayoutInflater;
-import android.view.View;
-import android.view.ViewGroup;
 
-import com.example.therapyai.R; // Import R
+import com.example.therapyai.R;
+import com.example.therapyai.data.local.models.TranscriptEntry;
 import com.example.therapyai.ui.adapters.FinalTranscriptAdapter;
 import com.example.therapyai.ui.viewmodels.SessionViewModel;
-import com.github.mikephil.charting.charts.BarChart; // Include chart here too
-// Import chart setup classes if needed (reuse logic from Overview)
-import com.example.therapyai.data.local.models.TranscriptEntry;
-import com.github.mikephil.charting.components.XAxis;
-import com.github.mikephil.charting.data.BarData;
-import com.github.mikephil.charting.data.BarDataSet;
-import com.github.mikephil.charting.data.BarEntry;
-import com.github.mikephil.charting.formatter.ValueFormatter;
-import com.github.mikephil.charting.interfaces.datasets.IBarDataSet;
-import com.github.mikephil.charting.listener.OnChartValueSelectedListener;
+import com.example.therapyai.util.SentimentChartHelper;
+import com.github.mikephil.charting.charts.BarChart;
+import com.github.mikephil.charting.components.YAxis;
+import com.github.mikephil.charting.data.Entry;
 import com.github.mikephil.charting.highlight.Highlight;
-import android.graphics.Color;
-import com.github.mikephil.charting.listener.OnChartGestureListener; // For scrolling sync
 import com.github.mikephil.charting.listener.ChartTouchListener;
-import android.view.MotionEvent;
-
+import com.github.mikephil.charting.listener.OnChartGestureListener;
+import com.github.mikephil.charting.listener.OnChartValueSelectedListener;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 
 public class SessionTranscriptFragment extends Fragment {
 
     private static final String TAG = "SessionTranscriptFrag";
-
+    private static final float TRANSCRIPT_VISIBLE_GROUPS = 6f;
     private SessionViewModel sessionViewModel;
     private RecyclerView rvTranscript;
     private FinalTranscriptAdapter transcriptAdapter;
-    private BarChart barChartTranscript; // Chart specific to this fragment
+    private BarChart barChartTranscript;
     private LinearLayoutManager layoutManager;
+    private Context mContext;
+    private LinearSmoothScroller smoothScroller;
 
-    private boolean isChartScrolling = false; // Flags to prevent scroll loops
-    private boolean isListScrolling = false;
+    private final Handler scrollSyncHandler = new Handler(Looper.getMainLooper());
+    private boolean isProgrammaticScroll = false;
+    private static final int SCROLL_SYNC_DEBOUNCE_MS = 5;
 
+    private Runnable syncChartRunnable = null;
+    private Runnable syncListRunnable = null;
+
+
+    @Override
+    public void onAttach(@NonNull Context context) {
+        super.onAttach(context);
+        mContext = context;
+        smoothScroller = new LinearSmoothScroller(mContext) {
+            @Override protected int getVerticalSnapPreference() {
+                return LinearSmoothScroller.SNAP_TO_START;
+            }
+        };
+    }
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -61,166 +74,115 @@ public class SessionTranscriptFragment extends Fragment {
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
-        View view = inflater.inflate(R.layout.fragment_session_transcript, container, false); // Create this layout
-
+        View view = inflater.inflate(R.layout.fragment_session_transcript, container, false);
         rvTranscript = view.findViewById(R.id.rvTranscript);
-        barChartTranscript = view.findViewById(R.id.barChartTranscript); // Use ID from this fragment's layout
-
-        setupRecyclerView();
-        setupChart(); // Setup chart appearance and basic listeners
-
+        barChartTranscript = view.findViewById(R.id.barChartTranscript);
         return view;
     }
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        setupRecyclerView();
+        setupChart();
         observeViewModel();
     }
 
     private void setupRecyclerView() {
-        transcriptAdapter = new FinalTranscriptAdapter(requireContext(), null); //
-        layoutManager = new LinearLayoutManager(requireContext());
+        if (mContext == null) return;
+        transcriptAdapter = new FinalTranscriptAdapter(mContext, null);
+        layoutManager = new LinearLayoutManager(mContext);
         rvTranscript.setLayoutManager(layoutManager);
         rvTranscript.setAdapter(transcriptAdapter);
+        rvTranscript.setItemAnimator(null);
 
-        // Listener for RecyclerView scroll to potentially update chart position
+
         rvTranscript.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
                 super.onScrolled(recyclerView, dx, dy);
-                if (isListScrolling) { // Only react if scroll initiated by user list drag
-                    int firstVisibleItemPosition = layoutManager.findFirstVisibleItemPosition();
-                    // Update chart view based on the visible list item index
-                    if (firstVisibleItemPosition != RecyclerView.NO_POSITION) {
-                        // Center chart view around this index
-                        float chartX = firstVisibleItemPosition + barChartTranscript.getVisibleXRange() / 2f; // Center view
-                        // barChartTranscript.centerViewTo(chartX, 0f, YAxis.AxisDependency.LEFT);
-                        // Or just move the start:
-                        barChartTranscript.moveViewToX(firstVisibleItemPosition);
-                        Log.d(TAG, "List scrolled, moving chart view to X: " + firstVisibleItemPosition);
-                    }
-                }
-            }
-            @Override
-            public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
-                super.onScrollStateChanged(recyclerView, newState);
-                if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
-                    isListScrolling = true; // User started dragging the list
-                    isChartScrolling = false; // Reset chart flag
-                } else if (newState == RecyclerView.SCROLL_STATE_IDLE) {
-                    isListScrolling = false; // User stopped dragging
+                if (!isProgrammaticScroll && transcriptAdapter.getItemCount() > 0) {
+                    syncChartToRecyclerViewScroll();
                 }
             }
         });
     }
 
+
     private void setupChart() {
-        // --- Basic Appearance (similar to Overview) ---
-        barChartTranscript.getDescription().setEnabled(false);
-        barChartTranscript.setDrawGridBackground(false);
-        barChartTranscript.setDrawValueAboveBar(false);
-        barChartTranscript.getLegend().setEnabled(false); // Hide legend here, takes up space
-        barChartTranscript.setHighlightFullBarEnabled(true);
+        if (mContext == null) {
+            Log.e(TAG, "Context is null during setupChart!");
+            return;
+        }
+        SentimentChartHelper.setupSentimentBarChart(barChartTranscript, mContext, true, false, false);
 
-
-        // --- Axes Configuration ---
-        XAxis xAxis = barChartTranscript.getXAxis();
-        xAxis.setPosition(XAxis.XAxisPosition.BOTTOM);
-        xAxis.setDrawGridLines(false);
-        xAxis.setGranularity(1f);
-        // Simpler X-axis labels for this view, maybe just indices or hide them
-        xAxis.setDrawLabels(true); // Keep labels for reference maybe
-        xAxis.setValueFormatter(new ValueFormatter() {
-            @Override
-            public String getFormattedValue(float value) {
-                return String.valueOf((int) value); // Show index
-            }
-        });
-
-
-        barChartTranscript.getAxisLeft().setAxisMinimum(0f);
-        barChartTranscript.getAxisLeft().setAxisMaximum(1f);
-        barChartTranscript.getAxisLeft().setDrawLabels(false); // Hide Y-axis labels to save space
-        barChartTranscript.getAxisLeft().setDrawGridLines(false);
-        barChartTranscript.getAxisRight().setEnabled(false);
-
-        // --- Interaction and Scrolling Sync ---
-        barChartTranscript.setScaleYEnabled(false); // Disable Y scaling, only scroll X
-        barChartTranscript.setDragEnabled(true);
-        barChartTranscript.setScaleEnabled(true); // Allow X scaling/zoom
-        barChartTranscript.setPinchZoom(true);
-
-
-        // Listener for bar clicks -> scroll list
         barChartTranscript.setOnChartValueSelectedListener(new OnChartValueSelectedListener() {
             @Override
-            public void onValueSelected(com.github.mikephil.charting.data.Entry e, Highlight h) {
+            public void onValueSelected(Entry e, Highlight h) {
                 int index = (int) e.getX();
-                Log.d(TAG, "Chart bar selected at index: " + index + ", scrolling list.");
-                // Scroll RecyclerView to this position
-                scrollToTranscriptIndex(index);
-                // Update ViewModel position if needed for other listeners
-                // sessionViewModel.setTranscriptScrollPosition(index);
+                Log.d(TAG, "Transcript chart bar selected at index: " + index);
+                cancelScrollSync(); // Stop any pending syncs when user clicks
+                isProgrammaticScroll = true;
+                sessionViewModel.requestHighlight(index);
             }
-            @Override
-            public void onNothingSelected() {}
+            @Override public void onNothingSelected() {}
         });
 
-        // Listener for chart scroll/drag -> potentially update list (less common use case)
         barChartTranscript.setOnChartGestureListener(new OnChartGestureListener() {
+            private boolean wasDragged = false;
+
             @Override public void onChartGestureStart(MotionEvent me, ChartTouchListener.ChartGesture lastPerformedGesture) {
-                if (lastPerformedGesture == ChartTouchListener.ChartGesture.DRAG) {
-                    isChartScrolling = true; // User started dragging chart
-                    isListScrolling = false; // Reset list flag
+                if (lastPerformedGesture == ChartTouchListener.ChartGesture.DRAG ||
+                        lastPerformedGesture == ChartTouchListener.ChartGesture.FLING ) {
+                    Log.v(TAG,"ChartGesture: START " + lastPerformedGesture);
+                    wasDragged = true;
+                    cancelScrollSync();
+                } else {
+                    wasDragged = false;
                 }
             }
+
             @Override public void onChartGestureEnd(MotionEvent me, ChartTouchListener.ChartGesture lastPerformedGesture) {
-                if (lastPerformedGesture == ChartTouchListener.ChartGesture.DRAG) {
-                    isChartScrolling = false; // User stopped dragging chart
+                if (wasDragged) {
+                    Log.v(TAG, "ChartGesture: END " + lastPerformedGesture);
+                    wasDragged = false;
+                    isProgrammaticScroll = false;
                 }
             }
-            @Override public void onChartLongPressed(MotionEvent me) {}
-            @Override public void onChartDoubleTapped(MotionEvent me) {}
+            @Override public void onChartTranslate(MotionEvent me, float dX, float dY) {
+                if (wasDragged && barChartTranscript.getData() != null) {
+                    syncRecyclerViewToChartScroll(false);
+                }
+            }
+
+            @Override public void onChartFling(MotionEvent me1, MotionEvent me2, float velocityX, float velocityY) {
+                if (wasDragged && barChartTranscript.getData() != null) {
+                    if (syncListRunnable != null) {
+                        scrollSyncHandler.removeCallbacks(syncListRunnable);
+                    }
+                    syncListRunnable = () -> {
+                        syncRecyclerViewToChartScroll(false);
+                        syncListRunnable = null;
+                    };
+                    scrollSyncHandler.postDelayed(syncListRunnable, SCROLL_SYNC_DEBOUNCE_MS / 2);
+                }
+            }
+
+            @Override public void onChartLongPressed(MotionEvent me) { wasDragged = false; }
+            @Override public void onChartDoubleTapped(MotionEvent me) { wasDragged = false; }
+            @Override public void onChartScale(MotionEvent me, float scaleX, float scaleY) { wasDragged = false; }
             @Override public void onChartSingleTapped(MotionEvent me) {
-                // Handle single tap like value selected if needed
+                wasDragged = false;
                 Highlight h = barChartTranscript.getHighlightByTouchPoint(me.getX(), me.getY());
                 if (h != null) {
                     int index = (int) h.getX();
-                    scrollToTranscriptIndex(index);
-                }
-            }
-            @Override public void onChartFling(MotionEvent me1, MotionEvent me2, float velocityX, float velocityY) {}
-            @Override public void onChartScale(MotionEvent me, float scaleX, float scaleY) {}
-
-            @Override public void onChartTranslate(MotionEvent me, float dX, float dY) {
-                // This is called during drag
-                if (isChartScrolling) {
-                    // Update list based on the *center* of the visible chart range
-                    float lowestVisibleX = barChartTranscript.getLowestVisibleX();
-                    float highestVisibleX = barChartTranscript.getHighestVisibleX();
-                    int centerIndex = (int) ((lowestVisibleX + highestVisibleX) / 2f);
-
-                    // Smooth scroll list to center index (or just regular scroll)
-                    scrollToTranscriptIndex(centerIndex);
-                    Log.d(TAG, "Chart translated, scrolling list to index: " + centerIndex);
+                    Log.d(TAG, "Transcript chart single tapped at index: " + index);
+                    cancelScrollSync();
+                    isProgrammaticScroll = true;
+                    sessionViewModel.requestHighlight(index);
                 }
             }
         });
-    }
-
-    // Helper method to scroll RecyclerView
-    private void scrollToTranscriptIndex(int index) {
-        if (layoutManager != null && index >= 0 && index < transcriptAdapter.getItemCount()) {
-            // Prevent triggering the list's scroll listener reacting back to the chart
-            isListScrolling = false;
-            // isChartScrolling = false; // Might need this depending on interaction flow
-
-            // layoutManager.scrollToPosition(index); // Jumps directly
-            layoutManager.scrollToPositionWithOffset(index, 20); // Scrolls with some offset from top
-            // Or use smoothScrollToPosition for animation
-            // rvTranscript.smoothScrollToPosition(index);
-        }
     }
 
 
@@ -228,100 +190,183 @@ public class SessionTranscriptFragment extends Fragment {
         sessionViewModel.getSessionDetail().observe(getViewLifecycleOwner(), sessionDetail -> {
             if (sessionDetail != null && sessionDetail.getTranscriptEntries() != null) {
                 Log.d(TAG, "Updating transcript UI with " + sessionDetail.getTranscriptEntries().size() + " entries.");
-                transcriptAdapter.setData(sessionDetail.getTranscriptEntries(), sessionDetail.getTimedNotes());
-                updateChart(sessionDetail.getTranscriptEntries()); // Update chart data
+                List<TranscriptEntry> entries = sessionDetail.getTranscriptEntries();
+                // Store current scroll state before updating data
+                int firstVisible = layoutManager.findFirstVisibleItemPosition();
+                View firstView = layoutManager.findViewByPosition(firstVisible);
+                int topOffset = (firstView == null) ? 0 : (firstView.getTop() - rvTranscript.getPaddingTop());
+
+                transcriptAdapter.setData(entries, sessionDetail.getTimedNotes());
+
+                if(mContext != null) {
+                    SentimentChartHelper.updateSentimentBarChartData(barChartTranscript, entries, mContext);
+                }
+
+                if (firstVisible != RecyclerView.NO_POSITION && firstVisible < transcriptAdapter.getItemCount()) {
+                    layoutManager.scrollToPositionWithOffset(firstVisible, topOffset);
+                }
+
+
+                if (barChartTranscript != null && entries != null && !entries.isEmpty()) {
+                    barChartTranscript.post(() -> {
+                        if(barChartTranscript != null) {
+                            SentimentChartHelper.applyInitialZoom(barChartTranscript, TRANSCRIPT_VISIBLE_GROUPS);
+                        }
+                    });
+                } else if (barChartTranscript != null) {
+                    barChartTranscript.fitScreen();
+                }
             } else {
-                Log.d(TAG, "Transcript data is null or empty.");
-                transcriptAdapter.setData(new ArrayList<>(), new ArrayList<>()); // Clear list
-                barChartTranscript.clear(); // Clear chart
-                barChartTranscript.invalidate();
+                Log.d(TAG, "Transcript data is null or empty. Clearing UI and chart.");
+                transcriptAdapter.setData(new ArrayList<>(), new ArrayList<>());
+                if (mContext != null && barChartTranscript != null) {
+                    SentimentChartHelper.updateSentimentBarChartData(barChartTranscript, null, mContext);
+                    barChartTranscript.fitScreen();
+                }
             }
         });
 
-        // Observe scroll position changes triggered by Overview fragment or other sources
-        sessionViewModel.getTranscriptScrollPosition().observe(getViewLifecycleOwner(), index -> {
-            if (index != null) {
-                Log.d(TAG, "Scroll position update received: " + index + ". Scrolling list.");
-                scrollToTranscriptIndex(index);
-                // Optional: Highlight the corresponding bar in this chart?
-                // barChartTranscript.highlightValue(index, 0); // Highlight first dataset (e.g., negative) at index
+        sessionViewModel.getHighlightRequest().observe(getViewLifecycleOwner(), event -> {
+            Integer indexToHighlight = event.getContentIfNotHandled();
+            if (indexToHighlight != null && indexToHighlight >= 0) {
+                Log.d(TAG, "Highlight requested for index: " + indexToHighlight);
+
+                cancelScrollSync();
+                isProgrammaticScroll = true;
+
+                scrollToTranscriptIndex(indexToHighlight, true);
+
+                if (transcriptAdapter != null) {
+                    transcriptAdapter.setHighlightPosition(indexToHighlight);
+                }
+
+                if (barChartTranscript != null && barChartTranscript.getData() != null) {
+                    if (indexToHighlight < barChartTranscript.getBarData().getEntryCount()) {
+                        barChartTranscript.highlightValue(indexToHighlight, 0, false);
+                    } else {
+                        barChartTranscript.highlightValue(null);
+                    }
+                }
+
+                if (barChartTranscript != null && barChartTranscript.getData() != null && indexToHighlight < barChartTranscript.getBarData().getEntryCount()) {
+                    barChartTranscript.post(() -> { // Post to run after potential layout
+                        if (barChartTranscript != null) {
+                            barChartTranscript.centerViewToAnimated(indexToHighlight, 0f, YAxis.AxisDependency.LEFT, 500);
+                        }
+                    });
+                } else {
+                    isProgrammaticScroll = false;
+                }
             }
         });
     }
 
-    // Re-implement chart update logic (can be refactored into a shared Util class)
-    private void updateChart(List<TranscriptEntry> transcript) {
-        if (transcript == null || transcript.isEmpty()) {
-            barChartTranscript.clear();
-            barChartTranscript.invalidate();
+    /** Scrolls RecyclerView to the target index. Sets isProgrammaticScroll flag. */
+    private void scrollToTranscriptIndex(int index, boolean smooth) {
+        if (layoutManager == null || transcriptAdapter == null || index < 0 || index >= transcriptAdapter.getItemCount()) {
+            Log.w(TAG, "Cannot scroll list, invalid index or adapter/layoutManager null. Index: " + index);
+            isProgrammaticScroll = false; // Reset flag if scroll fails
+            return;
+        }
+        Log.v(TAG, "Scrolling list to index: " + index + ", Smooth: " + smooth + ", Programmatic: true");
+
+        isProgrammaticScroll = true; // Set flag before initiating scroll
+
+        if (index == 0) {
+            if (smooth) {
+                rvTranscript.smoothScrollToPosition(0);
+            } else {
+                rvTranscript.scrollToPosition(0);
+            }
+
+            barChartTranscript.post(() -> {
+                if (barChartTranscript != null) {
+                    barChartTranscript.moveViewToX(-0.25f);
+                    barChartTranscript.invalidate();
+                }
+            });
             return;
         }
 
-        ArrayList<BarEntry> positiveValues = new ArrayList<>();
-        ArrayList<BarEntry> neutralValues = new ArrayList<>();
-        ArrayList<BarEntry> negativeValues = new ArrayList<>();
-
-        for (int i = 0; i < transcript.size(); i++) {
-            TranscriptEntry entry = transcript.get(i);
-            if (entry.getSentimentScore() != null) {
-                positiveValues.add(new BarEntry(i, entry.getSentimentScore().getPositive()));
-                neutralValues.add(new BarEntry(i, entry.getSentimentScore().getNeutral()));
-                negativeValues.add(new BarEntry(i, entry.getSentimentScore().getNegative()));
-            } else {
-                positiveValues.add(new BarEntry(i, 0f));
-                neutralValues.add(new BarEntry(i, 0f));
-                negativeValues.add(new BarEntry(i, 0f));
-            }
+        if (smooth) {
+            smoothScroller.setTargetPosition(index);
+            layoutManager.startSmoothScroll(smoothScroller);
+        } else {
+            int offset = rvTranscript.getPaddingTop();
+            layoutManager.scrollToPositionWithOffset(index, offset);
+            scrollSyncHandler.postDelayed(() -> isProgrammaticScroll = false, 100);
         }
-
-        // Use existing BarData if possible, just update values? No, create new sets.
-        BarDataSet positiveSet = new BarDataSet(positiveValues, "Positive");
-        positiveSet.setColor(Color.parseColor("#4CAF50"));
-        positiveSet.setDrawValues(false);
-
-        BarDataSet neutralSet = new BarDataSet(neutralValues, "Neutral");
-        neutralSet.setColor(Color.parseColor("#9E9E9E"));
-        neutralSet.setDrawValues(false);
-
-        BarDataSet negativeSet = new BarDataSet(negativeValues, "Negative");
-        negativeSet.setColor(Color.parseColor("#F44336"));
-        negativeSet.setDrawValues(false);
-
-        ArrayList<IBarDataSet> dataSets = new ArrayList<>();
-        dataSets.add(negativeSet);
-        dataSets.add(neutralSet);
-        dataSets.add(positiveSet);
-
-        BarData data = new BarData(dataSets);
-
-        // --- Grouping (Same as Overview) ---
-        int groupCount = transcript.size();
-        float groupSpace = 0.1f;
-        float barSpace = 0.05f;
-        float barWidth = 0.25f;
-        data.setBarWidth(barWidth);
-
-        barChartTranscript.setData(data);
-        barChartTranscript.groupBars(0f, groupSpace, barSpace);
-
-        // Adjust X range
-        barChartTranscript.getXAxis().setAxisMinimum(-0.5f); // Start slightly before first bar group
-        barChartTranscript.getXAxis().setAxisMaximum(groupCount - 0.5f); // End slightly after last bar group
-
-
-        // Crucially, set the maximum scale factor to control zoom level
-        // Calculate max zoom based on desired minimum number of visible bars
-        float minVisibleBars = 5; // Allow zooming in until only 5 groups are visible
-        float maxScaleX = (float)groupCount / minVisibleBars;
-        barChartTranscript.getViewPortHandler().setMaximumScaleX(maxScaleX);
-
-        barChartTranscript.invalidate(); // Refresh chart
-
-        // Optional: Set initial visible range (e.g., show first 10-15 entries)
-        float initialVisibleRange = 15f;
-        barChartTranscript.setVisibleXRangeMaximum(initialVisibleRange);
-        barChartTranscript.moveViewToX(0); // Start at the beginning
     }
 
+    /** Moves the chart view horizontally based on the list's current visible items. (Debounced) */
+    private void syncChartToRecyclerViewScroll() {
+        if (barChartTranscript == null || layoutManager == null || transcriptAdapter == null || transcriptAdapter.getItemCount() == 0 || barChartTranscript.getData() == null) return;
+        int firstVisible = layoutManager.findFirstVisibleItemPosition();
+        int lastVisible = layoutManager.findLastVisibleItemPosition();
 
+        if (firstVisible != RecyclerView.NO_POSITION && lastVisible != RecyclerView.NO_POSITION) {
+            float centerIndex;
+
+            if (firstVisible == 0) {
+                View firstView = layoutManager.findViewByPosition(0);
+                if (firstView != null && firstView.getTop() >= rvTranscript.getPaddingTop() - 5) {
+                    centerIndex = -0.25f;
+                    Log.v(TAG, "At top of list, forcing chart to leftmost position");
+                } else {
+                    centerIndex = 0.25f;
+                }
+            } else {
+                centerIndex = firstVisible + (lastVisible - firstVisible) / 2.0f;
+            }
+
+            barChartTranscript.moveViewToAnimated(centerIndex, 0f, YAxis.AxisDependency.LEFT, 200);
+        }
+    }
+
+    /** Scrolls the RecyclerView based on the chart's current visible range. (Debounced) */
+    private void syncRecyclerViewToChartScroll(boolean smooth) {
+        if (rvTranscript == null || barChartTranscript == null || barChartTranscript.getData() == null || layoutManager == null) return;
+
+        float lowestVisibleX = barChartTranscript.getLowestVisibleX();
+        float highestVisibleX = barChartTranscript.getHighestVisibleX();
+        float centerIndexFloat = lowestVisibleX + (highestVisibleX - lowestVisibleX) / 2f;
+        int centerIndex = Math.round(centerIndexFloat);
+
+        int adapterCount = transcriptAdapter.getItemCount();
+        if (adapterCount > 0) {
+            centerIndex = Math.max(0, Math.min(centerIndex, adapterCount - 1));
+
+            Log.v(TAG, "SyncList: Chart scrolled (lowX:" + String.format("%.1f", lowestVisibleX) + ", highX:" + String.format("%.1f", highestVisibleX) + "), scrolling list to index: " + centerIndex + " (Smooth: "+smooth+")");
+
+            if (!isProgrammaticScroll) {
+                scrollToTranscriptIndex(centerIndex, smooth);
+            } else {
+            }
+        }
+    }
+
+    /** Cancels any pending scroll synchronization runnables. */
+    private void cancelScrollSync() {
+        if (syncChartRunnable != null) {
+            scrollSyncHandler.removeCallbacks(syncChartRunnable);
+            syncChartRunnable = null;
+        }
+        if (syncListRunnable != null) {
+            scrollSyncHandler.removeCallbacks(syncListRunnable);
+            syncListRunnable = null;
+        }
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        cancelScrollSync();
+    }
+
+    @Override
+    public void onDetach() {
+        super.onDetach();
+        mContext = null;
+        cancelScrollSync();
+    }
 }

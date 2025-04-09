@@ -30,7 +30,6 @@ public class SwipeCallback extends ItemTouchHelper.SimpleCallback {
         super(0, ItemTouchHelper.LEFT | ItemTouchHelper.RIGHT);
         this.adapter = adapter;
 
-        // Initialize colors and icons
         paint = new Paint();
         background = new ColorDrawable();
 //        deleteIconMargin = (int) context.getResources().getDimension(R.dimen.delete_icon_margin);
@@ -55,12 +54,9 @@ public class SwipeCallback extends ItemTouchHelper.SimpleCallback {
         int position = viewHolder.getAdapterPosition();
 
         if (direction == ItemTouchHelper.LEFT) {
-            // Delete action
             adapter.removeItem(position);
         } else if (direction == ItemTouchHelper.RIGHT) {
-            // Archive action
             adapter.removeItem(position);
-            // Implement your archive logic here
         }
     }
 
@@ -72,13 +68,12 @@ public class SwipeCallback extends ItemTouchHelper.SimpleCallback {
         View itemView = viewHolder.itemView;
         int itemHeight = itemView.getBottom() - itemView.getTop();
 
-        // Draw background color
-        if (dX > 0) { // Swiping right (archive)
-            background.setColor(Color.rgb(76, 175, 80)); // Green color
+        if (dX > 0) {
+            background.setColor(Color.rgb(76, 175, 80));
             background.setBounds(itemView.getLeft(), itemView.getTop(),
                     itemView.getLeft() + ((int) dX), itemView.getBottom());
-        } else if (dX < 0) { // Swiping left (delete)
-            background.setColor(Color.rgb(244, 67, 54)); // Red color
+        } else if (dX < 0) {
+            background.setColor(Color.rgb(244, 67, 54));
             background.setBounds(itemView.getRight() + ((int) dX), itemView.getTop(),
                     itemView.getRight(), itemView.getBottom());
         } else {
@@ -92,12 +87,12 @@ public class SwipeCallback extends ItemTouchHelper.SimpleCallback {
         int iconTop = itemView.getTop() + iconMargin;
         int iconBottom = iconTop + iconSize;
 
-        if (dX > 0) { // Drawing archive icon
+        if (dX > 0) {
             int iconLeft = itemView.getLeft() + iconMargin;
             int iconRight = itemView.getLeft() + iconMargin + iconSize;
             archiveIcon.setBounds(iconLeft, iconTop, iconRight, iconBottom);
             archiveIcon.draw(c);
-        } else if (dX < 0) { // Drawing delete icon
+        } else if (dX < 0) {
             int iconLeft = itemView.getRight() - iconMargin - iconSize;
             int iconRight = itemView.getRight() - iconMargin;
             deleteIcon.setBounds(iconLeft, iconTop, iconRight, iconBottom);

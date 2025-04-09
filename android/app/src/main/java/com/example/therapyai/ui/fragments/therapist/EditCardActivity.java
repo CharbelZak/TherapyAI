@@ -32,7 +32,6 @@ public class EditCardActivity extends AppCompatActivity {
         descEditText = findViewById(R.id.descEditText);
         updateButton = findViewById(R.id.updateButton);
 
-        // Get the title and description from the intent
         String title = getIntent().getStringExtra(EXTRA_TITLE);
         String description = getIntent().getStringExtra(EXTRA_DESCRIPTION);
 
@@ -44,7 +43,6 @@ public class EditCardActivity extends AppCompatActivity {
         }
 
 
-        // Get data from intent
         Intent intent = getIntent();
         if (intent != null) {
             String oldTitle = intent.getStringExtra("title");
@@ -59,13 +57,11 @@ public class EditCardActivity extends AppCompatActivity {
             String newTitle = titleEditText.getText().toString().trim();
             String newDesc = descEditText.getText().toString().trim();
 
-            // Don't update if title is empty
             if (newTitle.isEmpty()) {
                 titleEditText.setError("Title is required");
                 return;
             }
             AppDatabase db = TherapyAIApp.getInstance().getDb();
-            // Get the original card and update it
             CardItem updatedCard = db.cardDao().getCardByTitle(getIntent().getStringExtra("title"));
             if (updatedCard != null) {
                 updatedCard.setTitle(newTitle);
