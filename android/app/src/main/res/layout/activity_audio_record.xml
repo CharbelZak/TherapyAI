@@ -100,7 +100,9 @@
                 android:layout_weight="1"
                 android:text="@string/button_start"
                 android:layout_marginEnd="4dp"
-                app:icon="@drawable/baseline_mic_24" />
+                app:icon="@drawable/baseline_mic_24"
+                app:iconGravity="textStart"
+                />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnPauseResume"
@@ -112,7 +114,9 @@
                 android:enabled="false"
                 android:layout_marginStart="4dp"
                 android:layout_marginEnd="4dp"
-                app:icon="@drawable/baseline_paused_24" /> <!-- Change icon in code for Resume -->
+                app:icon="@drawable/baseline_paused_24"
+                app:iconGravity="textStart"
+                />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnStop"
@@ -123,7 +127,9 @@
                 android:text="@string/button_finish_session"
                 android:enabled="false"
                 android:layout_marginStart="4dp"
-                app:icon="@drawable/baseline_square_24" />
+                app:icon="@drawable/baseline_square_24"
+                app:iconGravity="textStart"
+                />
         </LinearLayout>
     </androidx.cardview.widget.CardView>
 
@@ -137,9 +143,10 @@
         android:text="@string/button_add_note"
         app:icon="@drawable/baseline_note_add_24"
         android:enabled="false"
+        app:iconGravity="textStart"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/controlButtonsCard" />
+        app:layout_constraintBottom_toBottomOf="parent" />
 
     <!-- Notes Section Label -->
     <TextView
@@ -151,7 +158,7 @@
         android:textStyle="bold"
         android:layout_marginTop="24dp"
         android:textColor="?android:attr/textColorPrimary"
-        app:layout_constraintTop_toBottomOf="@id/btnAddNote"
+        app:layout_constraintTop_toBottomOf="@id/controlButtonsCard"
         app:layout_constraintStart_toStartOf="parent" />
 
     <!-- Notes RecyclerView -->
@@ -161,7 +168,7 @@
         android:layout_height="0dp"
         android:layout_marginTop="8dp"
         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintBottom_toTopOf="@id/btnAddNote"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/notesLabel"

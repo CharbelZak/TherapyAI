@@ -35,14 +35,25 @@ import com.example.therapyai.ui.welcome.WelcomeActivity;
 
 public class BrowseFragment extends Fragment {
     private LocalStorageManager localStorageManager;
+    private SessionManager sessionManager;
 
     private LinearLayout inboxOption, accountOption, themeOption, aboutOption, notificationOption;
     private LinearLayout logOutButton, supportOption;
     private TextView themeSubtitleView;
     private TextView inboxBadgeView;
+    private SessionManager.UserType currentUserType;
 
     public BrowseFragment() {
     }
+
+    @Override
+    public void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        sessionManager = SessionManager.getInstance();
+        currentUserType = sessionManager.getUserType();
+        localStorageManager = LocalStorageManager.getInstance();
+    }
+
 
     @Nullable
     @Override
@@ -50,6 +61,7 @@ public class BrowseFragment extends Fragment {
         View view = inflater.inflate(R.layout.fragment_browse, container, false);
 
         initializeViews(view);
+        setupVisibilities();
         setupClickListeners();
 
         localStorageManager = LocalStorageManager.getInstance();
@@ -72,8 +84,21 @@ public class BrowseFragment extends Fragment {
         logOutButton = view.findViewById(R.id.logOutButton);
     }
 
+    private void setupVisibilities() {
+        if (currentUserType == SessionManager.UserType.THERAPIST) {
+            inboxOption.setVisibility(View.VISIBLE);
+        } else {
+            inboxOption.setVisibility(View.GONE);
+            inboxBadgeView.setVisibility(View.GONE);
+        }
+    }
+
     private void setupClickListeners() {
-        inboxOption.setOnClickListener(v -> navigateToActivity(InboxActivity.class));
+        // Only set inbox listener if the user is a therapist
+        if (currentUserType == SessionManager.UserType.THERAPIST) {
+            inboxOption.setOnClickListener(v -> navigateToActivity(InboxActivity.class));
+        }
+        // Other listeners remain the same
         accountOption.setOnClickListener(v -> navigateToActivity(AccountActivity.class));
         notificationOption.setOnClickListener(v -> navigateToActivity(NotificationSettingsActivity.class));
         aboutOption.setOnClickListener(v -> navigateToActivity(AboutActivity.class));
@@ -82,11 +107,12 @@ public class BrowseFragment extends Fragment {
         themeOption.setOnClickListener(this::showThemeMenu);
         logOutButton.setOnClickListener(v -> {
             Toast.makeText(getContext(), "Logging out...", Toast.LENGTH_SHORT).show();
-            SessionManager.getInstance().logout();
+            sessionManager.logout(); // Use the instance variable
 
             Intent welcomeIntent = new Intent(requireContext(), WelcomeActivity.class);
+            // Clear task and start new prevents user from going back to MainActivity after logout
+            welcomeIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             startActivity(welcomeIntent);
-            requireActivity().finish();
         });
     }
 
@@ -149,12 +175,16 @@ public class BrowseFragment extends Fragment {
         if (activity != null && activity.getSupportActionBar() != null) {
             activity.getSupportActionBar().setTitle("Browse");
         }
-        updateInboxBadgeCount();
+        if (currentUserType == SessionManager.UserType.THERAPIST) {
+            updateInboxBadgeCount();
+        } else {
+            inboxBadgeView.setVisibility(View.GONE);
+        }
     }
 
     private void updateInboxBadgeCount() {
         ProcessedDataRepository.getInstance().getPendingCount().observe(getViewLifecycleOwner(), count -> {
-            if (count > 0) {
+            if (count != null && count > 0) {
                 inboxBadgeView.setVisibility(View.VISIBLE);
                 inboxBadgeView.setText(String.valueOf(count));
             } else {

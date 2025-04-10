@@ -68,6 +68,7 @@ public class SendActivity extends AppCompatActivity {
         initializeViews();
         setupRecyclerView();
         setupButtonListeners();
+        updateSummaryButtonState();
         setupBackPressHandler();
     }
 
@@ -98,14 +99,36 @@ public class SendActivity extends AppCompatActivity {
     }
 
     private void handleAddOrEditSummary() {
-        Optional<NoteCard> existingSummary = noteCards.stream()
-                .filter(card -> "Summary".equals(card.getTitle()))
-                .findFirst();
+        Optional<NoteCard> existingSummary = findSummaryNote();
 
         if (existingSummary.isPresent()) {
             showEditNoteDialog(existingSummary.get());
         } else {
-            showAddNoteDialog(true);
+            if (!hasSummaryNote()) {
+                showAddNoteDialog(true);
+            } else {
+                Log.w(TAG, "Attempted to add a summary when one already exists.");
+                findSummaryNote().ifPresent(this::showEditNoteDialog);
+            }
+        }
+    }
+
+    private boolean hasSummaryNote() {
+        return noteCards.stream().anyMatch(card -> "Summary".equals(card.getTitle()));
+    }
+    private Optional<NoteCard> findSummaryNote() {
+        return noteCards.stream()
+                .filter(card -> "Summary".equals(card.getTitle()))
+                .findFirst();
+    }
+
+    private void updateSummaryButtonState() {
+        if (btnAddSummary == null) return; // Guard against null views
+
+        if (hasSummaryNote()) {
+            btnAddSummary.setText(getString(R.string.button_edit_summary));
+        } else {
+            btnAddSummary.setText(getString(R.string.button_add_summary));
         }
     }
 
@@ -123,15 +146,26 @@ public class SendActivity extends AppCompatActivity {
                 .setPositiveButton(R.string.button_save, (dialogInterface, i) -> {
                     String noteText = etNote.getText().toString().trim();
                     if (!noteText.isEmpty()) {
-                        String title = isSummary ? "Summary" : getString(R.string.note_title_generic, noteCards.size() + 1);
-                        noteCards.add(new NoteCard(title, "", noteText, noteCards.size())); // No timestamp here
+                        String title = isSummary ? "Summary" : getString(R.string.note_title_generic, getNextGenericNoteIndex());
+                        noteCards.add(new NoteCard(title, "", noteText, noteCards.size()));
                         noteCardAdapter.notifyItemInserted(noteCards.size() - 1);
                         cardRecyclerView.scrollToPosition(noteCards.size() - 1);
+                        if (isSummary) {
+                            updateSummaryButtonState();
+                        }
                     }
                 })
                 .setNegativeButton(R.string.button_cancel, null)
                 .show();
     }
+
+    private int getNextGenericNoteIndex() {
+        long genericNoteCount = noteCards.stream()
+                .filter(n -> n.getTitle() != null && !n.getTitle().equals("Summary"))
+                .count();
+        return (int) genericNoteCount + 1;
+    }
+
 
     private void showEditNoteDialog(NoteCard noteCardToEdit) {
         int currentAdapterPosition = noteCards.indexOf(noteCardToEdit);
@@ -171,6 +205,9 @@ public class SendActivity extends AppCompatActivity {
             }
             noteCardAdapter.notifyItemRemoved(adapterPos);
             noteCardAdapter.notifyItemRangeChanged(adapterPos, noteCards.size() - adapterPos);
+            if (isSummary) {
+                updateSummaryButtonState();
+            }
         });
 
         builder.show();

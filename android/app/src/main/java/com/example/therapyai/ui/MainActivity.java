@@ -76,18 +76,22 @@ public class MainActivity extends BaseSignedActivity {
         Toolbar toolbar = findViewById(R.id.mainToolbar);
         setSupportActionBar(toolbar);
 
-        inboxBadge = bottomNavigation.getOrCreateBadge(R.id.nav_browse);
-        inboxBadge.setBackgroundColor(getResources().getColor(R.color.m3_error_light));
-        inboxBadge.setVisible(false);
+        if (currentType == SessionManager.UserType.THERAPIST) {
+            inboxBadge = bottomNavigation.getOrCreateBadge(R.id.nav_browse);
+            inboxBadge.setBackgroundColor(getResources().getColor(R.color.m3_error_light));
+            inboxBadge.setVisible(false);
 
-        ProcessedDataRepository.getInstance().getPendingCount().observe(this, count -> {
-            if (count > 0) {
-                inboxBadge.setVisible(true);
-                inboxBadge.setNumber(count);
-            } else {
-                inboxBadge.setVisible(false);
-            }
-        });
+            ProcessedDataRepository.getInstance().getPendingCount().observe(this, count -> {
+                if (inboxBadge != null) {
+                    if (count != null && count > 0) {
+                        inboxBadge.setVisible(true);
+                        inboxBadge.setNumber(count);
+                    } else {
+                        inboxBadge.setVisible(false);
+                    }
+                }
+            });
+        }
 
         if (savedInstanceState == null) {
             bottomNavigation.setSelectedItemId(R.id.nav_session);

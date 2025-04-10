@@ -47,6 +47,7 @@
     <!-- activity_send.xml -->
     <string name="header_review_session_notes">Review Session Notes</string>
     <string name="button_add_summary">Add Summary</string>
+    <string name="button_edit_summary">Edit Summary</string>
     <string name="button_delete_session">Delete</string>
     <string name="button_submit_session">Submit</string>
 
@@ -190,6 +191,9 @@
     <string name="header_sessions">Sessions</string>
     <string name="no_profiles_found">No profiles found matching your query.</string>
     <string name="no_sessions_found">No sessions found matching your query.</string>
+    <string name="search_session_history_hint">Search your session history</string>
+    <string name="patient_no_sessions_match_filter">No sessions found matching your search.</string>
+
 
     <!-- Profile Screen (ProfileActivity) -->
     <string name="profile_title">Patient Profile</string>

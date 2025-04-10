@@ -32,7 +32,7 @@ public class NoteCardAdapter extends RecyclerView.Adapter<NoteCardAdapter.NoteCa
     @Override
     public NoteCardViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View view = LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.item_note_card, parent, false);
+                .inflate(R.layout.item_note_card_editable, parent, false);
         return new NoteCardViewHolder(view);
     }
 
@@ -41,12 +41,14 @@ public class NoteCardAdapter extends RecyclerView.Adapter<NoteCardAdapter.NoteCa
         NoteCard noteCard = noteCards.get(position);
         holder.titleTextView.setText(noteCard.getTitle());
         holder.descriptionTextView.setText(noteCard.getContent());
+        holder.tvNoteTimestamp.setText(noteCard.getTimestamp());
 
-        holder.editButton.setOnClickListener(v -> {
-            if (listener != null) {
-                listener.onNoteCardClick(noteCard);
-            }
-        });
+
+//        holder.editButton.setOnClickListener(v -> {
+//            if (listener != null) {
+//                listener.onNoteCardClick(noteCard);
+//            }
+//        });
 
         // Make the whole card clickable
         holder.itemView.setOnClickListener(v -> {
@@ -64,13 +66,15 @@ public class NoteCardAdapter extends RecyclerView.Adapter<NoteCardAdapter.NoteCa
     static class NoteCardViewHolder extends RecyclerView.ViewHolder {
         TextView titleTextView;
         TextView descriptionTextView;
-        ImageButton editButton;
+        TextView tvNoteTimestamp;
+//        ImageButton editButton;
 
         public NoteCardViewHolder(@NonNull View itemView) {
             super(itemView);
             titleTextView = itemView.findViewById(R.id.titleTextView);
             descriptionTextView = itemView.findViewById(R.id.descriptionTextView);
-            editButton = itemView.findViewById(R.id.editButton);
+            tvNoteTimestamp = itemView.findViewById(R.id.tvNoteTimestamp);
+//            editButton = itemView.findViewById(R.id.editButton);
         }
     }
 }

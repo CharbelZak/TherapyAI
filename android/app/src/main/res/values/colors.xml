@@ -71,6 +71,9 @@
     <color name="m3_surface_container_high_dark">#262B2D</color>
     <color name="m3_surface_container_highest_dark">#313538</color>
 
+
+    <color name="orange">#FFA000</color>
+
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 

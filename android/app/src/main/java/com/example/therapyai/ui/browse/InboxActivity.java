@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -15,6 +16,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.example.therapyai.R;
+import com.example.therapyai.data.local.SessionManager;
 import com.example.therapyai.data.remote.models.ProcessedDataEntry;
 import com.example.therapyai.ui.adapters.ProcessedDataAdapter;
 import com.example.therapyai.ui.viewmodels.InboxViewModel;
@@ -33,31 +35,34 @@ public class InboxActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_inbox);
 
-        // Initialize views
+        // --- Security Check ---
+        SessionManager.UserType userType = SessionManager.getInstance().getUserType();
+        if (userType != SessionManager.UserType.THERAPIST) {
+            Toast.makeText(this, "Access Denied. This feature is for therapists only.", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        // --- End Security Check ---
+
         Toolbar toolbar = findViewById(R.id.toolbar);
         recyclerView = findViewById(R.id.recyclerView);
         swipeRefreshLayout = findViewById(R.id.swipeRefreshLayout);
         emptyStateTextView = findViewById(R.id.emptyStateTextView);
 
-        // Set up toolbar
         setSupportActionBar(toolbar);
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         getSupportActionBar().setTitle("Inbox");
 
-        // Initialize view model
         viewModel = new ViewModelProvider(this).get(InboxViewModel.class);
 
-        // Set up recycler view
         adapter = new ProcessedDataAdapter(new ArrayList<>(), this::onItemClick);
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
         recyclerView.setAdapter(adapter);
 
-        // Set up swipe refresh
         swipeRefreshLayout.setOnRefreshListener(() -> {
             viewModel.refreshData();
         });
 
-        // Observe data
         viewModel.getPendingData().observe(this, dataEntries -> {
             swipeRefreshLayout.setRefreshing(false);
 
@@ -71,7 +76,6 @@ public class InboxActivity extends AppCompatActivity {
             }
         });
 
-        // Check if we were launched from a notification
         handleNotificationIntent();
     }
 

@@ -209,7 +209,7 @@ public class AudioRecordActivity extends AppCompatActivity {
         TypedValue typedValue = new TypedValue();
         Resources.Theme theme = this.getTheme();
         if (!theme.resolveAttribute(android.R.attr.textColorSecondary, typedValue, true)) {
-            theme.resolveAttribute(R.attr.colorOnPrimaryBackground, typedValue, true); // Try another common one
+            theme.resolveAttribute(R.attr.colorOnPrimaryBackground, typedValue, true);
         }
         themedTextColorSecondary = typedValue.data;
     }

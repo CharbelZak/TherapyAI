@@ -33,7 +33,7 @@
         app:layout_constraintBottom_toTopOf="@id/btnAddSummary"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        tools:listitem="@layout/item_note_card_editable" /> <!-- Use same item layout or a specific review one -->
+        tools:listitem="@layout/item_note_card_editable" />
 
     <!-- Button to add a Summary note -->
     <com.google.android.material.button.MaterialButton
@@ -59,25 +59,34 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
+        <!-- Delete Button -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnDeleteSession"
-            style="@style/Widget.MaterialComponents.Button.TextButton.Icon"
-            android:layout_width="wrap_content"
+            style="@style/Widget.MaterialComponents.Button.Icon"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:text="@string/button_delete_session"
-            android:textColor="?attr/colorError"
+            android:textColor="?attr/colorOnError"
+            app:backgroundTint="?attr/colorError"
             app:icon="@drawable/baseline_delete_forever_24"
-            app:iconTint="?attr/colorError"
-            android:layout_marginEnd="8dp"/> <!-- Adjust spacing -->
+            app:iconTint="?attr/colorOnError"
+            android:layout_marginEnd="8dp"
+            app:iconGravity="textStart"
+            />
 
+        <!-- Submit Button -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSendSession"
             style="@style/Widget.MaterialComponents.Button.Icon"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:text="@string/button_submit_session"
             app:icon="@drawable/baseline_cloud_upload_24"
-            android:layout_marginStart="8dp"/> <!-- Adjust spacing -->
+            android:layout_marginStart="8dp"
+            app:iconGravity="textStart"
+            />
 
     </LinearLayout>
 
