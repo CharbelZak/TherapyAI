@@ -1,7 +1,6 @@
 package com.example.therapyai.data.remote;
 
 
-import com.example.therapyai.data.remote.models.AudioDataResponse;
 import com.example.therapyai.data.remote.models.DeviceRegistrationRequest;
 import com.example.therapyai.data.remote.models.LoginRequest;
 import com.example.therapyai.data.remote.models.LoginResponse;
@@ -34,10 +33,13 @@ public interface TherapyApiService {
 
     // --- Auth ---
     @POST("auth/login")
-    Call<LoginResponse> login(@Body LoginRequest request);
+    Call<LoginResponse> login(
+            @Body LoginRequest request
+    );
 
     @POST("auth/forgot-password")
-    Call<PasswordResetResponse> forgotPassword(@Query("email") String email);
+    Call<PasswordResetResponse> forgotPassword(
+            @Query("email") String email);
 
     @POST("auth/change-password")
     Call<PasswordResetResponse> changePassword(
@@ -47,12 +49,15 @@ public interface TherapyApiService {
 
     // Refresh endpoint
     @POST("auth/refresh")
-    Call<RefreshTokenResponse> refreshToken(@Body RefreshTokenRequest request);
+    Call<RefreshTokenResponse> refreshToken(
+            @Body RefreshTokenRequest request
+    );
 
     @POST("devices/register")
     Call<Void> registerDevice(
             @Header("Authorization") String token,
-            @Body DeviceRegistrationRequest request);
+            @Body DeviceRegistrationRequest request
+    );
 
     @POST("devices/unregister/{userId}")
     Call<Void> unregisterDevice(

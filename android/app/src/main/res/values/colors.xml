@@ -79,6 +79,10 @@
 
     <color name="app_logo_background">#32A7D9</color>
 
+    <color name="custom_resume_green">#4CAF50</color> <!-- Standard Material Green 500 -->
+    <color name="on_custom_resume_green">#FFFFFF</color> <!-- White for contrast -->
+
+
 </resources>
 
 <!--<?xml version="1.0" encoding="utf-8"?>-->

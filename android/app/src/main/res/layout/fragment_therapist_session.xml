@@ -30,7 +30,8 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        tools:listitem="@layout/item_card_session" />
+        tools:listitem="@layout/item_card_session"
+        />
 
     <!-- Floating Action Button for adding a new card -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -42,6 +43,7 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         android:layout_margin="16dp"
+
         />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

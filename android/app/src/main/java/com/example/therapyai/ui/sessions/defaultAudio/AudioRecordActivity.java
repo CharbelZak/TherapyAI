@@ -5,6 +5,7 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.graphics.Color;
 import android.os.Build;
@@ -310,6 +311,7 @@ public class AudioRecordActivity extends AppCompatActivity {
 
         timerTextView.setText(formatElapsedTime(currentElapsedTime));
 
+        // --- Button Visibility ---
         if (sessionRunning) {
             btnStart.setVisibility(View.GONE);
             btnPauseResume.setVisibility(View.VISIBLE);
@@ -320,29 +322,51 @@ public class AudioRecordActivity extends AppCompatActivity {
             btnStop.setVisibility(View.GONE);
         }
 
+        // --- Button Enabling ---
         btnStart.setEnabled(!sessionRunning && serviceBound && hasPermission);
         btnPauseResume.setEnabled(sessionRunning);
         btnStop.setEnabled(sessionRunning);
         btnAddNote.setEnabled(sessionRunning);
 
+        // --- Pause/Resume Button Styling ---
         if (sessionRunning) {
             if (sessionPaused) {
                 btnPauseResume.setText(R.string.button_resume);
                 btnPauseResume.setIconResource(R.drawable.ic_play);
+                // Set background to Primary
+                btnPauseResume.setBackgroundTintList(ColorStateList.valueOf(
+                        ContextCompat.getColor(this, R.color.custom_resume_green)
+                ));
+                // Set text/icon to OnPrimary
+                int onPrimaryColor = ContextCompat.getColor(this, R.color.on_custom_resume_green);
+                btnPauseResume.setTextColor(onPrimaryColor);
+                btnPauseResume.setIconTint(ColorStateList.valueOf(onPrimaryColor));
+
                 pauseRecordingIndicator();
             } else {
                 btnPauseResume.setText(R.string.button_pause);
                 btnPauseResume.setIconResource(R.drawable.baseline_paused_24);
+                btnPauseResume.setBackgroundTintList(ColorStateList.valueOf(
+                        ContextCompat.getColor(this, R.color.orange)
+                ));
+                int onOrangeColor = ContextCompat.getColor(this, R.color.black);
+                btnPauseResume.setTextColor(onOrangeColor);
+                btnPauseResume.setIconTint(ColorStateList.valueOf(onOrangeColor));
+
                 resumeRecordingIndicator();
             }
         } else {
+            // Reset Pause/Resume button appearance when not running (it's hidden anyway, but good practice)
             btnPauseResume.setText(R.string.button_pause);
             btnPauseResume.setIconResource(R.drawable.baseline_paused_24);
+
+
             stopRecordingIndicator();
             waveView.resetWaveform();
             if (currentElapsedTime == 0) timerTextView.setText(formatElapsedTime(0));
         }
 
+        // --- Recording Status Text ---
         if (!serviceBound) {
             recordingStatusText.setText(R.string.status_service_connecting);
             recordingStatusText.setTextColor(themedTextColorSecondary);

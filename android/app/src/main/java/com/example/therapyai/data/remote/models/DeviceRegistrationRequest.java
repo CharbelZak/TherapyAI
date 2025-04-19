@@ -6,7 +6,10 @@ public class DeviceRegistrationRequest {
     final String userId;
     final String userType;
 
-    public DeviceRegistrationRequest(String token, String platform, String userId, String userType) {
+    public DeviceRegistrationRequest(String token,
+                                     String platform,
+                                     String userId,
+                                     String userType) {
         this.token = token;
         this.platform = platform;
         this.userId = userId;
