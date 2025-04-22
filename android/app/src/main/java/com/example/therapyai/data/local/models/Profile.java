@@ -7,15 +7,27 @@ public class Profile {
 
     private String id;
     private String name;
+    private String lastName;
+    private String email;
+    private String dateOfBirth;
     private int age;
     private String nationalId;
     private String pictureUrl;
     private List<String> dataEntryIds;
 
-    public Profile(String id, String name, int age, String nationalId, String pictureUrl, List<String> dataEntryIds) {
+    public Profile(String id,
+                   String name,
+                   String lastName,
+                   String email,
+                   String dateOfBirth,
+                   String nationalId,
+                   String pictureUrl,
+                   List<String> dataEntryIds) {
         this.id = id;
         this.name = name;
-        this.age = age;
+        this.lastName = lastName;
+        this.email = email;
+        this.dateOfBirth = dateOfBirth;
         this.nationalId = nationalId;
         this.pictureUrl = pictureUrl;
         this.dataEntryIds = dataEntryIds;
@@ -23,6 +35,9 @@ public class Profile {
 
     public String getId() { return id; }
     public String getName() { return name; }
+    public String getLastName() { return lastName; }
+    public String getEmail() { return email; }
+    public String getDateOfBirth() { return dateOfBirth; }
     public int getAge() { return age; }
     public String getNationalId() { return nationalId; }
     public String getPictureUrl() { return pictureUrl; }
@@ -30,6 +45,10 @@ public class Profile {
 
     public void setId(String id) { this.id = id; }
     public void setName(String name) { this.name = name; }
+
+    public void setLastName(String lastName) { this.lastName = lastName; }
+    public void setEmail(String email) { this.email = email; }
+    public void setDateOfBirth(String dateOfBirth) { this.dateOfBirth = dateOfBirth; }
     public void setAge(int age) { this.age = age; }
     public void setNationalId(String nationalId) { this.nationalId = nationalId; }
     public void setPictureUrl(String pictureUrl) { this.pictureUrl = pictureUrl; }
@@ -48,12 +67,12 @@ public class Profile {
         return Objects.hash(id, name, age, nationalId, pictureUrl, dataEntryIds);
     }
 
-    @Override
-    public String toString() {
-        return "Profile{" +
-                "id='" + id + '\'' +
-                ", name='" + name + '\'' +
-                ", age=" + age +
-                '}';
+    public String toStringSession() {
+        return  id + ", "
+                + name + ", "
+                + lastName + ", "
+                + email + ", "
+                + dateOfBirth + ", "
+                ;
     }
 }

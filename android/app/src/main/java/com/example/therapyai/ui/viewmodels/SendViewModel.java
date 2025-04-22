@@ -108,7 +108,6 @@ public class SendViewModel extends ViewModel {
                 currentSummary.setContent(""); // Keep the object but clear content
                 _summaryNote.setValue(currentSummary); // Trigger update
             }
-            // Don't create a new empty summary note here
             return;
         }
 
@@ -118,7 +117,7 @@ public class SendViewModel extends ViewModel {
             _summaryNote.setValue(currentSummary); // Trigger update
         } else {
             // Create new summary if it didn't exist
-            _summaryNote.setValue(new NoteCard("Summary", "", content.trim(), 0)); // Index 0 for summary?
+            _summaryNote.setValue(new NoteCard("Summary", "", content.trim(), 0));
         }
         _isSummaryReady.setValue(true); // Summary is now valid
         Log.d(TAG, "Summary updated and marked as ready.");
@@ -184,12 +183,12 @@ public class SendViewModel extends ViewModel {
         }
         Log.d(TAG, "Submit session triggered.");
         _isLoading.setValue(true);
-        _triggerSubmit.setValue(new Event<>(Unit.INSTANCE)); // Use Kotlin's Unit or a simple placeholder object
+        _triggerSubmit.setValue(new Event<>(Unit.INSTANCE));
     }
 
     public void deleteSession() {
         Log.d(TAG, "Delete session triggered.");
-        _isLoading.setValue(true); // Show loading for delete too? Maybe not needed.
+        _isLoading.setValue(true);
         _triggerDelete.setValue(new Event<>(Unit.INSTANCE));
     }
 
@@ -198,7 +197,6 @@ public class SendViewModel extends ViewModel {
         _isLoading.setValue(loading);
     }
 
-    // Need a simple Unit class if not using Kotlin
     public static class Unit {
         public static final Unit INSTANCE = new Unit();
         private Unit() {}

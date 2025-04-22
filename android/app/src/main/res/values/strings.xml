@@ -110,17 +110,51 @@
     <string name="button_save_summary_and_continue">Save &amp; Review</string>
     <string name="header_review_session_notes">Review &amp; Submit Session</string>
     <string name="note_title_summary">Summary</string>
+    <string name="menu_title_see_notes">See Notes</string>
+
+
+    <string name="button_patient_details">Patient</string>
+    <string name="button_notes">Notes</string>
+    <string name="title_patient_details">Patient Details</string>
+    <string name="title_session_notes">Session Notes</string>
+    <string name="title_patient_information">Patient Information</string>
+    <string name="title_audio_record">Audio Recording Session</string>
+    <string name="title_vr_session">VR Session</string>
+    <string name="title_relaxation_session">Relaxation Session</string>
+    <string name="title_add_summary">Add Session Summary</string>
+    <string name="title_review_submit">Review &amp; Submit</string>
 
 
     <string name="error_select_type">Must select a type for the session.</string>
+
+
+    <string name="qr_scanned_successfully">✓ QR code scanned successfully</string>
+    <string name="qr_failed_get_data">Failed to get data from QR code</string>
+    <string name="qr_scan_cancelled">QR scan cancelled or failed</string>
+    <string name="form_complete_required_fields">Please complete all required fields correctly</string>
+    <string name="search_error_multiple_profiles">Error: Multiple profiles found for this ID.</string>
+    <string name="profile_found_dob_mismatch">Profile found, but Date of Birth does not match.</string>
+    <string name="dialog_no_profile_title">No Matching Profile</string>
+    <string name="dialog_no_profile_message">No existing profile found matching the entered ID and Date of Birth. Proceed with the manually entered information?</string>
+    <string name="dialog_proceed_button">Proceed</string>
+    <string name="dialog_cancel_button">Cancel</string>
+    <string name="qr_pin_mismatch">✗ PIN and QR code don\'t match</string>
+    <string name="qr_decryption_failed">Decryption failed. Invalid PIN or QR code.</string>
+    <string name="error_unknown_session_type">Error: Unknown session type.</string>
+    <string name="error_unsupported_session_type">Error: Session type not supported.</string>
+
+    <string name="hint_session_title">Session Title</string>
+    <string name="hint_description_optional">Description (Optional)</string>
+    <string name="hint_session_notes_optional">Session Notes (Optional, Read-only during session)</string>
 
 
     <!-- Recording Repository -->
     <string name="error_upload_file_missing_empty">Audio file not found or is empty.</string>
     <string name="error_upload_encrypted_file_creation">Encrypted file was not created or is empty.</string>
     <string name="error_upload_token_missing">User session token is missing. Cannot upload.</string>
-    <string name="error_upload_failed_prefix">Upload failed:</string> <!-- Used in code -->
-    <string name="error_upload_preparation_prefix">Error preparing upload:</string> <!-- Used in code -->
+    <string name="error_upload_failed_prefix">Upload failed:</string>
+    <string name="error_upload_preparation_prefix">Error preparing upload:</string>
+    <string name="error_recording_interrupted">Error: Recording interrupted</string>
 
     <!-- Note Card Adapter (Potential strings if needed) -->
     <string name="content_description_edit_note">Edit Note</string>

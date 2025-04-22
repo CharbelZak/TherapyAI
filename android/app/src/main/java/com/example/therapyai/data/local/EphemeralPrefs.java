@@ -22,6 +22,8 @@ public class EphemeralPrefs {
     // Keys for user data
     private static final String KEY_USER_TYPE = "encrypted_user_type";
     private static final String KEY_USER_ID   = "encrypted_user_id";
+    private static final String KEY_USER_NAME = "encrypted_user_name";
+    private static final String KEY_USER_LAST_NAME = "encrypted_user_last_name";
 //    private static final String KEY_DEVICE_ID   = "encrypted_device_id";
     private static final String KEY_USER_EMAIL = "encrypted_user_email";
     private static final String KEY_USER_DATE_BIRTH = "encrypted_user_date_birth";
@@ -147,6 +149,18 @@ public class EphemeralPrefs {
 
     public String getUserId() {
         return getDecrypted(KEY_USER_ID);
+    }
+    public void storeUserName(String userName) {
+        putEncrypted(KEY_USER_NAME, userName);
+    }
+    public String getUserName() {
+        return getDecrypted(KEY_USER_NAME);
+    }
+    public void storeUserLastName(String userLastName) {
+        putEncrypted(KEY_USER_LAST_NAME, userLastName);
+    }
+    public String getUserLastName() {
+        return getDecrypted(KEY_USER_LAST_NAME);
     }
 
     public void storeUserEmail(String email) {

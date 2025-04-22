@@ -123,10 +123,8 @@ public class SessionViewModel extends ViewModel {
     }
 
     public void updateSummary(String content) {
-        // Reuse existing logic from SendViewModel...
         if (content == null || content.trim().isEmpty()) {
             Log.w(TAG, "Attempted to update summary with empty content.");
-            // If summary existed, clear its content but keep object
             NoteCard currentSummary = _summaryNote.getValue();
             if (currentSummary != null) {
                 if (!currentSummary.getContent().isEmpty()) { // Only update if content changed
@@ -158,7 +156,6 @@ public class SessionViewModel extends ViewModel {
     }
 
     public void saveOtherNote(NoteCard noteToSave) {
-        // Reuse existing logic...
         if (noteToSave == null || "Summary".equals(noteToSave.getTitle())) return;
 
         List<NoteCard> currentOthers = new ArrayList<>(_otherNotes.getValue() != null ? _otherNotes.getValue() : Collections.emptyList());
@@ -178,7 +175,6 @@ public class SessionViewModel extends ViewModel {
     }
 
     public void deleteOtherNote(NoteCard noteToDelete) {
-        // Reuse existing logic...
         if (noteToDelete == null || "Summary".equals(noteToDelete.getTitle())) return;
         List<NoteCard> currentOthers = new ArrayList<>(_otherNotes.getValue() != null ? _otherNotes.getValue() : Collections.emptyList());
         int indexToRemove = findNoteIndex(currentOthers, noteToDelete);
@@ -206,7 +202,6 @@ public class SessionViewModel extends ViewModel {
     }
 
     private int getNextGenericNoteIndex(List<NoteCard> notes) {
-        // Reuse existing logic...
         int maxIndex = -1;
         for (NoteCard note : notes) {
             if (!"Summary".equals(note.getTitle())) {
@@ -216,13 +211,16 @@ public class SessionViewModel extends ViewModel {
         return maxIndex + 1;
     }
 
+    public CardItem getSelectedCard() {
+        return _selectedCard.getValue();
+    }
+
     // --- Actions requested by Fragments ---
 
     public void requestSubmit() {
-        // Add validation maybe
         if (Boolean.FALSE.equals(_isSummaryReady.getValue())) {
             Log.e(TAG, "Submit requested but summary not ready.");
-            // TODO: Post an error event?
+            // TODO: Post an error event
             return;
         }
         Log.d(TAG, "Submit session requested.");
@@ -232,7 +230,6 @@ public class SessionViewModel extends ViewModel {
 
     public void requestDelete() {
         Log.d(TAG, "Delete session requested.");
-        // Don't set loading here, Activity handles confirmation first
         _triggerDelete.setValue(new Event<>(Unit.INSTANCE));
     }
 

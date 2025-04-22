@@ -55,7 +55,7 @@
             android:layout_weight="1"
             android:text="@string/button_delete_session"
             android:textColor="?attr/colorOnError"
-            app:backgroundTint="?attr/colorError"
+            app:backgroundTint="?attr/colorErrorContainer"
             app:icon="@drawable/baseline_delete_forever_24"
             app:iconTint="?attr/colorOnError"
             android:layout_marginEnd="8dp"
@@ -71,22 +71,11 @@
             android:layout_weight="1"
             android:text="@string/button_submit_session"
             app:icon="@drawable/baseline_cloud_upload_24"
+            app:backgroundTint="?attr/colorPrimary"
             android:layout_marginStart="8dp"
             app:iconGravity="textStart"
             />
     </LinearLayout>
 
-    <!-- ProgressBar centered over the layout -->
-    <ProgressBar
-        android:id="@+id/progressBar_review"
-        style="?android:attr/progressBarStyleLarge"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:visibility="gone"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        tools:visibility="visible"/>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

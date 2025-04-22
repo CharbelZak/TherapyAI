@@ -69,7 +69,7 @@ public class TherapyApiImpl {
                     // Need to cast null carefully based on expected <T> type if it's Void.
                     if (customCallback != null) {
                         try {
-                            // This cast is tricky. It works for ApiCallback<Void>.
+                            // It works for ApiCallback<Void>.
                             // If T is something else, this might crash, but shouldn't happen for 2xx + null body unless API spec is weird.
                             customCallback.onSuccess(null);
                         } catch (ClassCastException e) {
@@ -80,7 +80,7 @@ public class TherapyApiImpl {
                 }
                 else if (response.code() == 401) {
                     // Attempted refresh likely failed or wasn't applicable
-                    SessionManager.getInstance().forceLogout(); // Assuming SessionManager handles this globally
+                    SessionManager.getInstance().forceLogout();
                     customCallback.onError("Authentication error ("+ response.code() +"). Please log in again.");
                 }
                 else {
@@ -88,7 +88,7 @@ public class TherapyApiImpl {
                     String errorBodyContent = "";
                     if (response.errorBody() != null) {
                         try {
-                            errorBodyContent = response.errorBody().string(); // Read error body only once
+                            errorBodyContent = response.errorBody().string();
                             if (!errorBodyContent.isEmpty()) {
                                 errorMsg += " - Body: " + errorBodyContent;
                             }
@@ -271,6 +271,8 @@ public class TherapyApiImpl {
         response.setToken("mock_token_" + UUID.randomUUID().toString());
         response.setRefreshToken("mock_refresh_" + UUID.randomUUID().toString());
         response.setUserId(username.startsWith("pa") ? "patient_" + username : "therapist_" + username);
+        response.setUserName("John");
+        response.setUserLastName("Doe");
         response.setDateOfBirth("1990-01-01"); // Example
         response.setUserType(username.startsWith("pa") ? "PATIENT" : "THERAPIST");
         return response;
@@ -292,7 +294,6 @@ public class TherapyApiImpl {
             profile.setId(patientId);
             profile.setName("Patient " + query + " " + i);
             profile.setPictureUrl("https://i.pravatar.cc/150?img=" + i); // Placeholder image service
-            profile.setAge(25 + i * 3);
             profile.setNationalId("NatID" + (123450 + i));
             // Give some mock session IDs associated with this profile
             List<String> sessionIds = new ArrayList<>();
@@ -300,6 +301,19 @@ public class TherapyApiImpl {
             sessionIds.add("mock_S_" + patientId + "_2");
             profile.setDataEntryIds(sessionIds);
             mockProfiles.add(profile);
+
+            // Add mock session scores
+            List<ProfileResponse.SessionScores> sessionScores = new ArrayList<>();
+            for (String sessionId : sessionIds) {
+                ProfileResponse.SessionScores score = new ProfileResponse.SessionScores();
+                score.setSessionId(sessionId);
+                score.setDate("2024-03-" + (10 + i));
+                score.setPositive(Math.random());
+                score.setNeutral(Math.random() * 0.5);
+                score.setNegative(Math.random() * 0.5);
+                sessionScores.add(score);
+            }
+            profile.setSessionScores(sessionScores);
         }
         Log.d(MOCK_TAG, "Generated " + mockProfiles.size() + " mock profiles for query: " + query);
         return mockProfiles;

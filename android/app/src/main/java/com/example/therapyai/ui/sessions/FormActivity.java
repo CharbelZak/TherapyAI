@@ -69,11 +69,8 @@ public class FormActivity extends BaseSessionActivity {
         }
 
         registerQrScanResultHandler();
-
         initViews();
-
         setupListeners();
-
         updateStartSessionButton();
     }
 

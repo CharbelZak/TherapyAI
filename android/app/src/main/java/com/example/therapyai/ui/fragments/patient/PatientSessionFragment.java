@@ -70,16 +70,16 @@ public class PatientSessionFragment extends Fragment {
             String currentDate = day + "/" + month + "/" + year;
 
             String qrData = sessionManager.getUserId() + ","
+                    + sessionManager.getUserName() + ","
+                    + sessionManager.getUserLastName() + ","
                     + sessionManager.getUserEmail() + ","
                     + sessionManager.getUserDateOfBirth() + ","
                     + currentDate;
 
             String encryptedMessage = AESUtil.encrypt(qrData, passphrase);;
 
-            // Generate QR code (300 x 300 example)
+            // Generate QR code
             Bitmap qrBitmap = generateQRCode(encryptedMessage, 300, 300);
-
-            // Show popup with the QR code
             showQRCodePopup(qrBitmap, passphrase);
 
         } catch (Exception e) {

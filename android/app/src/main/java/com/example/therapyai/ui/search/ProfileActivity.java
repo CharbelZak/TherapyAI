@@ -188,9 +188,7 @@ public class ProfileActivity extends AppCompatActivity {
         Log.d(TAG, "Fetching " + sessionIds.size() + " sessions for profile: " + profileId);
         progressBarSessions.setVisibility(View.VISIBLE);
 
-
-        // TODO: use repository to fetch sessions for profile from backend with something like `GET /sessions/batch?ids=id1,id2,id3` using ids from profile
-        String patientIdQuery = "patientId:" + profile.getId();
+        String patientIdQuery = profile.getId();
         searchRepository.performSessionSearch(patientIdQuery, new SearchRepository.SessionSearchCallback() {
             @Override
             public void onSessionsFound(List<SessionSummary> sessionSummaries) {

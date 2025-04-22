@@ -100,6 +100,8 @@ public class AuthRepository {
         SessionManager.getInstance().setLoginUser(
                 email,
                 result.getUserId(),
+                result.getUserName(),
+                result.getUserLastName(),
                 result.getDateOfBirth(),
                 password,
                 sessionUserType

@@ -46,6 +46,7 @@ public class SaveCardDialogFragment extends DialogFragment {
     private static final String STATE_SELECTED_CATEGORIES = "selected_categories";
     private static final String STATE_TITLE = "title";
     private static final String STATE_DESCRIPTION = "description";
+    private static final String STATE_SESSION_NOTES = "session_notes";
 
     private CardViewModel cardViewModel;
     private CategoryViewModel categoryViewModel;
@@ -54,7 +55,7 @@ public class SaveCardDialogFragment extends DialogFragment {
     private static final int STEP_TYPE = 1;
     private static final int STEP_CATEGORY = 2;
     private static final int STEP_DETAILS = 3;
-    // Add more step constants if needed
+
 
     private int currentStep = STEP_TYPE;
     private CardItem existingCard = null;
@@ -66,6 +67,7 @@ public class SaveCardDialogFragment extends DialogFragment {
     private ChipGroup chipGroupCategories;
     private EditText etTitle, etDescription;
     private TextView tvDialogTitle;
+    private EditText etSessionNotes;
 
 
     // Data holders
@@ -73,6 +75,7 @@ public class SaveCardDialogFragment extends DialogFragment {
     private Set<String> selectedCategoriesSet = new HashSet<>();
     private String currentTitle = "";
     private String currentDescription = "";
+    private String currentSessionNotes = "";
     private List<CategoryItem> availableCategories = new ArrayList<>();
     private String title = "";
     private String description = "";
@@ -130,6 +133,7 @@ public class SaveCardDialogFragment extends DialogFragment {
             selectedType = savedInstanceState.getString(STATE_SELECTED_TYPE);
             currentTitle = savedInstanceState.getString(STATE_TITLE, "");
             currentDescription = savedInstanceState.getString(STATE_DESCRIPTION, "");
+            currentSessionNotes = savedInstanceState.getString(STATE_SESSION_NOTES, "");
             ArrayList<String> savedList = savedInstanceState.getStringArrayList(STATE_SELECTED_CATEGORIES);
             if (savedList != null) {
                 selectedCategoriesSet = new HashSet<>(savedList);
@@ -187,6 +191,7 @@ public class SaveCardDialogFragment extends DialogFragment {
         // Save text from EditTexts
         if (etTitle != null) outState.putString(STATE_TITLE, etTitle.getText().toString());
         if (etDescription != null) outState.putString(STATE_DESCRIPTION, etDescription.getText().toString());
+        if (etSessionNotes != null) outState.putString(STATE_SESSION_NOTES, etSessionNotes.getText().toString());
 
         // Save the card object if editing
         if (cardToEdit != null) {
@@ -210,6 +215,7 @@ public class SaveCardDialogFragment extends DialogFragment {
         chipGroupCategories = view.findViewById(R.id.chipGroupCategories);
         etTitle = view.findViewById(R.id.etCardTitle);
         etDescription = view.findViewById(R.id.etCardDescription);
+        etSessionNotes = view.findViewById(R.id.etSessionNotes);
 
         Log.d(TAG, "onCreateDialog: Setting up observers.");
         setupObservers(); // Setup the observer using 'this' as LifecycleOwner
@@ -453,18 +459,25 @@ public class SaveCardDialogFragment extends DialogFragment {
         // Restore text if editing or coming back from another step
         String titleToSet = "";
         String descToSet = "";
+        String notesToSet = "";
 
         if (cardToEdit != null) { // Editing existing card
             titleToSet = cardToEdit.getTitle() != null ? cardToEdit.getTitle() : "";
             descToSet = cardToEdit.getDescription() != null ? cardToEdit.getDescription() : "";
+            notesToSet = cardToEdit.getSessionNotes() != null ? cardToEdit.getSessionNotes() : "";
+        } else if (!currentTitle.isEmpty() || !currentDescription.isEmpty() || !currentSessionNotes.isEmpty()) {
+            titleToSet = currentTitle;
+            descToSet = currentDescription;
+            notesToSet = currentSessionNotes;
         }
 
         etTitle.setText(titleToSet);
         etDescription.setText(descToSet);
+        etSessionNotes.setText(notesToSet);
     }
 
     private void saveCard() {
-        if (etTitle == null || etDescription == null) { // Check views exist
+        if (etTitle == null || etDescription == null || etSessionNotes == null) {
             Log.e(TAG, "EditText views are null, cannot save.");
             Toast.makeText(requireContext(), "Error saving card.", Toast.LENGTH_SHORT).show();
             dismissAllowingStateLoss();
@@ -472,6 +485,7 @@ public class SaveCardDialogFragment extends DialogFragment {
         }
         String finalTitle = etTitle.getText().toString().trim();
         String finalDescription = etDescription.getText().toString().trim();
+        String finalSessionNotes = etSessionNotes.getText().toString().trim();
 
         // Validation
         if (TextUtils.isEmpty(finalTitle)) { etTitle.setError("Title required"); return; }
@@ -493,6 +507,7 @@ public class SaveCardDialogFragment extends DialogFragment {
         cardToSave.setDescription(finalDescription);
         cardToSave.setType(selectedType);
         cardToSave.setCategories(finalCategories);
+        cardToSave.setSessionNotes(finalSessionNotes);
         // Position is handled by Repository/ViewModel
 
         // --- Delegate save to ViewModel ---

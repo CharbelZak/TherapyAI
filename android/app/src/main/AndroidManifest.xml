@@ -72,7 +72,7 @@
             android:exported="false" />
 
         <activity
-            android:name=".ui.search.DataEntryActivity"
+            android:name=".ui.sessions.SessionHostActivity"
             android:parentActivityName=".ui.MainActivity"
             android:exported="false" />
 
@@ -97,14 +97,14 @@
             android:value=".ui.MainActivity" />
         </activity>
 
-        <activity
-            android:name=".ui.fragments.therapist.EditCardActivity"
-            android:parentActivityName=".ui.MainActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.fragments.therapist.AddCardActivity"
-            android:parentActivityName=".ui.MainActivity"
-            android:exported="false" />
+<!--        <activity-->
+<!--            android:name=".ui.fragments.therapist.EditCardActivity"-->
+<!--            android:parentActivityName=".ui.MainActivity"-->
+<!--            android:exported="false" />-->
+<!--        <activity-->
+<!--            android:name=".ui.fragments.therapist.AddCardActivity"-->
+<!--            android:parentActivityName=".ui.MainActivity"-->
+<!--            android:exported="false" />-->
         <activity
             android:name=".ui.sessions.defaultAudio.AudioRecordActivity"
             android:parentActivityName=".ui.MainActivity"

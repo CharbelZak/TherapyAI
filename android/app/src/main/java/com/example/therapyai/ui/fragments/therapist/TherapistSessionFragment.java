@@ -42,6 +42,7 @@ import com.example.therapyai.ui.adapters.CategoryAdapter;
 import com.example.therapyai.ui.adapters.SessionCardAdapter;
 import com.example.therapyai.ui.sessions.FormActivity;
 import com.example.therapyai.ui.dialogs.SaveCardDialogFragment;
+import com.example.therapyai.ui.sessions.SessionHostActivity;
 import com.example.therapyai.ui.viewmodels.CardViewModel;
 import com.example.therapyai.ui.viewmodels.CategoryViewModel;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
@@ -549,10 +550,11 @@ public class TherapistSessionFragment extends Fragment implements
             sessionCardAdapter.toggleSelection(position);
         } else {
             if (cardItem == null) { Log.e(TAG, "Clicked item is null!"); return; }
-            Intent intent = new Intent(requireContext(), FormActivity.class);
-            intent.putExtra(FormActivity.EXTRA_CARD_ID, cardItem.getId());
-            intent.putExtra(FormActivity.EXTRA_TITLE, cardItem.getTitle());
-            intent.putExtra(FormActivity.EXTRA_DESCRIPTION, cardItem.getDescription());
+            Intent intent = new Intent(requireContext(), SessionHostActivity.class);
+            intent.putExtra(SessionHostActivity.EXTRA_CARD_ITEM, cardItem);
+//            intent.putExtra(FormActivity.EXTRA_CARD_ID, cardItem.getId());
+//            intent.putExtra(FormActivity.EXTRA_TITLE, cardItem.getTitle());
+//            intent.putExtra(FormActivity.EXTRA_DESCRIPTION, cardItem.getDescription());
             startActivity(intent);
         }
     }
@@ -763,5 +765,4 @@ public class TherapistSessionFragment extends Fragment implements
         return typedValue.data;
     }
 
-    private final Handler mainThreadHandler = new Handler(Looper.getMainLooper());
 }

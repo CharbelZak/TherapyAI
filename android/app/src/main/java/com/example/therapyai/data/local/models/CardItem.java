@@ -24,7 +24,7 @@ public class CardItem implements Serializable {
     private long id; // unique ID, idk if needed
     private String title;
     private String description;
-    private String note;
+    private String sessionNotes;
     private Set<String> categories;
     private String type;
     private boolean isSelected;
@@ -36,7 +36,7 @@ public class CardItem implements Serializable {
         // Initialize other fields to defaults if necessary
         this.title = "";
         this.description = "";
-        this.note = "";
+        this.sessionNotes = "";
         this.type = "Default Audio"; // Default type
         this.position = -1; // Default position
     }
@@ -49,11 +49,11 @@ public class CardItem implements Serializable {
     }
 
     @Ignore
-    public CardItem(String title, String description, String note) {
+    public CardItem(String title, String description, String sessionNotes) {
         this();
         this.title = title;
         this.description = description;
-        this.note = note;
+        this.sessionNotes = sessionNotes;
     }
 
     @Ignore
@@ -78,8 +78,8 @@ public class CardItem implements Serializable {
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
 
-    public String getNote() { return note; }
-    public void setNote(String note) { this.note = note; }
+    public String getSessionNotes() { return sessionNotes; }
+    public void setSessionNotes(String sessionNotes) { this.sessionNotes = sessionNotes; }
 
     public long getId() { return id; }
     public void setId(long id) { this.id = id; }

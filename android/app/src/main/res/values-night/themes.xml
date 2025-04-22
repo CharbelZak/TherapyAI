@@ -16,8 +16,8 @@
         <item name="colorOnTertiary">@color/m3_on_tertiary_dark</item>
         <item name="colorTertiaryContainer">@color/m3_tertiary_container_dark</item>
         <item name="colorOnTertiaryContainer">@color/m3_on_tertiary_container_dark</item>
-        <item name="colorError">@color/m3_error_dark</item>
-        <item name="colorOnError">@color/m3_on_error_dark</item>
+        <item name="colorError">@color/m3_on_error_dark</item>
+        <item name="colorOnError">@color/m3_error_dark</item>
         <item name="colorErrorContainer">@color/m3_error_container_dark</item>
         <item name="colorOnErrorContainer">@color/m3_on_error_container_dark</item>
         <item name="android:colorBackground">@color/m3_background_dark</item>

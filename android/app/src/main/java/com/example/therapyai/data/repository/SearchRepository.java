@@ -140,7 +140,9 @@ public class SearchRepository {
                 .map(response -> new Profile(
                         response.getId(),
                         response.getName(),
-                        response.getAge(),
+                        response.getLastName(),
+                        response.getEmail(),
+                        response.getDateOfBirth(),
                         response.getNationalId(),
                         response.getPictureUrl(),
                         response.getDataEntryIds() != null ? new ArrayList<>(response.getDataEntryIds()) : new ArrayList<>()

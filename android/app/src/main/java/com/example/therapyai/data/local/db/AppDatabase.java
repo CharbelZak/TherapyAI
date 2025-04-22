@@ -20,7 +20,7 @@ import com.example.therapyai.data.local.models.CategoryItem;
 @Database(entities = {
         CardItem.class,
         CategoryItem.class,
-        }, version = 2,
+        }, version = 3,
         exportSchema = false)
 @TypeConverters({CategorySetConverter.class})
 public abstract class AppDatabase extends RoomDatabase {
@@ -37,13 +37,22 @@ public abstract class AppDatabase extends RoomDatabase {
         }
     };
 
+    static final Migration MIGRATION_2_3 = new Migration(2, 3) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+            Log.i("DB_MIGRATION", "Running Migration from V2 to V3 for CardItem category Set.");
+            database.execSQL("ALTER TABLE card_items ADD COLUMN sessionNotes TEXT");
+            Log.i("DB_MIGRATION", "Migration V2 to V3 completed successfully.");
+        }
+    };
+
     public static AppDatabase getDatabase(final Context context) {
         if (INSTANCE == null) {
             synchronized (AppDatabase.class) {
                 if (INSTANCE == null) {
                     INSTANCE = Room.databaseBuilder(context.getApplicationContext(),
                                     AppDatabase.class, "therapy_ai_database")
-                            .addMigrations(MIGRATION_1_2)
+                            .addMigrations(MIGRATION_2_3)
                             .fallbackToDestructiveMigrationOnDowngrade()
                             .build();
                 }
