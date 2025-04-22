@@ -1,7 +1,9 @@
 package com.example.therapyai.data.local.dao;
 
 import androidx.room.Dao;
+import androidx.room.Delete;
 import androidx.room.Insert;
+import androidx.room.OnConflictStrategy;
 import androidx.room.Query;
 import androidx.room.Update;
 
@@ -11,25 +13,39 @@ import java.util.List;
 
 @Dao
 public interface CardDao {
-    @Query("SELECT * FROM cards")
+    @Query("SELECT * FROM card_items")
     List<CardItem> getAllCards();
 
-    @Query("SELECT * FROM cards WHERE category = :category")
-    List<CardItem> getCardsByCategory(String category);
+    @Query("SELECT * FROM card_items WHERE id = :id LIMIT 1")
+    CardItem getCardById(long id);
 
-    @Query("SELECT * FROM cards WHERE title = :title LIMIT 1")
+    @Query("SELECT * FROM card_items WHERE " +
+            "',' || categories || ',' LIKE '%,' || :categoryName || ',%' ")
+    List<CardItem> getCardsByCategory(String categoryName);
+
+    @Query("SELECT * FROM card_items WHERE title = :title LIMIT 1")
     CardItem getCardByTitle(String title);
 
     @Insert
-    void insertAll(CardItem... cards);
+    void insertCards(CardItem... cardItems);
 
-    @Insert
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     void insertCard(CardItem cardItem);
 
     @Update
     void updateCard(CardItem card);
 
-    @Query("DELETE FROM cards WHERE id = :id")
-    void deleteById(int id);
+    @Update
+    void updateCards(List<CardItem> cards);
+
+    @Delete
+    void deleteCards(List<CardItem> cards);
+
+    @Delete
+    void deleteCard(CardItem card);
+
+    @Query("SELECT IFNULL(MAX(position), -1) FROM card_items")
+    int getMaxPosition();
+
 }
 

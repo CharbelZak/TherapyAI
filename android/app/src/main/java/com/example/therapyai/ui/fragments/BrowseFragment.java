@@ -6,7 +6,9 @@ import static android.app.UiModeManager.MODE_NIGHT_YES;
 import static androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
 
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.preference.PreferenceManager;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -17,6 +19,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
 
@@ -38,10 +41,14 @@ public class BrowseFragment extends Fragment {
     private SessionManager sessionManager;
 
     private LinearLayout inboxOption, accountOption, themeOption, aboutOption, notificationOption;
-    private LinearLayout logOutButton, supportOption;
-    private TextView themeSubtitleView;
+    private LinearLayout logOutButton, supportOption, swipeActionOption;
+    private TextView themeSubtitleView, swipeActionSubtitleView;
     private TextView inboxBadgeView;
     private SessionManager.UserType currentUserType;
+
+    private static final String PREF_SWIPE_RIGHT_ACTION = "pref_swipe_right_action";
+    private static final String SWIPE_ACTION_DELETE = "delete";
+    private static final String SWIPE_ACTION_EDIT = "edit";
 
     public BrowseFragment() {
     }
@@ -63,7 +70,8 @@ public class BrowseFragment extends Fragment {
         initializeViews(view);
         setupVisibilities();
         setupClickListeners();
-
+        setupSwipeActionListener();
+        updateSwipeActionSubtitle();
         localStorageManager = LocalStorageManager.getInstance();
         setThemeText(localStorageManager.getThemeMode());
 
@@ -82,14 +90,19 @@ public class BrowseFragment extends Fragment {
         aboutOption = view.findViewById(R.id.aboutOption);
         supportOption = view.findViewById(R.id.supportOption);
         logOutButton = view.findViewById(R.id.logOutButton);
+
+        swipeActionOption = view.findViewById(R.id.swipeActionOption);
+        swipeActionSubtitleView = view.findViewById(R.id.swipeActionSubtitleView);
     }
 
     private void setupVisibilities() {
         if (currentUserType == SessionManager.UserType.THERAPIST) {
             inboxOption.setVisibility(View.VISIBLE);
+            swipeActionOption.setVisibility(View.VISIBLE);
         } else {
             inboxOption.setVisibility(View.GONE);
             inboxBadgeView.setVisibility(View.GONE);
+            swipeActionOption.setVisibility(View.GONE);
         }
     }
 
@@ -115,6 +128,46 @@ public class BrowseFragment extends Fragment {
             startActivity(welcomeIntent);
         });
     }
+
+    private void setupSwipeActionListener() {
+        if (currentUserType == SessionManager.UserType.THERAPIST) {
+            swipeActionOption.setOnClickListener(v -> showSwipeActionDialog());
+        }
+    }
+
+    // NEW Method
+    private void updateSwipeActionSubtitle() {
+        if (currentUserType == SessionManager.UserType.THERAPIST) {
+            SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(requireContext());
+            String currentAction = prefs.getString(PREF_SWIPE_RIGHT_ACTION, SWIPE_ACTION_DELETE);
+            swipeActionSubtitleView.setText(SWIPE_ACTION_EDIT.equals(currentAction) ? "Edit" : "Delete");
+        }
+    }
+
+    // NEW Method
+    private void showSwipeActionDialog() {
+        final String[] actions = {"Delete", "Edit"};
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(requireContext());
+        String currentActionPref = prefs.getString(PREF_SWIPE_RIGHT_ACTION, SWIPE_ACTION_DELETE);
+        int checkedItem = SWIPE_ACTION_EDIT.equals(currentActionPref) ? 1 : 0; // 0 for Delete, 1 for Edit
+
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Set Swipe Right Action")
+                .setSingleChoiceItems(actions, checkedItem, (dialog, which) -> {
+                    SharedPreferences.Editor editor = prefs.edit();
+                    if (which == 1) {
+                        editor.putString(PREF_SWIPE_RIGHT_ACTION, SWIPE_ACTION_EDIT);
+                    } else {
+                        editor.putString(PREF_SWIPE_RIGHT_ACTION, SWIPE_ACTION_DELETE);
+                    }
+                    editor.apply();
+                    updateSwipeActionSubtitle();
+                    dialog.dismiss();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
 
     private void showThemeMenu(View view) {
         ThemeSelectionDialog dialog = new ThemeSelectionDialog(requireContext(),
@@ -175,6 +228,7 @@ public class BrowseFragment extends Fragment {
         if (activity != null && activity.getSupportActionBar() != null) {
             activity.getSupportActionBar().setTitle("Browse");
         }
+        updateSwipeActionSubtitle();
         if (currentUserType == SessionManager.UserType.THERAPIST) {
             updateInboxBadgeCount();
         } else {

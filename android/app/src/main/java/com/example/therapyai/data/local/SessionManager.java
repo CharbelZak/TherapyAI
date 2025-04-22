@@ -8,6 +8,7 @@ import android.util.Log;
 
 import com.example.therapyai.data.repository.NotificationRepository;
 import com.example.therapyai.ui.welcome.WelcomeActivity;
+import com.example.therapyai.util.HIPAAKeyManager;
 
 /**
  * SessionManager handles user session state, timeouts, and forced logout.
@@ -32,6 +33,7 @@ public class SessionManager {
 
     private long lastActivityTime;
     private long backgroundTime;
+    private boolean isInactivityTimerPaused = false;
 
     private ReAuthListener reauthListener;
     private SessionTimeoutListener timeoutListener;
@@ -85,7 +87,11 @@ public class SessionManager {
     public void updateLastActivityTime() {
         lastActivityTime = System.currentTimeMillis();
         cancelDelayedLogout(); // Cancel pending delayed logout
-        resetInactivityTimer();
+        if (!isInactivityTimerPaused) {
+            resetInactivityTimer();
+        } else {
+            Log.d(TAG, "Inactivity timer is paused, not resetting callbacks.");
+        }
     }
 
     /**
@@ -94,7 +100,7 @@ public class SessionManager {
      * - 2) The user hasn't exceeded the absolute timeout (15min)
      */
     public boolean isSessionValid() {
-        // If userType or userId in ephemeral is null => not logged in
+
         if (getUserType() == null || getUserId() == null) {
             return false;
         }
@@ -108,12 +114,24 @@ public class SessionManager {
      * We then schedule a forced logout in 1 minute if user does nothing.
      */
     private void resetInactivityTimer() {
+        if (isInactivityTimerPaused) {
+            Log.v(TAG, "resetInactivityTimer: Timer paused, skipping reset.");
+            return;
+        }
+
         handler.removeCallbacks(inactivityRunnable);
         inactivityRunnable = () -> {
+            if (isInactivityTimerPaused) {
+                Log.d(TAG, "Inactivity runnable fired, but timer is now paused. Ignoring.");
+                return;
+            }
             long inactiveDuration = System.currentTimeMillis() - lastActivityTime;
             if (inactiveDuration >= INACTIVITY_TIMEOUT) {
                 Log.d(TAG, "Inactivity threshold reached. Warning user...");
                 notifyTimeoutWarning();
+            } else {
+                Log.w(TAG, "Inactivity runnable fired early? Rescheduling.");
+                resetInactivityTimer();
             }
         };
         // Post the check 14 minutes from now
@@ -125,6 +143,10 @@ public class SessionManager {
      * We warn them, and schedule a forced logout in 1 minute.
      */
     private void notifyTimeoutWarning() {
+        if (isInactivityTimerPaused) {
+            Log.d(TAG, "notifyTimeoutWarning: Timer is paused. Aborting warning and delayed logout.");
+            return;
+        }
         if (timeoutListener != null) {
             timeoutListener.onSessionTimeoutWarning();
         }
@@ -147,7 +169,15 @@ public class SessionManager {
      */
     public void setBackgroundTime() {
         backgroundTime = System.currentTimeMillis();
-        handler.removeCallbacks(inactivityRunnable);
+        if (!isInactivityTimerPaused) {
+            Log.d(TAG, "App going to background, removing inactivity/logout callbacks.");
+            if (inactivityRunnable != null) {
+                handler.removeCallbacks(inactivityRunnable);
+            }
+            cancelDelayedLogout();
+        } else {
+            Log.d(TAG, "App going to background, but timer is paused. No callbacks to remove.");
+        }
     }
 
     /**
@@ -161,31 +191,70 @@ public class SessionManager {
             // Exceeded absolute timeout in background
             Log.d(TAG, "App in background > 15 minutes. Forcing logout...");
             forceLogout();
-        } else {
+        }
+
+        if (!isInactivityTimerPaused) {
+            Log.d(TAG, "App returned to foreground within absolute timeout. Resetting activity time.");
             // User is back. Consider them active right now.
-            updateLastActivityTime();
+            updateLastActivityTime(); // This will reschedule the inactivity timer
+        } else {
+            Log.d(TAG, "App returned to foreground, but inactivity timer is paused.");
         }
     }
 
     /**
      * Clears ephemeral data and navigates to the welcome screen.
      */
-    public void forceLogout() {
-        // Clean ephemeral data
-        EphemeralPrefs.getInstance().clearAll();
-        // Cancel any queued warnings
-        handler.removeCallbacks(inactivityRunnable);
+//    public void forceLogout() {
+//        // Clean ephemeral data
+//        EphemeralPrefs.getInstance().clearAll();
+//        // Cancel any queued warnings
+//        handler.removeCallbacks(inactivityRunnable);
+//
+//        // Navigate to login/welcome
+//        Intent intent = new Intent(appContext, WelcomeActivity.class);
+//        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+//        appContext.startActivity(intent);
+//    }
 
-        // Navigate to login/welcome
+    public void forceLogout() {
+        Log.w(TAG, "Forcing logout NOW.");
+        // 1. Delete Keystore Key *FIRST*
+        try {
+            Log.d(TAG, "Attempting to delete HIPAA Keystore key...");
+            HIPAAKeyManager.deleteKey(); // Call the new delete method
+            Log.i(TAG, "HIPAA Keystore key deleted successfully.");
+        } catch (Exception e) {
+            // Log error but continue logout process. Key might not exist or other issue.
+            Log.e(TAG, "Error deleting HIPAA Keystore key during logout", e);
+        }
+
+        // 2. Clean ephemeral data
+        EphemeralPrefs.getInstance().clearAll();
+
+        // 3. Cancel any queued warnings or logouts
+        if (inactivityRunnable != null) {
+            handler.removeCallbacks(inactivityRunnable);
+            inactivityRunnable = null;
+        }
+        cancelDelayedLogout(); // Make sure delayed logout is cancelled
+
+        // 4. Reset state flags
+        isInactivityTimerPaused = false; // Reset pause state on logout
+
+        // 5. Navigate to login/welcome
+        Log.d(TAG, "Navigating to WelcomeActivity.");
         Intent intent = new Intent(appContext, WelcomeActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         appContext.startActivity(intent);
     }
 
+
     /**
      * Public method to manually logout user (e.g. from a logout button).
      */
     public void logout() {
+        Log.i(TAG, "User initiated logout.");
         NotificationRepository.getInstance().unregisterDevice();
         forceLogout();
     }
@@ -218,6 +287,30 @@ public class SessionManager {
         }
     }
 
+    /**
+     * Pauses the inactivity timer checks (warning and forced logout based on inactivity).
+     * The absolute background timeout (15 mins) still applies.
+     */
+    public void pauseInactivityTimer() {
+        Log.d(TAG, "Pausing inactivity timer.");
+        isInactivityTimerPaused = true;
+        // Remove any pending inactivity checks or delayed logouts
+        if (inactivityRunnable != null) {
+            handler.removeCallbacks(inactivityRunnable);
+        }
+        cancelDelayedLogout(); // Ensure delayed logout is also cancelled
+    }
+
+    /**
+     * Resumes the inactivity timer checks. Resets the last activity time.
+     */
+    public void resumeInactivityTimer() {
+        if (!isInactivityTimerPaused) return; // Only resume if it was paused
+        Log.d(TAG, "Resuming inactivity timer.");
+        isInactivityTimerPaused = false;
+        updateLastActivityTime(); // Restart the timer logic immediately
+    }
+
     public void setUserId(String userId) {
         EphemeralPrefs.getInstance().storeUserId(userId);
     }
@@ -244,6 +337,7 @@ public class SessionManager {
         ephemeralPrefs.storeUserType(userType.name());
         ephemeralPrefs.storeUserDateOfBirth(dateOfBirth);
 
+        isInactivityTimerPaused = false;
         updateLastActivityTime();
         setBackgroundTime();
 

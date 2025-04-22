@@ -16,12 +16,12 @@ import android.widget.Toast;
 
 import com.example.therapyai.R;
 
-import com.example.therapyai.ui.viewmodels.SessionViewModel;
+import com.example.therapyai.ui.viewmodels.DataViewModel;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;
 
-public class SessionActivity extends AppCompatActivity {
+public class DataActivity extends AppCompatActivity {
 
     public static final String EXTRA_SESSION_ID = "com.example.therapyai.ui.session.SESSION_ID";
     // Optional extras if needed early
@@ -30,7 +30,7 @@ public class SessionActivity extends AppCompatActivity {
 
     private static final String TAG = "SessionActivity";
 
-    private SessionViewModel sessionViewModel;
+    private DataViewModel sessionViewModel;
     private ViewPager2 viewPager;
     private TabLayout tabLayout;
     private MaterialToolbar toolbar;
@@ -41,7 +41,7 @@ public class SessionActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_session);
+        setContentView(R.layout.activity_data);
 
         sessionId = getIntent().getStringExtra(EXTRA_SESSION_ID);
         if (sessionId == null || sessionId.isEmpty()) {
@@ -51,7 +51,7 @@ public class SessionActivity extends AppCompatActivity {
             return;
         }
 
-        sessionViewModel = new ViewModelProvider(this).get(SessionViewModel.class);
+        sessionViewModel = new ViewModelProvider(this).get(DataViewModel.class);
 
         bindViews();
         setupToolbar();

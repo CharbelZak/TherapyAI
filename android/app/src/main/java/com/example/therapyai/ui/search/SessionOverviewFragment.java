@@ -15,7 +15,7 @@ import android.widget.TextView;
 import com.example.therapyai.R;
 import com.example.therapyai.data.local.models.SessionDetail;
 import com.example.therapyai.data.local.models.TranscriptEntry;
-import com.example.therapyai.ui.viewmodels.SessionViewModel;
+import com.example.therapyai.ui.viewmodels.DataViewModel;
 import com.example.therapyai.util.SentimentChartHelper;
 import com.github.mikephil.charting.charts.BarChart;
 import com.github.mikephil.charting.data.Entry;
@@ -28,7 +28,7 @@ public class SessionOverviewFragment extends Fragment {
 
     private static final String TAG = "SessionOverviewFrag";
     private static final float OVERVIEW_VISIBLE_GROUPS = 10f;
-    private SessionViewModel sessionViewModel;
+    private DataViewModel sessionViewModel;
     private TextView tvPatientInfo, tvTherapistInfo, tvSessionDate, tvSummary, tvGeneralNotes;
     private BarChart barChart;
     private Context mContext;
@@ -42,7 +42,7 @@ public class SessionOverviewFragment extends Fragment {
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        sessionViewModel = new ViewModelProvider(requireActivity()).get(SessionViewModel.class);
+        sessionViewModel = new ViewModelProvider(requireActivity()).get(DataViewModel.class);
     }
 
     @Nullable

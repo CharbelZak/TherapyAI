@@ -8,8 +8,10 @@ import androidx.room.Room;
 import com.example.therapyai.data.local.EphemeralPrefs;
 import com.example.therapyai.data.local.LocalStorageManager;
 import com.example.therapyai.data.local.SessionManager;
+import com.example.therapyai.data.local.dao.CardDao;
 import com.example.therapyai.data.local.dao.CategoryDao;
 import com.example.therapyai.data.local.db.AppDatabase;
+import com.example.therapyai.data.local.models.CardItem;
 import com.example.therapyai.data.local.models.CategoryItem;
 import com.example.therapyai.data.repository.NotificationRepository;
 import com.example.therapyai.data.repository.AuthRepository;
@@ -18,12 +20,17 @@ import com.example.therapyai.data.repository.RecordingRepository;
 import com.example.therapyai.data.repository.SearchRepository;
 import com.google.firebase.FirebaseApp;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class TherapyAIApp extends Application {
     private static final String TAG = "TherapyAIApp";
     private static TherapyAIApp instance;
     private AppDatabase db;
+    private final ExecutorService databaseInitExecutor = Executors.newSingleThreadExecutor();
 
 
     @Override
@@ -50,15 +57,11 @@ public class TherapyAIApp extends Application {
         EphemeralPrefs.init(this);
         LocalStorageManager.init(this);
 
-
-        // Apply theme mode from preferences
         LocalStorageManager.getInstance().applyThemeFromPreferences();
 
         initRepositories(true); // TODO: change to false when adding api source
 
-
-        db = Room.databaseBuilder(getApplicationContext(),
-                AppDatabase.class, "app-database").allowMainThreadQueries().build(); // TODO: change later to background thread
+        db = AppDatabase.getDatabase(this);
 
         addDefaultEntries();
 
@@ -73,19 +76,39 @@ public class TherapyAIApp extends Application {
     }
 
     private void addDefaultEntries() {
-        CategoryDao categoryDao = db.categoryDao();
-        List<CategoryItem> existingCategories = categoryDao.getAllCategories();
+        databaseInitExecutor.execute(() -> {
+            Log.d(TAG, "Checking/Adding Default DB Entries...");
+            try {
+                CategoryDao categoryDao = db.categoryDao();
+                if (categoryDao.getAllCategories().isEmpty()) {
+                    Log.d(TAG, "Adding default categories...");
+                    categoryDao.insertAll(
+                            new CategoryItem("All"),
+                            new CategoryItem("Dialog"),
+                            new CategoryItem("VR"),
+                            new CategoryItem("+")
+                    );
+                } else {
+                    Log.d(TAG, "Default categories already exist.");
+                }
 
-        if (existingCategories == null || existingCategories.isEmpty()) {
-            categoryDao.insertAll(
-                    new CategoryItem("All"),
-                    new CategoryItem("Dialog"),
-                    new CategoryItem("VR"),
-                    new CategoryItem("Special"),
-                    new CategoryItem("+")
-            );
-        }
+                CardDao cardDao = db.cardDao();
+                if (cardDao.getAllCards().isEmpty()) {
+                    Log.d(TAG, "Adding default card item...");
+                    Set<String> defaultCategories = new HashSet<>();
 
+                    CardItem defaultCard = new CardItem("Default Audio", "Default description");
+                    defaultCard.setCategories(defaultCategories);
+                    defaultCard.setType("Default Audio");
+                    cardDao.insertCard(defaultCard);
+                } else {
+                    Log.d(TAG, "Default card(s) already exist.");
+                }
+                Log.d(TAG, "Default DB Entry check complete.");
+            } catch (Exception e) {
+                Log.e(TAG, "Error adding default DB entries", e);
+            }
+        });
     }
 
     private void initRepositories(boolean useMockData) {

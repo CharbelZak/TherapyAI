@@ -130,7 +130,7 @@
             android:exported="false"
         />
         <activity
-            android:name=".ui.search.SessionActivity"
+            android:name=".ui.search.DataActivity"
             android:parentActivityName=".ui.MainActivity"
             android:exported="false" />
 

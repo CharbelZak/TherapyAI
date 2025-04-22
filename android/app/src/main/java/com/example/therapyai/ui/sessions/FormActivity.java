@@ -17,16 +17,16 @@ import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 
 import com.example.therapyai.R;
+import com.example.therapyai.BaseSessionActivity;
 import com.example.therapyai.ui.sessions.defaultAudio.AudioRecordActivity;
 import com.example.therapyai.util.AESUtil;
 import com.example.therapyai.util.DateInputMask;
 import com.google.android.material.textfield.TextInputEditText;
 
-public class FormActivity extends AppCompatActivity {
+public class FormActivity extends BaseSessionActivity {
 
     private RadioGroup radioGroup;
     private RadioButton radioQrCode, radioManual;
@@ -40,17 +40,14 @@ public class FormActivity extends AppCompatActivity {
     private boolean isQrScanned = false;
     private String encryptedQrData = null;
 
-    // Manual Entry fields
     private TextInputEditText etFirstName, etLastName, etPatientId, etDateOfBirth;
     private CheckBox checkboxAccept;
 
-    // Common
     private Button btnStartSession;
 
-    // Activity Result Launcher for QR scanning
     private ActivityResultLauncher<Intent> qrScanLauncher;
 
-    // Extra keys
+    public static final String EXTRA_CARD_ID = "extra_card_id";
     public static final String EXTRA_TITLE = "extra_title";
     public static final String EXTRA_DESCRIPTION = "extra_description";
     public static final String EXTRA_PATIENT_DATA = "extra_patient_data";
@@ -60,7 +57,7 @@ public class FormActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_session_form);
 
-        // Get the title and description from the intent
+
         String title = getIntent().getStringExtra(EXTRA_TITLE);
         String description = getIntent().getStringExtra(EXTRA_DESCRIPTION);
 

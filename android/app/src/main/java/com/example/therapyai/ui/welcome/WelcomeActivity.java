@@ -80,7 +80,7 @@ public class WelcomeActivity extends AppCompatActivity {
     private void setupStatsViewPager() {
         List<StatsItem> statsItems = new ArrayList<>();
 
-        // Add your stats
+        statsItems.add(new StatsItem("The Spanish Home", "Tailor Made and Adaptable",R.drawable.bait_sfaradi_logo));
         statsItems.add(new StatsItem("Better Experience", "Fast & Easy Session Documentation",R.drawable.appreciate));
         statsItems.add(new StatsItem("Productive Sessions", "Better, Uninterrupted Sessions", R.drawable.knowledge));
         statsItems.add(new StatsItem("Quality Analytics", "Providing Data Driven AI Solutions", R.drawable.projections));

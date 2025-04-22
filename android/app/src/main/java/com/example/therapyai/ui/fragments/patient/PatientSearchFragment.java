@@ -21,7 +21,7 @@ import com.example.therapyai.data.local.SessionManager;
 import com.example.therapyai.data.local.models.SessionSummary;
 import com.example.therapyai.data.local.models.SearchItem;
 import com.example.therapyai.data.repository.SearchRepository;
-import com.example.therapyai.ui.search.SessionActivity;
+import com.example.therapyai.ui.search.DataActivity;
 import com.example.therapyai.ui.adapters.SearchAdapter;
 import androidx.appcompat.widget.SearchView;
 import android.view.inputmethod.InputMethodManager;
@@ -111,10 +111,10 @@ public class PatientSearchFragment extends Fragment {
             @Override
             public void onSessionClick(SessionSummary sessionSummary) {
                 Log.d(TAG, "Session clicked: " + sessionSummary.getId());
-                Intent intent = new Intent(requireContext(), SessionActivity.class);
-                intent.putExtra(SessionActivity.EXTRA_SESSION_ID, sessionSummary.getId());
-                intent.putExtra(SessionActivity.EXTRA_PATIENT_ID, patientId);
-                intent.putExtra(SessionActivity.EXTRA_THERAPIST_ID, sessionSummary.getTherapistId());
+                Intent intent = new Intent(requireContext(), DataActivity.class);
+                intent.putExtra(DataActivity.EXTRA_SESSION_ID, sessionSummary.getId());
+                intent.putExtra(DataActivity.EXTRA_PATIENT_ID, patientId);
+                intent.putExtra(DataActivity.EXTRA_THERAPIST_ID, sessionSummary.getTherapistId());
                 startActivity(intent);
             }
         });

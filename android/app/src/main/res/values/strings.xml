@@ -45,13 +45,15 @@
 
 
     <!-- activity_send.xml -->
-    <string name="header_review_session_notes">Review Session Notes</string>
+<!--    <string name="header_review_session_notes">Review Session Notes</string>-->
     <string name="button_add_summary">Add Summary</string>
     <string name="button_edit_summary">Edit Summary</string>
     <string name="button_delete_session">Delete</string>
     <string name="button_submit_session">Submit</string>
 
     <!-- Dialogs & Toasts (AudioRecordActivity) -->
+    <string name="button_next">Next</string>
+    <string name="button_back">Back</string>
     <string name="toast_service_not_ready">Recording service not ready yet.</string>
     <string name="toast_permission_required">Audio recording permission is required.</string>
     <string name="toast_permission_granted">Audio permission granted.</string>
@@ -74,9 +76,14 @@
     <string name="dialog_message_cancel_recording">Are you sure you want to cancel? The current recording and notes will be permanently lost.</string>
     <string name="button_yes_cancel">Yes, Cancel</string>
     <string name="button_no_keep_recording">No, Keep Recording</string>
-    <string name="note_title_timestamped">Note [%s]</string> <!-- %s is for the timestamp -->
-    <string name="note_title_generic">Note %d</string> <!-- %d is for the note number -->
+    <string name="note_title_timestamped">Timed Note - %s</string> <!-- %s is for the timestamp -->
+    <string name="note_title_generic">General Note #%d</string> <!-- %d is for the note number -->
     <string name="label_add_timestamp">Include timestamp (%s)</string> <!-- Added for checkbox in dialog -->
+    <string name="dialog_title_add_summary_mandatory">Add Session Summary (Required)</string>
+    <string name="button_discard_session">Discard Session</string>
+    <string name="error_summary_cannot_be_empty">Summary cannot be empty.</string>
+    <string name="error_summary_cannot_be_empty_submit">A non-empty summary is required to submit the session.</string>
+    <string name="toast_upload_in_progress">Upload in progress, please wait.</string>
 
     <!-- Dialogs & Toasts (SendActivity) -->
     <string name="error_invalid_data">Error: Invalid recording data received.</string>
@@ -97,6 +104,16 @@
     <string name="dialog_message_cancel_submission">Are you sure you want to discard this session? The recording and notes will be permanently lost.</string>
     <string name="button_yes_discard">Yes, Discard</string>
     <string name="button_no_stay">No, Stay</string>
+
+    <string name="header_add_summary">Add Session Summary</string>
+    <string name="hint_enter_summary">Enter session summary here (Required)</string>
+    <string name="button_save_summary_and_continue">Save &amp; Review</string>
+    <string name="header_review_session_notes">Review &amp; Submit Session</string>
+    <string name="note_title_summary">Summary</string>
+
+
+    <string name="error_select_type">Must select a type for the session.</string>
+
 
     <!-- Recording Repository -->
     <string name="error_upload_file_missing_empty">Audio file not found or is empty.</string>

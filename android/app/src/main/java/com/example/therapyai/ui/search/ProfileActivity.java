@@ -1,7 +1,6 @@
 package com.example.therapyai.ui.search; // Changed package
 
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.lifecycle.ViewModelProvider; // Consider ViewModel
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import android.content.Intent;
@@ -21,7 +20,6 @@ import com.example.therapyai.data.local.models.Profile;
 import com.example.therapyai.data.local.models.SessionSummary;
 import com.example.therapyai.data.repository.SearchRepository; // Need repository
 import com.example.therapyai.ui.adapters.SessionSummaryAdapter; // Use new adapter
-import com.example.therapyai.ui.search.SessionActivity; // New session activity
 import com.google.android.material.appbar.MaterialToolbar; // For toolbar
 
 import java.util.ArrayList;
@@ -101,10 +99,10 @@ public class ProfileActivity extends AppCompatActivity {
     private void setupRecyclerView() {
         sessionSummaryAdapter = new SessionSummaryAdapter(this, sessionSummary -> {
             Log.d(TAG, "Session summary clicked: " + sessionSummary.getId());
-            Intent intent = new Intent(ProfileActivity.this, SessionActivity.class);
-            intent.putExtra(SessionActivity.EXTRA_SESSION_ID, sessionSummary.getId());
-            intent.putExtra(SessionActivity.EXTRA_PATIENT_ID, sessionSummary.getPatientId());
-            intent.putExtra(SessionActivity.EXTRA_THERAPIST_ID, sessionSummary.getTherapistId());
+            Intent intent = new Intent(ProfileActivity.this, DataActivity.class);
+            intent.putExtra(DataActivity.EXTRA_SESSION_ID, sessionSummary.getId());
+            intent.putExtra(DataActivity.EXTRA_PATIENT_ID, sessionSummary.getPatientId());
+            intent.putExtra(DataActivity.EXTRA_THERAPIST_ID, sessionSummary.getTherapistId());
             startActivity(intent);
         });
         rvProfileSessions.setLayoutManager(new LinearLayoutManager(this));

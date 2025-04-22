@@ -26,13 +26,13 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.therapyai.R; // Ensure this path is correct
+import com.example.therapyai.BaseSessionActivity;
 import com.example.therapyai.data.local.models.NoteCard;
 import com.example.therapyai.data.local.models.RecordingData;
 import com.example.therapyai.ui.adapters.NoteCardAdapter;
@@ -50,7 +50,7 @@ import java.util.concurrent.Executors;
 
 import javax.crypto.SecretKey;
 
-public class AudioRecordActivity extends AppCompatActivity {
+public class AudioRecordActivity extends BaseSessionActivity {
 
     private static final String TAG = "AudioRecordActivity";
     private static final int REQUEST_RECORD_AUDIO_PERMISSION = 101;
@@ -266,7 +266,13 @@ public class AudioRecordActivity extends AppCompatActivity {
             stopUiUpdates();
             updateUiBasedOnServiceState();
             Toast.makeText(AudioRecordActivity.this, R.string.toast_service_disconnected, Toast.LENGTH_LONG).show();
-            // TODO: Consider how to recover or inform user if this happens mid-recording
+
+            // TODO: vibrate and play a sound, popup a dialog and move to send activity
+
+
+            File rawFile = recordingService.getRawRecordingFile();
+            goToSendActivity(rawFile.getAbsolutePath());
+
         }
     };
 

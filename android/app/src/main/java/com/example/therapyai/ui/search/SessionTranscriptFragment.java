@@ -20,7 +20,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.therapyai.R;
 import com.example.therapyai.data.local.models.TranscriptEntry;
 import com.example.therapyai.ui.adapters.FinalTranscriptAdapter;
-import com.example.therapyai.ui.viewmodels.SessionViewModel;
+import com.example.therapyai.ui.viewmodels.DataViewModel;
 import com.example.therapyai.util.SentimentChartHelper;
 import com.github.mikephil.charting.charts.BarChart;
 import com.github.mikephil.charting.components.YAxis;
@@ -38,7 +38,7 @@ public class SessionTranscriptFragment extends Fragment {
 
     private static final String TAG = "SessionTranscriptFrag";
     private static final float TRANSCRIPT_VISIBLE_GROUPS = 6f;
-    private SessionViewModel sessionViewModel;
+    private DataViewModel sessionViewModel;
     private RecyclerView rvTranscript;
     private FinalTranscriptAdapter transcriptAdapter;
     private BarChart barChartTranscript;
@@ -68,7 +68,7 @@ public class SessionTranscriptFragment extends Fragment {
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        sessionViewModel = new ViewModelProvider(requireActivity()).get(SessionViewModel.class);
+        sessionViewModel = new ViewModelProvider(requireActivity()).get(DataViewModel.class);
     }
 
     @Nullable

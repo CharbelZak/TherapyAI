@@ -7,7 +7,7 @@ import androidx.room.PrimaryKey;
 public class CategoryItem {
     @PrimaryKey
     @NonNull
-    private String name;   // Using name as the primary key
+    private String name;
     private boolean isSelected;
     private boolean isDefault;
     private int position;
@@ -17,10 +17,10 @@ public class CategoryItem {
         this.isSelected = false;
         if (name.equals("All")) {
             this.isDefault = true;
-            this.position = 0;
+            this.position = 1;
         } else if (name.equals("+")) {
             this.isDefault = true;
-            this.position = 1;
+            this.position = 0;
         }
         else {
             this.isDefault = false;

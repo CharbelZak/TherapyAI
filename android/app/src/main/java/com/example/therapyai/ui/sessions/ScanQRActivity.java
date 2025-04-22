@@ -5,12 +5,12 @@ import android.os.Bundle;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.therapyai.BaseSessionActivity;
 import com.google.zxing.integration.android.IntentIntegrator;
 import com.google.zxing.integration.android.IntentResult;
 
-public class ScanQRActivity extends AppCompatActivity {
+public class ScanQRActivity extends BaseSessionActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {

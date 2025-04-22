@@ -1,6 +1,8 @@
 package com.example.therapyai.util;
 
 
+import androidx.lifecycle.Observer;
+
 /**
  * Used as a wrapper for data that is exposed via a LiveData that represents an event.
  * Helps prevent events (like navigation or SnackBar messages) from firing multiple times
@@ -42,5 +44,39 @@ public class Event<T> {
      */
     public boolean hasBeenHandled() {
         return hasBeenHandled;
+    }
+
+
+    /**
+     * An {@link Observer} for {@link Event}s, simplifying the pattern of checking if the {@link Event}'s content has
+     * already been handled.
+     *
+     * @param <T> The type of the content.
+     */
+    public static class EventObserver<T> implements Observer<Event<T>> {
+        private final OnEventUnhandledContent<T> onEventUnhandledContent;
+
+        public EventObserver(OnEventUnhandledContent<T> onEventUnhandledContent) {
+            this.onEventUnhandledContent = onEventUnhandledContent;
+        }
+
+        @Override
+        public void onChanged(Event<T> event) {
+            if (event != null) {
+                T content = event.getContentIfNotHandled();
+                if (content != null) {
+                    onEventUnhandledContent.onEventUnhandledContent(content);
+                }
+            }
+        }
+    }
+
+    /**
+     * Functional interface for handling unhandled event content.
+     * @param <T>
+     */
+    @FunctionalInterface
+    public interface OnEventUnhandledContent<T> {
+        void onEventUnhandledContent(T value);
     }
 }
