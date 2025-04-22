@@ -45,7 +45,6 @@ public class MainViewPagerAdapter extends FragmentStateAdapter {
 
     @Override
     public int getItemCount() {
-        // Assuming 3 tabs for both user types
         return 3;
     }
 
@@ -58,7 +57,7 @@ public class MainViewPagerAdapter extends FragmentStateAdapter {
         } else if (menuItemId == R.id.nav_browse) {
             return POSITION_BROWSE;
         }
-        return -1; // Or a default position
+        return POSITION_SESSION;
     }
 
     // Helper methods to map ViewPager position to menu item ID

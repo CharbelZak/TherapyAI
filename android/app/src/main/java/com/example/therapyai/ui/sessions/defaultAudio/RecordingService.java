@@ -18,6 +18,7 @@ import android.util.Log;
 import androidx.core.app.NotificationCompat;
 
 import com.example.therapyai.R;
+import com.example.therapyai.ui.sessions.SessionHostActivity;
 
 import java.io.File;
 import java.io.IOException;
@@ -311,7 +312,7 @@ public class RecordingService extends Service {
     }
 
     private Notification createNotification(String text) {
-        Intent notificationIntent = new Intent(this, AudioRecordActivity.class);
+        Intent notificationIntent = new Intent(this, SessionHostActivity.class);
         notificationIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pendingIntent = PendingIntent.getActivity(this, 0, notificationIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);

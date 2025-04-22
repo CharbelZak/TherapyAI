@@ -7,8 +7,6 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.preference.PreferenceManager;
 import android.util.Log;
 import android.util.TypedValue;
@@ -27,8 +25,10 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.SearchView;
 import androidx.core.content.ContextCompat;
-import androidx.core.view.MenuHost;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleOwner;
 import androidx.core.view.MenuProvider;
+import androidx.core.view.MenuHost;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.ItemTouchHelper;
@@ -40,7 +40,6 @@ import com.example.therapyai.data.local.models.CardItem;
 import com.example.therapyai.data.local.models.CategoryItem;
 import com.example.therapyai.ui.adapters.CategoryAdapter;
 import com.example.therapyai.ui.adapters.SessionCardAdapter;
-import com.example.therapyai.ui.sessions.FormActivity;
 import com.example.therapyai.ui.dialogs.SaveCardDialogFragment;
 import com.example.therapyai.ui.sessions.SessionHostActivity;
 import com.example.therapyai.ui.viewmodels.CardViewModel;
@@ -72,12 +71,14 @@ public class TherapistSessionFragment extends Fragment implements
     private boolean isSearchActive = false;
     private String currentSearchQuery = "";
     private String selectedCategory = "All";
+    private MenuProvider therapistMenuProvider;
 //    private CategoryItem allCategoryItem;
 //    private CategoryItem addCategoryItem;
 
     private static final String PREF_SWIPE_RIGHT_ACTION = "pref_swipe_right_action";
     private static final String SWIPE_ACTION_DELETE = "delete";
     private static final String SWIPE_ACTION_EDIT = "edit";
+
 
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
@@ -314,10 +315,13 @@ public class TherapistSessionFragment extends Fragment implements
 
     private void setupMenuProvider() {
         MenuHost menuHost = requireActivity();
-        menuHost.addMenuProvider(new MenuProvider() {
+        LifecycleOwner viewLifecycleOwner = getViewLifecycleOwner(); // Get the view's lifecycle owner
+
+        // Create the MenuProvider (can be an anonymous class as before, or a separate variable)
+        therapistMenuProvider = new MenuProvider() {
             @Override
             public void onCreateMenu(@NonNull Menu menu, @NonNull MenuInflater menuInflater) {
-                menuInflater.inflate(R.menu.menu_session_fragment, menu);
+                menuInflater.inflate(R.menu.menu_main, menu);
 
                 final Menu finalMenu = menu;
 
@@ -327,11 +331,12 @@ public class TherapistSessionFragment extends Fragment implements
                 searchView.setQueryHint("Search cards...");
 
                 searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
+                    // ... (rest of listener code remains the same)
                     @Override
                     public boolean onQueryTextSubmit(String query) {
                         isSearchActive = true;
                         currentSearchQuery = query;
-                        sessionCardAdapter.filter(query);
+                        if (sessionCardAdapter != null) sessionCardAdapter.filter(query); // Safety check
                         return false;
                     }
 
@@ -339,26 +344,31 @@ public class TherapistSessionFragment extends Fragment implements
                     public boolean onQueryTextChange(String newText) {
                         isSearchActive = !newText.isEmpty();
                         currentSearchQuery = newText;
-                        sessionCardAdapter.filter(newText);
+                        if (sessionCardAdapter != null) sessionCardAdapter.filter(newText); // Safety check
                         return true;
                     }
                 });
 
                 searchItem.setOnActionExpandListener(new MenuItem.OnActionExpandListener() {
+                    // ... (rest of listener code remains the same)
                     @Override
                     public boolean onMenuItemActionExpand(MenuItem item) {
-                        finalMenu.findItem(R.id.action_edit_cards).setVisible(false);
-                        finalMenu.findItem(R.id.action_delete).setVisible(false);
+                        if (finalMenu != null) { // Safety check
+                            finalMenu.findItem(R.id.action_edit_cards).setVisible(false);
+                            finalMenu.findItem(R.id.action_delete).setVisible(false);
+                        }
                         return true;
                     }
 
                     @Override
                     public boolean onMenuItemActionCollapse(MenuItem item) {
-                        finalMenu.findItem(R.id.action_edit_cards).setVisible(true);
-                        finalMenu.findItem(R.id.action_delete).setVisible(isEditMode);
+                        if (finalMenu != null) { // Safety check
+                            finalMenu.findItem(R.id.action_edit_cards).setVisible(true);
+                            finalMenu.findItem(R.id.action_delete).setVisible(isEditMode);
+                        }
                         isSearchActive = false;
                         currentSearchQuery = "";
-                        sessionCardAdapter.filter("");
+                        if (sessionCardAdapter != null) sessionCardAdapter.filter(""); // Safety check
                         return true;
                     }
                 });
@@ -366,10 +376,11 @@ public class TherapistSessionFragment extends Fragment implements
 
             @Override
             public boolean onMenuItemSelected(@NonNull MenuItem menuItem) {
-                if (menuItem.getItemId() == R.id.action_edit_cards) {
+                int itemId = menuItem.getItemId();
+                if (itemId == R.id.action_edit_cards) {
                     toggleEditMode();
                     return true;
-                } else if (menuItem.getItemId() == R.id.action_delete) {
+                } else if (itemId == R.id.action_delete) {
                     deleteSelectedItems();
                     return true;
                 }
@@ -378,9 +389,18 @@ public class TherapistSessionFragment extends Fragment implements
 
             @Override
             public void onPrepareMenu(@NonNull Menu menu) {
+                // This logic will now only run when the fragment is RESUMED
+                // and the menu needs to be prepared.
                 MenuItem editItem = menu.findItem(R.id.action_edit_cards);
                 MenuItem deleteItem = menu.findItem(R.id.action_delete);
                 MenuItem searchItem = menu.findItem(R.id.action_search);
+
+                // Ensure items exist before accessing them
+                if (editItem == null || deleteItem == null || searchItem == null) {
+                    Log.w(TAG, "Menu items not found during onPrepareMenu");
+                    return;
+                }
+
 
                 editItem.setIcon(isEditMode ?
                         R.drawable.baseline_done_all_24 :
@@ -397,19 +417,25 @@ public class TherapistSessionFragment extends Fragment implements
                 }
 
 
-                int tintColor = getThemeColor(R.attr.colorOnPrimaryBackground);
-                if (editItem.getIcon() != null) {
-                    editItem.getIcon().setTint(tintColor);
-                }
-                if (deleteItem.getIcon() != null) {
-                    deleteItem.getIcon().setTint(tintColor);
-                }
-                if (searchItem.getIcon() != null) {
-                    searchItem.getIcon().setTint(tintColor);
+                // Apply tint based on theme (only if context is available)
+                if (isAdded() && getContext() != null) {
+                    int tintColor = getThemeColor(R.attr.colorOnPrimaryBackground);
+                    if (editItem.getIcon() != null) {
+                        editItem.getIcon().setTint(tintColor);
+                    }
+                    if (deleteItem.getIcon() != null) {
+                        deleteItem.getIcon().setTint(tintColor);
+                    }
+                    if (searchItem.getIcon() != null) {
+                        searchItem.getIcon().setTint(tintColor);
+                    }
+                } else {
+                    Log.w(TAG, "Fragment not attached during onPrepareMenu, cannot apply tint.");
                 }
             }
+        }; // End of MenuProvider creation
 
-        }, getViewLifecycleOwner());
+        menuHost.addMenuProvider(therapistMenuProvider, viewLifecycleOwner, Lifecycle.State.RESUMED);
     }
 
     // Helper to update a shared loading indicator
@@ -757,6 +783,17 @@ public class TherapistSessionFragment extends Fragment implements
             }
         }
         return null;
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+
+        cardRecyclerView = null;
+        recyclerViewCategories = null;
+        fabAdd = null;
+        sessionCardAdapter = null;
+        categoryAdapter = null;
     }
 
     private int getThemeColor(int attr) {
