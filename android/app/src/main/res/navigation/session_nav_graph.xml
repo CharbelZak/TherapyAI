@@ -83,7 +83,7 @@
 
     <fragment
         android:id="@+id/addSummaryFragment"
-        android:name="com.example.therapyai.ui.sessions.defaultAudio.AddSummaryFragment"
+        android:name="com.example.therapyai.ui.sessions.AddSummaryFragment"
         android:label="fragment_add_summary"
         tools:layout="@layout/fragment_add_summary" >
         <action
@@ -98,7 +98,7 @@
     </fragment>
     <fragment
         android:id="@+id/reviewSubmitFragment"
-        android:name="com.example.therapyai.ui.sessions.defaultAudio.ReviewSubmitFragment"
+        android:name="com.example.therapyai.ui.sessions.ReviewSubmitFragment"
         android:label="fragment_review_submit"
         tools:layout="@layout/fragment_review_submit" />
 

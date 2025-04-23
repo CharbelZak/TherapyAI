@@ -7,6 +7,7 @@ import android.util.Log;
 import com.example.therapyai.data.local.EphemeralPrefs;
 import com.example.therapyai.data.local.SessionManager;
 // Import NEW response/request models
+import com.example.therapyai.data.local.models.Profile;
 import com.example.therapyai.data.remote.models.SessionDetailResponse;
 import com.example.therapyai.data.remote.models.SessionSummaryResponse;
 // Import necessary existing models
@@ -20,9 +21,11 @@ import com.example.therapyai.data.remote.models.ProfileResponse;
 import com.example.therapyai.data.remote.models.SessionSubmissionResponse;
 import com.google.gson.Gson; // Keep if used for metadata/mocking
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date; // Keep if used for mocking
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import okhttp3.MultipartBody;
@@ -292,31 +295,69 @@ public class TherapyApiImpl {
             ProfileResponse profile = new ProfileResponse();
             String patientId = "mock_P_" + (100 + i);
             profile.setId(patientId);
-            profile.setName("Patient " + query + " " + i);
+            profile.setFullName("Patient " + query + " " + i);
             profile.setPictureUrl("https://i.pravatar.cc/150?img=" + i); // Placeholder image service
-            profile.setNationalId("NatID" + (123450 + i));
+            profile.setDateOfBirth(getRandomDate(2000, 365 * 2));
             // Give some mock session IDs associated with this profile
-            List<String> sessionIds = new ArrayList<>();
-            sessionIds.add("mock_S_" + patientId + "_1");
-            sessionIds.add("mock_S_" + patientId + "_2");
-            profile.setDataEntryIds(sessionIds);
+//            List<String> sessionIds = new ArrayList<>();
+//            sessionIds.add("mock_S_" + patientId + "_1");
+//            sessionIds.add("mock_S_" + patientId + "_2");
+//            profile.setDataEntryIds(sessionIds);
             mockProfiles.add(profile);
 
             // Add mock session scores
-            List<ProfileResponse.SessionScores> sessionScores = new ArrayList<>();
-            for (String sessionId : sessionIds) {
-                ProfileResponse.SessionScores score = new ProfileResponse.SessionScores();
-                score.setSessionId(sessionId);
-                score.setDate("2024-03-" + (10 + i));
-                score.setPositive(Math.random());
-                score.setNeutral(Math.random() * 0.5);
-                score.setNegative(Math.random() * 0.5);
-                sessionScores.add(score);
+            List<ProfileResponse.SessionScores> scores = new ArrayList<>();
+            int sessionCount = 3 + (int)(Math.random() * 5); // Random number of sessions (3-7)
+            List<String> sessionIds = new ArrayList<>(); // Also keep track of IDs if needed
+
+            for (int j = 1; j <= sessionCount; j++) {
+                String sessionId = "mock_S_" + patientId + "_" + j;
+                String title = "Mock Session " + j;
+                sessionIds.add(sessionId);
+
+                String date = getRandomDate(2023, 365 * 2); // Sessions within last 2 years
+                String desc = "Mock session " + j + " summary excerpt for " + profile.getFullName() + ".";
+                // Generate random scores (summing roughly to 1)
+//                double neg = Math.random() * 0.5;
+//                double pos = Math.random() * (1.0 - neg);
+//                double neu = 1.0 - neg - pos;
+                double neg = Math.random() * 0.4; // More likely neutral/positive
+                double pos = Math.random() * 0.6;
+                if (i == 1 || i == 2) neg = Math.random() * 0.6; // More negative early on
+                if (i >= 4) pos = 0.4 + Math.random() * 0.6; // More positive later
+
+                double neu = 1.0 - neg - pos;
+                if (neu < 0) { // Basic normalization if sum > 1
+                    double total = neg+pos;
+                    neg = neg/total;
+                    pos = pos/total;
+                    neu = 0;
+                }
+
+
+                scores.add(new ProfileResponse.SessionScores(sessionId, title, date, desc.substring(0, Math.min(desc.length(), 50)), pos, neu, neg));
             }
-            profile.setSessionScores(sessionScores);
+
+            // Set the generated scores and IDs on the profile response
+            profile.setSessionScores(scores);
+//            profile.setDataEntryIds(sessionIds); // Keep setting this if ProfileResponse requires it
+
+            mockProfiles.add(profile);
         }
         Log.d(MOCK_TAG, "Generated " + mockProfiles.size() + " mock profiles for query: " + query);
+        // Log details of the first mock profile's scores for debugging
+        if (!mockProfiles.isEmpty() && mockProfiles.get(0).getSessionScores() != null && !mockProfiles.get(0).getSessionScores().isEmpty()) {
+            Log.d(MOCK_TAG, "First mock profile (" + mockProfiles.get(0).getFullName() + ") has " + mockProfiles.get(0).getSessionScores().size() + " session scores.");
+            // Log first score details
+            ProfileResponse.SessionScores firstScore = mockProfiles.get(0).getSessionScores().get(0);
+            Log.d(MOCK_TAG, " -> First Score Example: ID=" + firstScore.getSessionId() + ", Date=" + firstScore.getDate() + ", Desc=" + firstScore.getShortDescription() + ", P=" + firstScore.getPositive());
+        } else if (!mockProfiles.isEmpty()){
+            Log.d(MOCK_TAG, "First mock profile (" + mockProfiles.get(0).getFullName() + ") has NO session scores.");
+        }
+
+        Log.d(MOCK_TAG, "Generated " + mockProfiles.size() + " mock profiles for query: " + query);
         return mockProfiles;
+
     }
 
     private List<SessionSummaryResponse> getMockSessionSummaries(String query) {
@@ -477,6 +518,16 @@ public class TherapyApiImpl {
         }
         Log.d(MOCK_TAG, "Generated mock transcript JSON for ID: " + dataId);
         return mockJson;
+    }
+
+    private String getRandomDate(int yearStart, int daysAgoMax) {
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        cal.set(java.util.Calendar.YEAR, yearStart + (int)(Math.random() * (java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) - yearStart + 1)));
+        cal.set(java.util.Calendar.DAY_OF_YEAR, 1 + (int)(Math.random() * cal.getActualMaximum(java.util.Calendar.DAY_OF_YEAR)));
+        // Or make dates sequential going back
+        // cal.add(Calendar.DAY_OF_YEAR, - (int)(Math.random() * daysAgoMax));
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
+        return sdf.format(cal.getTime());
     }
 
 }

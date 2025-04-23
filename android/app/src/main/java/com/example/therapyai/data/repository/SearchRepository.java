@@ -136,17 +136,36 @@ public class SearchRepository {
 
     private List<Profile> convertToProfiles(List<ProfileResponse> responses) {
         if (responses == null) return new ArrayList<>();
+
         return responses.stream()
-                .map(response -> new Profile(
-                        response.getId(),
-                        response.getName(),
-                        response.getLastName(),
-                        response.getEmail(),
-                        response.getDateOfBirth(),
-                        response.getNationalId(),
-                        response.getPictureUrl(),
-                        response.getDataEntryIds() != null ? new ArrayList<>(response.getDataEntryIds()) : new ArrayList<>()
-                ))
+                .map(response -> {
+                    List<Profile.SessionScores> localScores = new ArrayList<>();
+                    if (response.getSessionScores() != null) {
+                        localScores = response.getSessionScores().stream()
+                                .map(remoteScore -> new Profile.SessionScores( // Create LOCAL SessionScores
+                                        remoteScore.getSessionId(),
+                                        remoteScore.getTitle(),
+                                        remoteScore.getDate(),
+                                        remoteScore.getShortDescription(),
+                                        remoteScore.getPositive(), // Assuming types are compatible (double to double)
+                                        remoteScore.getNeutral(),
+                                        remoteScore.getNegative()
+                                ))
+                                .collect(Collectors.toList());
+                    }
+
+                    Profile localProfile = new Profile(
+                            response.getId(),
+                            response.getFullName(),
+                            response.getEmail(),
+                            response.getDateOfBirth(),
+                            response.getPictureUrl()
+                    );
+
+                    localProfile.setSessionScores(localScores);
+
+                    return localProfile;
+                })
                 .collect(Collectors.toList());
     }
 

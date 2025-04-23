@@ -1,4 +1,4 @@
-package com.example.therapyai.ui.sessions.defaultAudio; // Keep package or move to common sessions package
+package com.example.therapyai.ui.sessions;
 
 import android.os.Bundle;
 import android.util.Log;
@@ -17,13 +17,12 @@ import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
 
 import com.example.therapyai.R;
-import com.example.therapyai.data.local.models.NoteCard;
 import com.example.therapyai.ui.viewmodels.SessionViewModel; // <<< Use SessionViewModel
 
 public class AddSummaryFragment extends Fragment {
 
     private static final String TAG = "AddSummaryFragment";
-    private SessionViewModel viewModel; // <<< Use SessionViewModel
+    private SessionViewModel viewModel;
     private NavController navController;
     private EditText etSummary;
     private Button btnSaveSummary;
@@ -36,7 +35,6 @@ public class AddSummaryFragment extends Fragment {
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Log.d(TAG, "onCreate");
-        // Get the Activity-scoped SessionViewModel
         viewModel = new ViewModelProvider(requireActivity()).get(SessionViewModel.class);
     }
 
@@ -56,15 +54,12 @@ public class AddSummaryFragment extends Fragment {
         Log.d(TAG, "onViewCreated");
         navController = NavHostFragment.findNavController(this);
 
-        // Observe the summary note from the ViewModel to pre-fill the EditText
         viewModel.summaryNote.observe(getViewLifecycleOwner(), summaryNote -> {
             if (summaryNote != null && summaryNote.getContent() != null && etSummary.getText().toString().isEmpty()) {
-                // Only pre-fill if EditText is currently empty to avoid overwriting user edits during config changes
                 Log.d(TAG, "Pre-filling summary EditText from ViewModel.");
                 etSummary.setText(summaryNote.getContent());
             } else if (summaryNote == null) {
                 Log.d(TAG, "Summary note is null in ViewModel.");
-                // Optionally clear etSummary if needed: etSummary.setText("");
             }
         });
 
@@ -72,22 +67,16 @@ public class AddSummaryFragment extends Fragment {
             String summaryText = etSummary.getText().toString().trim();
             if (!summaryText.isEmpty()) {
                 Log.d(TAG, "Save Summary button clicked. Updating ViewModel.");
-                viewModel.updateSummary(summaryText); // Update the summary in the ViewModel
+                viewModel.updateSummary(summaryText);
 
-                // --- Navigate to the next step (ReviewSubmitFragment) ---
                 Log.d(TAG, "Navigating to ReviewSubmitFragment.");
-                // Use the action defined in the navigation graph
                 navController.navigate(R.id.action_addSummaryFragment_to_reviewSubmitFragment);
-                // Navigation is no longer dependent on observing isSummaryReady in the Activity
 
             } else {
                 etSummary.setError(getString(R.string.error_summary_cannot_be_empty));
                 Toast.makeText(getContext(), R.string.error_summary_cannot_be_empty, Toast.LENGTH_SHORT).show();
             }
         });
-
-        // Update Activity Toolbar Title (Optional)
-        // ((AppCompatActivity) requireActivity()).getSupportActionBar().setTitle("Add Session Summary");
     }
 
     @Override

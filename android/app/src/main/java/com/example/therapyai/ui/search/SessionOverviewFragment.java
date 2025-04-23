@@ -28,7 +28,7 @@ public class SessionOverviewFragment extends Fragment {
 
     private static final String TAG = "SessionOverviewFrag";
     private static final float OVERVIEW_VISIBLE_GROUPS = 10f;
-    private DataViewModel sessionViewModel;
+    private DataViewModel dataViewModel;
     private TextView tvPatientInfo, tvTherapistInfo, tvSessionDate, tvSummary, tvGeneralNotes;
     private BarChart barChart;
     private Context mContext;
@@ -42,7 +42,7 @@ public class SessionOverviewFragment extends Fragment {
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        sessionViewModel = new ViewModelProvider(requireActivity()).get(DataViewModel.class);
+        dataViewModel = new ViewModelProvider(requireActivity()).get(DataViewModel.class);
     }
 
     @Nullable
@@ -83,7 +83,7 @@ public class SessionOverviewFragment extends Fragment {
             public void onValueSelected(Entry e, Highlight h) {
                 int index = (int) e.getX();
                 Log.d(TAG, "Overview chart bar selected at index: " + index);
-                sessionViewModel.requestNavigationAndHighlight(index);
+                dataViewModel.requestNavigationAndHighlight(index);
             }
             @Override public void onNothingSelected() { /* Do nothing */ }
         });
@@ -105,7 +105,7 @@ public class SessionOverviewFragment extends Fragment {
     }
 
     private void observeViewModel() {
-        sessionViewModel.getSessionDetail().observe(getViewLifecycleOwner(), sessionDetail -> {
+        dataViewModel.getSessionDetail().observe(getViewLifecycleOwner(), sessionDetail -> {
             if (sessionDetail != null) {
                 Log.d(TAG, "Updating overview UI and chart with session data.");
                 updateUI(sessionDetail);

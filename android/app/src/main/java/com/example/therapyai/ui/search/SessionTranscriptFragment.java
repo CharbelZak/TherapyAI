@@ -38,7 +38,7 @@ public class SessionTranscriptFragment extends Fragment {
 
     private static final String TAG = "SessionTranscriptFrag";
     private static final float TRANSCRIPT_VISIBLE_GROUPS = 6f;
-    private DataViewModel sessionViewModel;
+    private DataViewModel dataViewModel;
     private RecyclerView rvTranscript;
     private FinalTranscriptAdapter transcriptAdapter;
     private BarChart barChartTranscript;
@@ -68,7 +68,7 @@ public class SessionTranscriptFragment extends Fragment {
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        sessionViewModel = new ViewModelProvider(requireActivity()).get(DataViewModel.class);
+        dataViewModel = new ViewModelProvider(requireActivity()).get(DataViewModel.class);
     }
 
     @Nullable
@@ -123,7 +123,7 @@ public class SessionTranscriptFragment extends Fragment {
                 Log.d(TAG, "Transcript chart bar selected at index: " + index);
                 cancelScrollSync(); // Stop any pending syncs when user clicks
                 isProgrammaticScroll = true;
-                sessionViewModel.requestHighlight(index);
+                dataViewModel.requestHighlight(index);
             }
             @Override public void onNothingSelected() {}
         });
@@ -179,7 +179,7 @@ public class SessionTranscriptFragment extends Fragment {
                     Log.d(TAG, "Transcript chart single tapped at index: " + index);
                     cancelScrollSync();
                     isProgrammaticScroll = true;
-                    sessionViewModel.requestHighlight(index);
+                    dataViewModel.requestHighlight(index);
                 }
             }
         });
@@ -187,7 +187,7 @@ public class SessionTranscriptFragment extends Fragment {
 
 
     private void observeViewModel() {
-        sessionViewModel.getSessionDetail().observe(getViewLifecycleOwner(), sessionDetail -> {
+        dataViewModel.getSessionDetail().observe(getViewLifecycleOwner(), sessionDetail -> {
             if (sessionDetail != null && sessionDetail.getTranscriptEntries() != null) {
                 Log.d(TAG, "Updating transcript UI with " + sessionDetail.getTranscriptEntries().size() + " entries.");
                 List<TranscriptEntry> entries = sessionDetail.getTranscriptEntries();
@@ -226,7 +226,7 @@ public class SessionTranscriptFragment extends Fragment {
             }
         });
 
-        sessionViewModel.getHighlightRequest().observe(getViewLifecycleOwner(), event -> {
+        dataViewModel.getHighlightRequest().observe(getViewLifecycleOwner(), event -> {
             Integer indexToHighlight = event.getContentIfNotHandled();
             if (indexToHighlight != null && indexToHighlight >= 0) {
                 Log.d(TAG, "Highlight requested for index: " + indexToHighlight);

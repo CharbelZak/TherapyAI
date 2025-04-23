@@ -1,13 +1,9 @@
 package com.example.therapyai.ui.sessions;
 
-import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
-//import android.view.Menu;
-//import android.view.MenuItem;
 import android.view.View;
 import android.widget.ProgressBar;
-import android.widget.TextView;
 import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
@@ -17,16 +13,15 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
 import androidx.navigation.NavDestination;
 import androidx.navigation.fragment.NavHostFragment;
-import androidx.navigation.ui.AppBarConfiguration;
-import androidx.navigation.ui.NavigationUI;
-import com.example.therapyai.BaseSessionActivity; // Your base activity
+
+import com.example.therapyai.BaseSessionActivity;
 import com.example.therapyai.R;
 import com.example.therapyai.data.local.EphemeralPrefs;
 import com.example.therapyai.data.local.models.CardItem;
 import com.example.therapyai.data.local.models.NoteCard;
 import com.example.therapyai.data.remote.models.SessionSubmissionResponse;
 import com.example.therapyai.data.repository.RecordingRepository;
-import com.example.therapyai.ui.viewmodels.SessionViewModel; // Use SessionViewModel
+import com.example.therapyai.ui.viewmodels.SessionViewModel;
 import com.example.therapyai.util.AESUtil;
 import com.example.therapyai.util.Event;
 import com.google.android.material.button.MaterialButton;
@@ -34,17 +29,15 @@ import com.google.android.material.button.MaterialButton;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 
 public class SessionHostActivity extends BaseSessionActivity {
 
     private static final String TAG = "SessionHostActivity";
-    public static final String EXTRA_CARD_ITEM = "extra_card_item_session"; // Key for intent
+    public static final String EXTRA_CARD_ITEM = "extra_card_item_session";
 
     private SessionViewModel viewModel;
     private NavController navController;
-//    private AppBarConfiguration appBarConfiguration;
     private ProgressBar progressBar;
     private boolean sessionHasNotes = false;
 
@@ -56,7 +49,6 @@ public class SessionHostActivity extends BaseSessionActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_session_host);
 
-        // --- Get Initial Data (Selected Card) ---
         CardItem initialCard = null;
         if (getIntent().hasExtra(EXTRA_CARD_ITEM)) {
             initialCard = (CardItem) getIntent().getSerializableExtra(EXTRA_CARD_ITEM);
@@ -66,11 +58,9 @@ public class SessionHostActivity extends BaseSessionActivity {
             return;
         }
 
-        // --- Setup ViewModel ---
         viewModel = new ViewModelProvider(this).get(SessionViewModel.class);
         viewModel.setSelectedCard(initialCard);
 
-        // --- Setup Navigation ---
         NavHostFragment navHostFragment = (NavHostFragment) getSupportFragmentManager()
                 .findFragmentById(R.id.nav_host_fragment_session);
         if (navHostFragment == null) {
@@ -95,7 +85,6 @@ public class SessionHostActivity extends BaseSessionActivity {
         navController.setGraph(R.navigation.session_nav_graph, startArgs);
 
 
-        // --- Setup Toolbar ---
         Toolbar toolbar = findViewById(R.id.sessionToolbar);
         btnPatientDetails = toolbar.findViewById(R.id.btnPatientDetails);
         btnSessionNotes = toolbar.findViewById(R.id.btnSessionNotes);
@@ -103,38 +92,31 @@ public class SessionHostActivity extends BaseSessionActivity {
         btnSessionNotes.setOnClickListener(v -> showSessionNotesDialog());
 
 
-        // --- Listen for Destination Changes to Update Toolbar ---
         navController.addOnDestinationChangedListener((controller, destination, arguments) -> {
             Log.d(TAG, "Destination Changed to: " + destination.getLabel());
             updateToolbarForDestination(destination);
         });
 
-        // --- Other Views ---
         progressBar = findViewById(R.id.activityProgressBar_session);
 
-        // --- Observe ViewModel ---
         setupViewModelObservers();
 
-        // --- Handle Back Press ---
         setupBackPressHandler();
 
 
     }
 
     private void setupViewModelObservers() {
-        // Observe Submit event
         viewModel.triggerSubmit.observe(this, new Event.EventObserver<>(unit -> {
             Log.d(TAG, "Submit event observed in Activity.");
             uploadDataBasedOnSessionType();
         }));
 
-        // Observe Delete event
         viewModel.triggerDelete.observe(this, new Event.EventObserver<>(unit -> {
             Log.d(TAG, "Delete event observed in Activity.");
             showDeleteConfirmationDialog();
         }));
 
-        // Observe Loading state
         viewModel.isLoading.observe(this, isLoading -> {
             if (progressBar != null) {
                 progressBar.setVisibility(isLoading ? View.VISIBLE : View.GONE);
@@ -147,7 +129,6 @@ public class SessionHostActivity extends BaseSessionActivity {
             boolean hasNotes = cardItem != null && cardItem.getSessionNotes() != null && !cardItem.getSessionNotes().trim().isEmpty();
             Log.d(TAG,"Card has notes: " + hasNotes);
 
-            // Update Notes button visibility, respecting the current destination
             updateNotesButtonVisibility(hasNotes);
         });
     }

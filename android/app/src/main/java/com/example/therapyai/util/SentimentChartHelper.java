@@ -9,8 +9,8 @@ import android.view.ViewGroup;
 
 import androidx.annotation.ColorInt;
 
-
 import com.example.therapyai.R;
+import com.example.therapyai.data.local.models.Profile;
 import com.example.therapyai.data.local.models.TranscriptEntry;
 import com.github.mikephil.charting.charts.BarChart;
 import com.github.mikephil.charting.components.Legend;
@@ -22,12 +22,15 @@ import com.github.mikephil.charting.data.BarEntry;
 import com.github.mikephil.charting.formatter.ValueFormatter;
 import com.github.mikephil.charting.interfaces.datasets.IBarDataSet;
 
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
 public class SentimentChartHelper {
-
+    public static final float CHART_PADDING_FACTOR = 0.25f;
     private static final String TAG = "SentimentChartHelper";
 
     private static final int NUM_BARS_PER_GROUP = 3;
@@ -51,6 +54,7 @@ public class SentimentChartHelper {
         chart.getLegend().setEnabled(showLegend);
         chart.setHighlightFullBarEnabled(false);
 
+
         // --- Interaction ---
         chart.setDragEnabled(true);
         chart.setScaleEnabled(false);
@@ -58,6 +62,7 @@ public class SentimentChartHelper {
         chart.setDoubleTapToZoomEnabled(false);
         chart.setScaleXEnabled(false);
         chart.setScaleYEnabled(false);
+        chart.setDragXEnabled(true);
 
         // --- X Axis ---
         XAxis xAxis = chart.getXAxis();
@@ -69,6 +74,7 @@ public class SentimentChartHelper {
         xAxis.setCenterAxisLabels(true);
         xAxis.setAvoidFirstLastClipping(true);
         xAxis.setDrawLabels(showXLabels);
+
 
         // --- Left Y Axis ---
         YAxis leftAxis = chart.getAxisLeft();
@@ -86,8 +92,8 @@ public class SentimentChartHelper {
 
         // Improve padding to prevent edge clipping
         float density = context.getResources().getDisplayMetrics().density;
-        float leftOffsetPx = 8f * density;  // Add left padding
-        float rightOffsetPx = 24f * density; // Increase right padding (from 16dp to 24dp)
+        float leftOffsetPx = 8f * density;
+        float rightOffsetPx = 24f * density;
         float bottomPadding = showXLabels ? 25f * density : 5f * density;
         float topPadding = showLegend ? 25f * density : 10f * density;
         chart.setExtraOffsets(leftOffsetPx, 0f, rightOffsetPx, 0f);
@@ -98,9 +104,8 @@ public class SentimentChartHelper {
 
         chart.setNoDataText("Loading sentiment data...");
 
-        chart.setViewPortOffsets(15f, topPadding, 15f, bottomPadding); // Left, top, right, bottom
+        chart.setViewPortOffsets(15f, topPadding, 15f, bottomPadding);
 
-        // Ensure legend doesn't take up too much space if shown
         if (showLegend) {
             chart.getLegend().setEnabled(true);
             chart.getLegend().setVerticalAlignment(Legend.LegendVerticalAlignment.TOP);
@@ -200,6 +205,79 @@ public class SentimentChartHelper {
         chart.invalidate();
     }
 
+    public static void updateProfileSessionSentimentChartData(BarChart chart, List<Profile.SessionScores> sessionScores, Context context) {
+        if (chart == null || context == null) return;
+
+        if (sessionScores == null || sessionScores.isEmpty()) {
+            Log.d(TAG, "Session scores data is null or empty. Clearing chart.");
+            chart.clear();
+            chart.setNoDataText(context.getString(R.string.chart_no_session_score_data));
+            chart.getXAxis().setValueFormatter(null);
+            chart.notifyDataSetChanged();
+            chart.invalidate();
+            return;
+        }
+
+        Log.d(TAG, "Updating profile session chart data with " + sessionScores.size() + " entries.");
+
+        ArrayList<BarEntry> positiveValues = new ArrayList<>();
+        ArrayList<BarEntry> neutralValues = new ArrayList<>();
+        ArrayList<BarEntry> negativeValues = new ArrayList<>();
+
+        for (int i = 0; i < sessionScores.size(); i++) {
+            Profile.SessionScores score = sessionScores.get(i);
+            negativeValues.add(new BarEntry(i, (float) score.getNegative()));
+            neutralValues.add(new BarEntry(i, (float) score.getNeutral()));
+            positiveValues.add(new BarEntry(i, (float) score.getPositive()));
+        }
+
+        BarDataSet negativeSet = new BarDataSet(negativeValues, "Negative");
+        negativeSet.setColor(Color.parseColor("#F44336")); // Red
+        negativeSet.setDrawValues(false);
+
+        BarDataSet neutralSet = new BarDataSet(neutralValues, "Neutral");
+        neutralSet.setColor(Color.parseColor("#9E9E9E")); // Grey
+        neutralSet.setDrawValues(false);
+
+        BarDataSet positiveSet = new BarDataSet(positiveValues, "Positive");
+        positiveSet.setColor(Color.parseColor("#4CAF50")); // Green
+        positiveSet.setDrawValues(false);
+
+        ArrayList<IBarDataSet> dataSets = new ArrayList<>();
+        dataSets.add(negativeSet);
+        dataSets.add(neutralSet);
+        dataSets.add(positiveSet);
+
+        // --- BarData ---
+        BarData data = new BarData(dataSets);
+        data.setBarWidth(BAR_WIDTH);
+        chart.setData(data);
+
+        int groupCount = sessionScores.size();
+
+        if (groupCount > 0) {
+            chart.getXAxis().setAxisMinimum(-0.5f);
+            chart.getXAxis().setAxisMaximum(groupCount - 0.5f + 0.5f);
+
+            DateAxisValueFormatter formatter = new DateAxisValueFormatter(sessionScores);
+            chart.getXAxis().setValueFormatter(formatter);
+            chart.getXAxis().setCenterAxisLabels(true);
+
+            chart.groupBars(0f, GROUP_SPACE, BAR_SPACE);
+
+        }
+        else {
+            chart.getXAxis().setAxisMinimum(0f);
+            chart.getXAxis().setAxisMaximum(0f);
+            chart.getXAxis().setValueFormatter(null);
+            chart.getXAxis().setLabelCount(1, true);
+            chart.clear();
+            chart.setNoDataText(context.getString(R.string.chart_no_session_score_data));
+        }
+
+        chart.notifyDataSetChanged();
+        chart.invalidate();
+    }
 
     public static void applyInitialZoom(BarChart chart, float desiredVisibleGroups) {
         if (chart == null || chart.getData() == null || chart.getData().getEntryCount() == 0 || desiredVisibleGroups <= 0) {
@@ -216,7 +294,7 @@ public class SentimentChartHelper {
         }
 
         int groupCount = chart.getBarData().getDataSetByIndex(0).getEntryCount();
-        chart.fitScreen(); // Reset zoom/pan FIRST
+        chart.fitScreen();
 
         if (groupCount <= desiredVisibleGroups) {
             chart.moveViewToX(-0.5f);
@@ -273,5 +351,102 @@ public class SentimentChartHelper {
             }
             return "";
         }
+    }
+
+    private static class DateAxisValueFormatter extends ValueFormatter {
+        private final List<Profile.SessionScores> sessionScores;
+        private final SimpleDateFormat inputFormat = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
+        private final SimpleDateFormat outputFormat = new SimpleDateFormat("MM/dd/yy", Locale.getDefault());
+
+        DateAxisValueFormatter(List<Profile.SessionScores> scores) {
+            this.sessionScores = scores != null ? scores : new ArrayList<>();
+        }
+
+        @Override
+        public String getFormattedValue(float value) {
+            int index = Math.round(value);
+
+            if (index >= 0 && index < sessionScores.size()) {
+                Profile.SessionScores score = sessionScores.get(index);
+                String dateString = score.getDate();
+                if (dateString != null && !dateString.isEmpty()) {
+                    try {
+                        Date date = inputFormat.parse(dateString);
+                        if (date != null) {
+                            return outputFormat.format(date);
+                        } else {
+                            Log.w(TAG, "InputFormat parsed date string '" + dateString + "' to null for index " + index);
+                            return "?";
+                        }
+                    } catch (ParseException e) {
+                        Log.e(TAG, "ParseException for date string: '" + dateString + "' at index " + index + ". Check inputFormat pattern matches data!", e);
+                        return dateString.length() >= 5 ? dateString.substring(5) : "?";
+                    } catch (Exception e) {
+                        Log.e(TAG, "Unexpected error formatting date '" + dateString + "' at index " + index, e);
+                        return "?";
+                    }
+                } else {
+                     Log.v(TAG, "Date string is null or empty for index " + index);
+                }
+            } else {
+                 Log.v(TAG, "Index out of bounds for DateAxisValueFormatter: " + value + " (rounded: " + index + ")");
+            }
+            return "";
+        }
+    }
+
+    /**
+     * Applies zoom to the chart so that the bars have a consistent visual width,
+     * equivalent to fitting a specific number of groups (`referenceVisibleGroups`)
+     * into the viewport.
+     *
+     * @param chart The BarChart to modify.
+     * @param referenceVisibleGroups The number of groups that should define the baseline visual width.
+     */
+    public static void applyConsistentWidthZoom(BarChart chart, float referenceVisibleGroups) {
+        if (chart == null || chart.getData() == null || chart.getData().getEntryCount() == 0 || referenceVisibleGroups <= 0) {
+            Log.w(TAG, "Cannot apply consistent width zoom: Chart/Data invalid or referenceVisibleGroups <= 0.");
+            if (chart != null) {
+                // Reset to default state if invalid input or no data
+                chart.fitScreen();
+                if(chart.getData() == null || chart.getData().getEntryCount() == 0) {
+                    chart.getXAxis().setAxisMinimum(0f);
+                    chart.getXAxis().setAxisMaximum(0f);
+                }
+                chart.invalidate();
+            }
+            return;
+        }
+
+        // Ensure BarData width is set (assuming it was set during data creation)
+        // BarData data = chart.getBarData();
+        // if (data != null) {
+        //     data.setBarWidth(BAR_WIDTH); // Redundant if already set, but safe
+        // }
+
+        int groupCount = chart.getBarData().getDataSetByIndex(0).getEntryCount();
+
+        // Prevent division by zero or negative zoom
+        float effectiveGroupCount = Math.max(1, groupCount);
+        float targetScaleX = effectiveGroupCount / referenceVisibleGroups;
+
+        Log.d(TAG, "applyConsistentWidthZoom: groupCount=" + groupCount +
+                ", referenceVisibleGroups=" + referenceVisibleGroups +
+                ", targetScaleX=" + targetScaleX);
+
+        // 1. Reset zoom/pan state FIRST
+        chart.fitScreen();
+
+        // 2. Apply the calculated zoom factor
+        // We zoom relative to the center (0,0) in this case
+        chart.zoom(targetScaleX, 1f, 0f, 0f);
+
+        // 3. Move view to the beginning of the chart data
+        // The exact value might need slight adjustment depending on desired padding/centering
+        // -0.5f often works well to align the first group near the left edge.
+        chart.moveViewToX(-0.5f);
+
+        // 4. Refresh the chart
+        chart.invalidate();
     }
 }

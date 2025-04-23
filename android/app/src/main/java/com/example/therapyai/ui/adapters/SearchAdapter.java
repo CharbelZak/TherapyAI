@@ -122,20 +122,20 @@ public class SearchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
 
     static class ProfileViewHolder extends RecyclerView.ViewHolder {
         ImageView ivProfilePicture;
-        TextView tvProfileName, tvProfileId, tvProfileAge;
+        TextView tvProfileName, tvProfileId, tvDateOfBirthValue;
 
         ProfileViewHolder(@NonNull View itemView) {
             super(itemView);
             ivProfilePicture = itemView.findViewById(R.id.ivProfilePicture);
             tvProfileName = itemView.findViewById(R.id.tvProfileName);
             tvProfileId = itemView.findViewById(R.id.tvProfileId);
-            tvProfileAge = itemView.findViewById(R.id.tvProfileAgeValue);
+            tvDateOfBirthValue = itemView.findViewById(R.id.tvDateOfBirthValue);
         }
 
         void bind(Profile profile, OnItemClickListener listener) {
-            tvProfileName.setText(profile.getName());
+            tvProfileName.setText(profile.getFullName());
             tvProfileId.setText(profile.getId());
-            tvProfileAge.setText(String.valueOf(profile.getAge()));
+            tvDateOfBirthValue.setText(String.valueOf(profile.getDateOfBirth()));
             int placeholderDrawable = R.drawable.baseline_account_circle_24;
             int errorDrawable = R.drawable.baseline_account_circle_24;
             Glide.with(itemView.getContext())

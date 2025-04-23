@@ -21,16 +21,16 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity; // For RESULT_OK
+import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
 import com.example.therapyai.R;
-import com.example.therapyai.data.local.models.CardItem; // Import CardItem
+import com.example.therapyai.data.local.models.CardItem;
 import com.example.therapyai.data.local.models.Profile;
 import com.example.therapyai.data.repository.SearchRepository;
-import com.example.therapyai.ui.viewmodels.SessionViewModel; // Use SessionViewModel
+import com.example.therapyai.ui.viewmodels.SessionViewModel;
 import com.example.therapyai.util.AESUtil;
 import com.example.therapyai.util.DateInputMask;
 import com.google.android.material.textfield.TextInputEditText;
@@ -42,7 +42,6 @@ public class FormFragment extends Fragment {
 
     private static final String TAG = "FormFragment";
 
-    // --- Views ---
     private RadioGroup radioGroup;
     private RadioButton radioQrCode, radioManual;
     private LinearLayout layoutQrCode, layoutManual;
@@ -56,8 +55,6 @@ public class FormFragment extends Fragment {
     private TextView formTitleTextView;
     private ProgressBar progressBarSearch;
 
-    // --- End Views ---
-
     private SessionViewModel viewModel;
     private NavController navController;
     private CardItem selectedCard;
@@ -70,7 +67,7 @@ public class FormFragment extends Fragment {
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        viewModel = new ViewModelProvider(requireActivity()).get(SessionViewModel.class); // Get Activity-scoped VM
+        viewModel = new ViewModelProvider(requireActivity()).get(SessionViewModel.class);
         registerQrScanResultHandler();
 
         searchRepository = SearchRepository.getInstance();
@@ -94,7 +91,6 @@ public class FormFragment extends Fragment {
         if (selectedCard == null) {
             Log.e(TAG, "Error: Selected CardItem is null in arguments.");
             Toast.makeText(getContext(), "Error: Session data missing.", Toast.LENGTH_LONG).show();
-            // Consider navigating back or finishing activity
             requireActivity().finish();
         } else {
             Log.d(TAG, "Received CardItem: " + selectedCard.getTitle() + ", Type: " + selectedCard.getType());
@@ -105,11 +101,9 @@ public class FormFragment extends Fragment {
             Log.d(TAG, "Setting fragment title to: " + selectedCard.getTitle());
         } else {
             Log.w(TAG, "Could not set fragment title - Card or TextView is null.");
-            if (formTitleTextView != null) formTitleTextView.setText(""); // Clear title if card missing
+            if (formTitleTextView != null) formTitleTextView.setText("");
         }
     }
-
-    // --- Logic Methods (Mostly reused from FormActivity) ---
 
     private void registerQrScanResultHandler() {
         qrScanLauncher = registerForActivityResult(
@@ -176,7 +170,6 @@ public class FormFragment extends Fragment {
         progressBarSearch.setVisibility(View.GONE);
         btnScanQr.setOnClickListener(v -> launchQrScanner());
 
-        // TextWatcher for enabling button
         TextWatcher formWatcher = new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             public void onTextChanged(CharSequence s, int start, int before, int count) {}
@@ -188,7 +181,7 @@ public class FormFragment extends Fragment {
         etLastName.addTextChangedListener(formWatcher);
         etPatientId.addTextChangedListener(formWatcher);
 
-        etDateOfBirth.addTextChangedListener(formWatcher); // Consider date validity check
+        etDateOfBirth.addTextChangedListener(formWatcher);
         etDateOfBirth.setOnFocusChangeListener((v, hasFocus) -> {
             if (hasFocus) {
                 String currentText = etDateOfBirth.getText().toString().trim();
@@ -221,38 +214,30 @@ public class FormFragment extends Fragment {
         final String firstName = Objects.requireNonNull(etFirstName.getText()).toString().trim();
         final String lastName = Objects.requireNonNull(etLastName.getText()).toString().trim();
         final String patientId = Objects.requireNonNull(etPatientId.getText()).toString().trim();
-        final String dateOfBirth = Objects.requireNonNull(etDateOfBirth.getText()).toString().trim(); // Assuming DD/MM/YYYY format from mask
+        final String dateOfBirth = Objects.requireNonNull(etDateOfBirth.getText()).toString().trim();
 
-        // Show progress bar and disable button
         progressBarSearch.setVisibility(View.VISIBLE);
         btnStartSession.setEnabled(false);
 
-        // Perform search
         searchRepository.performProfileSearch(patientId, new SearchRepository.ProfileSearchCallback() {
             @Override
             public void onProfilesFound(List<Profile> profiles) {
-                // Ensure fragment is still attached and activity exists
                 if (!isAdded() || getActivity() == null) return;
 
                 getActivity().runOnUiThread(() -> {
-                    progressBarSearch.setVisibility(View.GONE); // Hide progress bar
-                    // Don't re-enable button immediately, decision depends on result
+                    progressBarSearch.setVisibility(View.GONE);
 
                     Log.d(TAG, "Profile search completed. Profiles found: " + profiles.size());
 
                     if (profiles.isEmpty()) {
-                        // No profile found, ask user
                         showProceedWithoutProfileDialog(firstName, lastName, patientId, dateOfBirth);
                     } else if (profiles.size() == 1) {
-                        // One profile found, check match
                         Profile foundProfile = profiles.get(0);
                         if (foundProfile.getId().equals(patientId) && foundProfile.getDateOfBirth().equals(dateOfBirth)) {
-                            // Match found! Proceed automatically
                             Log.i(TAG, "Manual entry matches existing profile for ID: " + patientId);
                             String patientData = foundProfile.toStringSession(); // Use existing profile data
                             proceedWithManualData(patientData);
                         } else {
-                            // ID matched, but other data (DOB) did not
                             Log.w(TAG, "Profile found for ID " + patientId + ", but DOB does not match.");
                             Toast.makeText(requireContext(), R.string.profile_found_dob_mismatch, Toast.LENGTH_LONG).show();
                             btnStartSession.setEnabled(true); // Re-enable button to allow correction/retry
@@ -271,8 +256,8 @@ public class FormFragment extends Fragment {
                 if (!isAdded() || getActivity() == null) return;
 
                 getActivity().runOnUiThread(() -> {
-                    progressBarSearch.setVisibility(View.GONE); // Hide progress bar
-                    btnStartSession.setEnabled(true); // Re-enable button on error
+                    progressBarSearch.setVisibility(View.GONE);
+                    btnStartSession.setEnabled(true);
                     Log.e(TAG, "Profile search error: " + error);
                     Toast.makeText(requireContext(), getString(R.string.search_error_profiles, error), Toast.LENGTH_SHORT).show();
                 });
@@ -281,26 +266,23 @@ public class FormFragment extends Fragment {
     }
 
     private void showProceedWithoutProfileDialog(String firstName, String lastName, String patientId, String dateOfBirth) {
-        if (!isAdded() || getContext() == null) return; // Check context
+        if (!isAdded() || getContext() == null) return;
 
         new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.dialog_no_profile_title)
                 .setMessage(R.string.dialog_no_profile_message)
                 .setPositiveButton(R.string.dialog_proceed_button, (dialog, which) -> {
-                    // User chose to proceed, use manually entered data
                     Log.i(TAG, "Proceeding without matching profile for ID: " + patientId);
-                    // Construct a simple string representation of the manual data
                     String manualPatientData = String.format("FirstName: %s, LastName: %s, ID: %s, DOB: %s",
                             firstName, lastName, patientId, dateOfBirth);
                     proceedWithManualData(manualPatientData);
                 })
                 .setNegativeButton(R.string.dialog_cancel_button, (dialog, which) -> {
-                    // User chose to cancel, do nothing, re-enable button
                     Log.d(TAG, "User cancelled proceeding without profile.");
-                    btnStartSession.setEnabled(true); // Re-enable the button
+                    btnStartSession.setEnabled(true);
                     dialog.dismiss();
                 })
-                .setCancelable(false) // Prevent dismissing by tapping outside
+                .setCancelable(false)
                 .show();
     }
 
@@ -313,8 +295,8 @@ public class FormFragment extends Fragment {
     private void decryptAndProceed(String encryptedData, String passcode) {
         try {
             String decryptedData = AESUtil.decrypt(encryptedData, passcode);
-            viewModel.setPatientData(decryptedData); // Store data in ViewModel
-            navigateToNextStep(); // Navigate after storing data
+            viewModel.setPatientData(decryptedData);
+            navigateToNextStep();
         } catch (Exception e) {
             Log.e(TAG, "Decryption failed", e);
             tvPassCodeStatus.setText("✗ PIN and QR code don't match");
@@ -324,8 +306,8 @@ public class FormFragment extends Fragment {
     }
 
     private void proceedWithManualData(String patientData) {
-        viewModel.setPatientData(patientData); // Store data in ViewModel
-        navigateToNextStep(); // Navigate after storing data
+        viewModel.setPatientData(patientData);
+        navigateToNextStep();
     }
 
     private void navigateToNextStep() {
@@ -340,6 +322,7 @@ public class FormFragment extends Fragment {
             case "Default Audio":
                 actionId = R.id.action_formFragment_to_audioRecordFragment;
                 break;
+                // NOTE: here we add new sessions.
 //            case "VR":
 //                actionId = R.id.action_formFragment_to_vrRecordFragment;
 //                break;
@@ -353,7 +336,7 @@ public class FormFragment extends Fragment {
         }
 
         Log.d(TAG, "Navigating to next step with action ID: " + actionId);
-        navController.navigate(actionId); // Use the action defined in the nav graph
+        navController.navigate(actionId);
     }
 
 
@@ -377,7 +360,6 @@ public class FormFragment extends Fragment {
         }
     }
 
-    // Reuse reset methods
     private void resetQrFields() {
         etPasscode.setText("");
         isQrScanned = false;

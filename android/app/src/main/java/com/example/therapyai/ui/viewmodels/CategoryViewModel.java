@@ -1,4 +1,4 @@
-package com.example.therapyai.ui.viewmodels; // Or your preferred package
+package com.example.therapyai.ui.viewmodels;
 
 import android.app.Application;
 import android.util.Log;
@@ -22,16 +22,13 @@ public class CategoryViewModel extends AndroidViewModel {
     private final CategoryRepository categoryRepository;
     private final CardRepository cardRepository;
 
-    // LiveData for the full category list (including defaults)
     private final MutableLiveData<List<CategoryItem>> _categoryListLiveData = new MutableLiveData<>();
     public final LiveData<List<CategoryItem>> categoryListLiveData = _categoryListLiveData;
 
-    // LiveData for non-default categories (e.g., for selection dialogs)
     private final MutableLiveData<List<CategoryItem>> _userCategoryListLiveData = new MutableLiveData<>();
     public final LiveData<List<CategoryItem>> userCategoryListLiveData = _userCategoryListLiveData;
 
 
-    // Optional: LiveData for status/errors
     private final MutableLiveData<String> _errorLiveData = new MutableLiveData<>();
     public final LiveData<String> errorLiveData = _errorLiveData;
     private final MutableLiveData<Boolean> _isLoading = new MutableLiveData<>();
@@ -179,22 +176,19 @@ public class CategoryViewModel extends AndroidViewModel {
         Log.d(TAG, "ViewModel: Requesting add category: " + trimmedName);
         _isLoading.postValue(true);
 
-        // Check existence first (using repo's callback structure)
         categoryRepository.getCategoryByName(trimmedName, new CategoryRepository.LoadSingleCategoryCallback() {
             @Override
             public void onCategoryLoaded(@Nullable CategoryItem existingCategory) {
                 if (existingCategory != null) {
-                    // Already exists
                     _errorLiveData.postValue("Category '" + trimmedName + "' already exists.");
                     _isLoading.postValue(false);
                 } else {
-                    // Does not exist, proceed with insertion
                     CategoryItem newCategory = new CategoryItem(trimmedName);
                     categoryRepository.insertCategory(newCategory, new CategoryRepository.OperationCallback() {
                         @Override
                         public void onSuccess() {
                             Log.d(TAG, "ViewModel: Category added successfully. Reloading list.");
-                            loadAllCategories(); // Reload list (triggers isLoading=false via its callback)
+                            loadAllCategories();
                         }
                         @Override
                         public void onError(Exception e) {
@@ -344,7 +338,7 @@ public class CategoryViewModel extends AndroidViewModel {
     private void handleOperationError(String operation, Exception e) {
         Log.e(TAG, "ViewModel: Error " + operation + ".", e);
         _errorLiveData.postValue("Error " + operation + ": " + e.getMessage());
-        _isLoading.postValue(false); // Ensure loading indicator stops
+        _isLoading.postValue(false);
     }
 
 
@@ -352,6 +346,5 @@ public class CategoryViewModel extends AndroidViewModel {
     protected void onCleared() {
         super.onCleared();
         Log.d(TAG, "ViewModel cleared.");
-        // Repository is a singleton, no need to close its executor here
     }
 }

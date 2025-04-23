@@ -93,7 +93,7 @@ public class TherapistSessionFragment extends Fragment implements
             Log.d(TAG, "Fragment ViewModels initialized using Activity scope.");
         } catch (IllegalStateException e) {
             Log.e(TAG, "Error getting ViewModels from Activity in Fragment", e);
-            // Handle error appropriately, maybe show an error message placeholder
+            // maybe show an error message placeholder
         }
 
         setupCardRecyclerView(view);
@@ -116,8 +116,7 @@ public class TherapistSessionFragment extends Fragment implements
             Log.d("TherapistSessionFragment",
                     "LiveData Observer: Updating adapter with " + (cards != null ? cards.size() : 0) + " items.");
             if (sessionCardAdapter != null) {
-                sessionCardAdapter.setItems(cards); // Update adapter via observer
-                // Re-apply text filter if search is active after data reload
+                sessionCardAdapter.setItems(cards);
                 if (isSearchActive && !currentSearchQuery.isEmpty()) {
                     sessionCardAdapter.filter(currentSearchQuery);
                 }
@@ -127,7 +126,7 @@ public class TherapistSessionFragment extends Fragment implements
         categoryViewModel.categoryListLiveData.observe(getViewLifecycleOwner(), categories -> {
             Log.d(TAG, "Observer: Category list updated.");
             if (categoryAdapter != null) {
-                categoryItemList = new ArrayList<>(categories); // Update local list if needed elsewhere
+                categoryItemList = new ArrayList<>(categories);
                 categoryAdapter.setCategories(categories);
 
 //                // categories should be at the beginning, but just in case
@@ -139,17 +138,13 @@ public class TherapistSessionFragment extends Fragment implements
             }
         });
 
-        // Observe Loading State
         cardViewModel.isLoading.observe(getViewLifecycleOwner(), isLoading -> updateLoadingIndicator(isLoading));
         categoryViewModel.isLoading.observe(getViewLifecycleOwner(), isLoading -> updateLoadingIndicator(isLoading));
 
-        // Observe Error
         cardViewModel.errorLiveData.observe(getViewLifecycleOwner(), this::showErrorToast);
         categoryViewModel.errorLiveData.observe(getViewLifecycleOwner(), this::showErrorToast);
 
-        // --- Initial data load ---
-        // Load based on the initially selected category ("All")
-//        loadAndFilterCards(); // Trigger the initial load via ViewModel
+
     }
 
     private void setupFab(View view) {
@@ -189,7 +184,7 @@ public class TherapistSessionFragment extends Fragment implements
             @Override
             public boolean onMove(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder, @NonNull RecyclerView.ViewHolder target) {
                 if (isEditMode) {
-                    int fromPos = viewHolder.getBindingAdapterPosition(); // Use binding adapter position
+                    int fromPos = viewHolder.getBindingAdapterPosition();
                     int toPos = target.getBindingAdapterPosition();
                     if (fromPos != RecyclerView.NO_POSITION && toPos != RecyclerView.NO_POSITION) {
                         sessionCardAdapter.swapItems(fromPos, toPos);
@@ -208,7 +203,7 @@ public class TherapistSessionFragment extends Fragment implements
                 }
                 if (direction == ItemTouchHelper.RIGHT) {
                     String action = getSwipeRightActionPreference();
-                    CardItem swipedItem = sessionCardAdapter.getItemAt(position); // Get item BEFORE showing dialog
+                    CardItem swipedItem = sessionCardAdapter.getItemAt(position);
                     if (swipedItem != null) {
                         if (SWIPE_ACTION_EDIT.equals(action)) {
                             editItem(swipedItem); // Pass item
@@ -350,7 +345,6 @@ public class TherapistSessionFragment extends Fragment implements
                 });
 
                 searchItem.setOnActionExpandListener(new MenuItem.OnActionExpandListener() {
-                    // ... (rest of listener code remains the same)
                     @Override
                     public boolean onMenuItemActionExpand(MenuItem item) {
                         if (finalMenu != null) { // Safety check
@@ -389,13 +383,11 @@ public class TherapistSessionFragment extends Fragment implements
 
             @Override
             public void onPrepareMenu(@NonNull Menu menu) {
-                // This logic will now only run when the fragment is RESUMED
-                // and the menu needs to be prepared.
+
                 MenuItem editItem = menu.findItem(R.id.action_edit_cards);
                 MenuItem deleteItem = menu.findItem(R.id.action_delete);
                 MenuItem searchItem = menu.findItem(R.id.action_search);
 
-                // Ensure items exist before accessing them
                 if (editItem == null || deleteItem == null || searchItem == null) {
                     Log.w(TAG, "Menu items not found during onPrepareMenu");
                     return;
@@ -417,7 +409,6 @@ public class TherapistSessionFragment extends Fragment implements
                 }
 
 
-                // Apply tint based on theme (only if context is available)
                 if (isAdded() && getContext() != null) {
                     int tintColor = getThemeColor(R.attr.colorOnPrimaryBackground);
                     if (editItem.getIcon() != null) {
@@ -433,12 +424,11 @@ public class TherapistSessionFragment extends Fragment implements
                     Log.w(TAG, "Fragment not attached during onPrepareMenu, cannot apply tint.");
                 }
             }
-        }; // End of MenuProvider creation
+        };
 
         menuHost.addMenuProvider(therapistMenuProvider, viewLifecycleOwner, Lifecycle.State.RESUMED);
     }
 
-    // Helper to update a shared loading indicator
     private void updateLoadingIndicator(Boolean isLoading) {
         if (isLoading != null) {
             // progressBar.setVisibility(isLoading ? View.VISIBLE : View.GONE); // idk if to leave this in
@@ -454,8 +444,8 @@ public class TherapistSessionFragment extends Fragment implements
 
     private void showSaveCardDialog(@Nullable CardItem cardToEdit) {
         SaveCardDialogFragment dialogFragment = (cardToEdit == null)
-                ? SaveCardDialogFragment.newInstance() // For adding
-                : SaveCardDialogFragment.newInstance(cardToEdit); // For editing
+                ? SaveCardDialogFragment.newInstance()
+                : SaveCardDialogFragment.newInstance(cardToEdit);
         dialogFragment.setSaveCardDialogListener(this);
         dialogFragment.show(getParentFragmentManager(), "SaveCardDialog");
     }
@@ -463,7 +453,6 @@ public class TherapistSessionFragment extends Fragment implements
     @Override
     public void onCardSaved() {
         Log.d("TherapistSessionFragment", "onCardSaved callback received, reloading cards.");
-//        loadAndFilterCards(); // Refresh the list after saving
     }
 
     private void setupBackPressHandler() {
@@ -513,7 +502,7 @@ public class TherapistSessionFragment extends Fragment implements
             selectedCategory = "All";
             selectCategoryUI(selectedCategory);
             categoryAdapter.notifyDataSetChanged();
-            loadAndFilterCards(); // Load all cards
+            loadAndFilterCards();
         }
 
         requireActivity().invalidateOptionsMenu();
@@ -666,12 +655,10 @@ public class TherapistSessionFragment extends Fragment implements
 
     @Override
     public void onCategoryLongPressed(String categoryName, int position) {
-        // Show an edit/delete dialog
         showEditDeleteCategoryDialog(categoryName, position);
     }
 
     private void showEditDeleteCategoryDialog(String categoryName, int position) {
-        // Don't allow operations on system categories
         if ("All".equalsIgnoreCase(categoryName) || "+".equalsIgnoreCase(categoryName)) {
             Toast.makeText(requireContext(),
                     "Cannot modify system categories",
@@ -739,13 +726,6 @@ public class TherapistSessionFragment extends Fragment implements
                 }).setNegativeButton("Cancel", null).show();
     }
 
-//    private void selectCategoryByName(String catName) {
-//        for (CategoryItem cat : categoryItemList) {
-//            cat.setSelected(cat.getName().equalsIgnoreCase(catName));
-//        }
-//        categoryAdapter.notifyDataSetChanged();
-//        filterCards();
-//    }
 
     private void selectCategoryUI(String categoryNameToSelect) {
         if (categoryItemList == null) return;

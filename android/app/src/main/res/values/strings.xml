@@ -112,6 +112,16 @@
     <string name="note_title_summary">Summary</string>
     <string name="menu_title_see_notes">See Notes</string>
 
+    <string name="session_sentiment_overview_title">Session Sentiment Overview</string>
+    <string name="chart_no_session_score_data">No session sentiment data available.</string>
+    <string name="error_parsing_date">Error parsing date</string>
+
+
+    <string name="profile_id_prefix">ID: </string>
+    <string name="profile_email_prefix">Email: </string>
+    <string name="profile_dob_prefix">Date of Birth: </string>
+    <string name="profile_item_dob_label">DoB</string>
+
 
     <string name="button_patient_details">Patient</string>
     <string name="button_notes">Notes</string>
@@ -280,7 +290,7 @@
     <string name="transcript_timed_notes_label">Notes:</string>
 
     <!-- Item Layouts -->
-    <string name="profile_item_age_label">Age</string> <!-- For item_profile_search.xml -->
+    <string name="profile_item_DateOfBirth_label">Birth Date</string> <!-- For item_profile_search.xml -->
     <string name="session_item_date_label">Date:</string> <!-- If needed in item_session_summary -->
     <string name="timed_note_time_format">%1$s</string> <!-- Example: 05:30 -->
 

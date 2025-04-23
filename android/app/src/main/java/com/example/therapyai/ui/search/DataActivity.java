@@ -30,7 +30,7 @@ public class DataActivity extends AppCompatActivity {
 
     private static final String TAG = "SessionActivity";
 
-    private DataViewModel sessionViewModel;
+    private DataViewModel dataViewModel;
     private ViewPager2 viewPager;
     private TabLayout tabLayout;
     private MaterialToolbar toolbar;
@@ -51,15 +51,15 @@ public class DataActivity extends AppCompatActivity {
             return;
         }
 
-        sessionViewModel = new ViewModelProvider(this).get(DataViewModel.class);
+        dataViewModel = new ViewModelProvider(this).get(DataViewModel.class);
 
         bindViews();
         setupToolbar();
         setupViewPagerAndTabs();
         observeViewModel();
 
-        if (sessionViewModel.getSessionDetail().getValue() == null) {
-            sessionViewModel.fetchSessionDetails(sessionId);
+        if (dataViewModel.getSessionDetail().getValue() == null) {
+            dataViewModel.fetchSessionDetails(sessionId);
         }
     }
 
@@ -108,11 +108,11 @@ public class DataActivity extends AppCompatActivity {
     }
 
     private void observeViewModel() {
-        sessionViewModel.isLoading.observe(this, isLoading -> {
+        dataViewModel.isLoading.observe(this, isLoading -> {
             progressBar.setVisibility(isLoading ? View.VISIBLE : View.GONE);
         });
 
-        sessionViewModel.getSessionDetail().observe(this, sessionDetail -> {
+        dataViewModel.getSessionDetail().observe(this, sessionDetail -> {
             if (sessionDetail != null) {
                 Log.d(TAG, "SessionDetail loaded for ID: " + sessionId);
                 if (getSupportActionBar() != null) {
@@ -124,7 +124,7 @@ public class DataActivity extends AppCompatActivity {
             }
         });
 
-        sessionViewModel.getError().observe(this, error -> { // Now getError() is accessible
+        dataViewModel.getError().observe(this, error -> {
             if (error != null && !error.isEmpty()) {
                 Log.e(TAG, "Error loading session details: " + error);
                 String fullErrorMessage = getString(R.string.error_loading_session_prefix) + " " + error;
@@ -132,7 +132,7 @@ public class DataActivity extends AppCompatActivity {
             }
         });
 
-        sessionViewModel.getNavigateToTranscriptEvent().observe(this, event -> {
+        dataViewModel.getNavigateToTranscriptEvent().observe(this, event -> {
             if (event != null && event.getContentIfNotHandled() != null) {
                 viewPager.setCurrentItem(1, true);
             }

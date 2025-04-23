@@ -72,7 +72,8 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
 
 
     @Override
-    public void onBindViewHolder(@NonNull TranscriptViewHolder holder, int position) {
+    public void onBindViewHolder(@NonNull TranscriptViewHolder holder,
+                                 int position) {
         TranscriptEntry entry = transcriptEntries.get(position);
         List<TimedNote> relevantNotes = findNotesForEntry(entry);
         boolean shouldHighlight = (position == highlightedPosition);
@@ -80,7 +81,9 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
     }
 
     @Override
-    public void onBindViewHolder(@NonNull TranscriptViewHolder holder, int position, @NonNull List<Object> payloads) {
+    public void onBindViewHolder(@NonNull TranscriptViewHolder holder,
+                                 int position,
+                                 @NonNull List<Object> payloads) {
         if (payloads.isEmpty()) {
             // No payload, do a full bind
             onBindViewHolder(holder, position);
@@ -228,7 +231,10 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
         }
 
 
-        void bind(TranscriptEntry entry, List<TimedNote> notes, OnTranscriptItemClickListener listener, boolean isHighlighted) {
+        void bind(TranscriptEntry entry, List<TimedNote> notes,
+                  OnTranscriptItemClickListener listener,
+                  boolean isHighlighted)
+        {
             setHighlightState(isHighlighted);
 
             // Therapist part
