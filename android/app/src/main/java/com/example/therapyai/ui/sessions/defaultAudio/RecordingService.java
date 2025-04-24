@@ -18,7 +18,7 @@ import android.util.Log;
 import androidx.core.app.NotificationCompat;
 
 import com.example.therapyai.R;
-import com.example.therapyai.ui.sessions.SessionHostActivity;
+import com.example.therapyai.ui.sessions.session.SessionHostActivity;
 
 import java.io.File;
 import java.io.IOException;

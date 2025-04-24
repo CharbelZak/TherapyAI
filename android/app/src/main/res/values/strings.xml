@@ -123,6 +123,19 @@
     <string name="profile_item_dob_label">DoB</string>
 
 
+    <string name="session_start_title">Start Your Session</string>
+    <string name="session_start_description">Please review and accept the terms and conditions below to generate a secure QR code for your session.</string>
+    <string name="view_terms_and_conditions"><u>View Terms &amp; Conditions</u></string>
+    <string name="accept_and_generate_qr">Generate QR Code</string>
+    <string name="qr_code_dialog_title">Your Session Code</string>
+    <string name="qr_code_dialog_instruction">Let the therapist scan the code and tell him the passphrase</string>
+    <string name="passphrase_prefix">Passphrase: </string>
+    <string name="terms_and_conditions_title">Terms and Conditions</string>
+    <string name="terms_content_placeholder">Terms and Conditions</string>
+    <string name="accept">Accept</string>
+    <string name="decline">Decline</string>
+
+
     <string name="button_patient_details">Patient</string>
     <string name="button_notes">Notes</string>
     <string name="title_patient_details">Patient Details</string>
@@ -136,6 +149,13 @@
 
 
     <string name="error_select_type">Must select a type for the session.</string>
+    <string name="error_type_not_available">Selected session type is not currently supported.</string>
+
+
+    <string name="my_profile_header">My Profile</string>
+    <string name="patient_no_data_found">No profile or session data found.</string>
+    <string name="error_loading_patient_data">Could not load your data. Please try again later.</string>
+    <string name="agree_to_terms_checkbox_text">I have read and agree to the Terms &amp; Conditions</string>
 
 
     <string name="qr_scanned_successfully">✓ QR code scanned successfully</string>

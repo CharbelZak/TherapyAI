@@ -24,8 +24,6 @@ import androidx.fragment.app.DialogFragment;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.example.therapyai.R;
-import com.example.therapyai.TherapyAIApp;
-import com.example.therapyai.data.local.db.AppDatabase;
 import com.example.therapyai.data.local.models.CardItem;
 import com.example.therapyai.data.local.models.CategoryItem;
 import com.example.therapyai.ui.viewmodels.CardViewModel;
@@ -33,9 +31,7 @@ import com.example.therapyai.ui.viewmodels.CategoryViewModel;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
 
 public class SaveCardDialogFragment extends DialogFragment {
     private static final String TAG = "SaveCardDialogFragment";
@@ -58,10 +54,7 @@ public class SaveCardDialogFragment extends DialogFragment {
 
 
     private int currentStep = STEP_TYPE;
-    private CardItem existingCard = null;
-    private AppDatabase db;
 
-    // Views for different steps
     private LinearLayout stepTypeLayout, stepCategoryLayout, stepDetailsLayout;
     private RadioGroup rgSessionType;
     private ChipGroup chipGroupCategories;
@@ -70,7 +63,6 @@ public class SaveCardDialogFragment extends DialogFragment {
     private EditText etSessionNotes;
 
 
-    // Data holders
     private String selectedType = null;
     private Set<String> selectedCategoriesSet = new HashSet<>();
     private String currentTitle = "";
@@ -80,11 +72,10 @@ public class SaveCardDialogFragment extends DialogFragment {
     private String title = "";
     private String description = "";
 
-    // Define your session types
-    private final String[] SESSION_TYPES = {"Default Audio", "VR", "Relaxation"}; // Add more as needed
+    private final String[] SESSION_TYPES = {"Default Audio", "VR", "Relaxation"};
 
     public interface SaveCardDialogListener {
-        void onCardSaved(); // Callback to refresh list in fragment
+        void onCardSaved();
     }
     private SaveCardDialogListener listener;
 
@@ -103,7 +94,7 @@ public class SaveCardDialogFragment extends DialogFragment {
     public static SaveCardDialogFragment newInstance(@NonNull CardItem cardToEdit) {
         SaveCardDialogFragment fragment = new SaveCardDialogFragment();
         Bundle args = new Bundle();
-        args.putSerializable(ARG_CARD_ITEM, cardToEdit); // <<< PASS Serializable OBJECT
+        args.putSerializable(ARG_CARD_ITEM, cardToEdit);
         fragment.setArguments(args);
         return fragment;
     }
@@ -143,7 +134,7 @@ public class SaveCardDialogFragment extends DialogFragment {
             }
 
         } else {
-            handleArguments(); // Populate fields from passed CardItem
+            handleArguments();
         }
     }
 
@@ -160,11 +151,9 @@ public class SaveCardDialogFragment extends DialogFragment {
     private void handleArguments() {
         Bundle args = getArguments();
         if (args != null && args.containsKey(ARG_CARD_ITEM)) {
-            // Retrieve the Serializable CardItem object
-            cardToEdit = (CardItem) args.getSerializable(ARG_CARD_ITEM); // <<< GET Serializable OBJECT
+            cardToEdit = (CardItem) args.getSerializable(ARG_CARD_ITEM);
             if (cardToEdit != null) {
                 Log.d(TAG, "Editing card received via argument: " + cardToEdit.getTitle());
-                // Pre-fill data holders from the passed object
                 selectedType = cardToEdit.getType();
                 currentTitle = cardToEdit.getTitle();
                 currentDescription = cardToEdit.getDescription();
@@ -176,7 +165,7 @@ public class SaveCardDialogFragment extends DialogFragment {
             }
         } else {
             Log.d(TAG, "No arguments found or no card item passed, assuming Add new card.");
-            cardToEdit = null; // Ensure it's null for add mode
+            cardToEdit = null;
         }
     }
 
@@ -188,12 +177,10 @@ public class SaveCardDialogFragment extends DialogFragment {
         outState.putString(STATE_SELECTED_TYPE, selectedType);
         outState.putStringArrayList(STATE_SELECTED_CATEGORIES, new ArrayList<>(selectedCategoriesSet));
 
-        // Save text from EditTexts
         if (etTitle != null) outState.putString(STATE_TITLE, etTitle.getText().toString());
         if (etDescription != null) outState.putString(STATE_DESCRIPTION, etDescription.getText().toString());
         if (etSessionNotes != null) outState.putString(STATE_SESSION_NOTES, etSessionNotes.getText().toString());
 
-        // Save the card object if editing
         if (cardToEdit != null) {
             outState.putSerializable(ARG_CARD_ITEM, cardToEdit);
         }
@@ -204,9 +191,8 @@ public class SaveCardDialogFragment extends DialogFragment {
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
         AlertDialog.Builder builder = new AlertDialog.Builder(requireActivity());
         LayoutInflater inflater = requireActivity().getLayoutInflater();
-        View view = inflater.inflate(R.layout.dialog_save_card_multi_step, null); // Create this layout
+        View view = inflater.inflate(R.layout.dialog_save_card_multi_step, null);
 
-        // Initialize Views
         tvDialogTitle = view.findViewById(R.id.tvDialogTitle);
         stepTypeLayout = view.findViewById(R.id.stepTypeLayout);
         stepCategoryLayout = view.findViewById(R.id.stepCategoryLayout);
@@ -218,10 +204,10 @@ public class SaveCardDialogFragment extends DialogFragment {
         etSessionNotes = view.findViewById(R.id.etSessionNotes);
 
         Log.d(TAG, "onCreateDialog: Setting up observers.");
-        setupObservers(); // Setup the observer using 'this' as LifecycleOwner
+        setupObservers();
 
         Log.d(TAG, "onCreateDialog: Requesting categoryViewModel.loadUserCategories()");
-        categoryViewModel.loadUserCategories(); // Trigger the data load
+        categoryViewModel.loadUserCategories();
 
 
         setupStepType();
@@ -229,9 +215,9 @@ public class SaveCardDialogFragment extends DialogFragment {
         setupStepDetails();
 
         builder.setView(view)
-                .setPositiveButton(R.string.button_save, null) // Override later
-                .setNegativeButton(R.string.button_cancel, null) // Standard cancel
-                .setNeutralButton(R.string.button_back, null); // Back button, override later
+                .setPositiveButton(R.string.button_save, null)
+                .setNegativeButton(R.string.button_cancel, null)
+                .setNeutralButton(R.string.button_back, null);
 
         AlertDialog dialog = builder.create();
         dialog.setOnShowListener(dialogInterface -> {
@@ -239,12 +225,12 @@ public class SaveCardDialogFragment extends DialogFragment {
             Button negativeButton = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
             Button neutralButton = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
 
-            positiveButton.setText(R.string.button_next); // Initially "Next"
+            positiveButton.setText(R.string.button_next);
 
             positiveButton.setOnClickListener(v -> handleNextOrSave());
             neutralButton.setOnClickListener(v -> handleBack());
 
-            updateStepVisibilityAndButtons(dialog); // Set initial visibility
+            updateStepVisibilityAndButtons(dialog);
         });
 
 
@@ -258,10 +244,9 @@ public class SaveCardDialogFragment extends DialogFragment {
         categoryViewModel.userCategoryListLiveData.observe(this, categories -> {
             Log.d(TAG, "##### Observer triggered! Received categories: " + (categories == null ? "null" : categories.size()) + " #####");
             availableCategories = categories != null ? categories : new ArrayList<>();
-            populateCategoryChips(); // Re-populate chips when category data changes
+            populateCategoryChips();
         });
 
-        // Trigger category load if not already loaded (ViewModel might load initially)
         if (categoryViewModel.userCategoryListLiveData.getValue() == null) {
             categoryViewModel.loadUserCategories();
         }
@@ -275,28 +260,28 @@ public class SaveCardDialogFragment extends DialogFragment {
         stepTypeLayout.setVisibility(currentStep == STEP_TYPE ? View.VISIBLE : View.GONE);
         stepCategoryLayout.setVisibility(currentStep == STEP_CATEGORY ? View.VISIBLE : View.GONE);
         stepDetailsLayout.setVisibility(currentStep == STEP_DETAILS ? View.VISIBLE : View.GONE);
-        // Add more steps visibility logic here
+        // NOTE: Add more steps visibility logic here
 
         switch (currentStep) {
             case STEP_TYPE:
                 tvDialogTitle.setText("Step 1: Select Session Type");
                 positiveButton.setText(R.string.button_next);
-                positiveButton.setEnabled(selectedType != null); // Enable Next only if type selected
+                positiveButton.setEnabled(selectedType != null);
                 neutralButton.setVisibility(View.GONE);
                 break;
             case STEP_CATEGORY:
                 tvDialogTitle.setText("Step 2: Select Categories (Optional)");
                 positiveButton.setText(R.string.button_next);
-                positiveButton.setEnabled(true); // Always allow moving from categories
+                positiveButton.setEnabled(true);
                 neutralButton.setVisibility(View.VISIBLE);
                 break;
             case STEP_DETAILS:
                 tvDialogTitle.setText("Step 3: Enter Details");
                 positiveButton.setText(R.string.button_save);
-                positiveButton.setEnabled(true); // Validation happens on click
+                positiveButton.setEnabled(true);
                 neutralButton.setVisibility(View.VISIBLE);
                 break;
-            // Add cases for more steps
+            // NOTE: Add cases for more steps
         }
     }
 
@@ -307,18 +292,22 @@ public class SaveCardDialogFragment extends DialogFragment {
         hideKeyboard();
 
         if (currentStep == STEP_TYPE) {
-            if (selectedType != null) {
-                currentStep = STEP_CATEGORY;
-                updateStepVisibilityAndButtons(dialog);
-            } else {
+            if (selectedType == null) {
                 Toast.makeText(requireContext(), R.string.error_select_type, Toast.LENGTH_SHORT).show();
+                return;
             }
+            if (!selectedType.equals("Default Audio")) { // NOTE: for now only Default Audio is supported
+                Toast.makeText(requireContext(), R.string.error_type_not_available, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            currentStep = STEP_CATEGORY;
+            updateStepVisibilityAndButtons(dialog);
+
         } else if (currentStep == STEP_CATEGORY) {
-            // Categories are already captured by the chip listeners into selectedCategoriesSet
             currentStep = STEP_DETAILS;
             updateStepVisibilityAndButtons(dialog);
         } else if (currentStep == STEP_DETAILS) {
-            saveCard(); // Final step action
+            saveCard();
         }
     }
 
@@ -327,12 +316,10 @@ public class SaveCardDialogFragment extends DialogFragment {
         if (currentStep == STEP_CATEGORY) {
             currentStep = STEP_TYPE;
         } else if (currentStep == STEP_DETAILS) {
-            // Capture current details before going back
             title = etTitle.getText().toString();
             description = etDescription.getText().toString();
             currentStep = STEP_CATEGORY;
         }
-        // Add logic for more steps
         updateStepVisibilityAndButtons(dialog);
     }
 
@@ -345,7 +332,7 @@ public class SaveCardDialogFragment extends DialogFragment {
         for (String type : SESSION_TYPES) {
             RadioButton rb = new RadioButton(requireContext());
             rb.setText(type);
-            rb.setId(View.generateViewId()); // Assign unique ID
+            rb.setId(View.generateViewId());
             rb.setLayoutParams(new RadioGroup.LayoutParams(RadioGroup.LayoutParams.MATCH_PARENT, RadioGroup.LayoutParams.WRAP_CONTENT));
 
             boolean shouldBeChecked = type.equals(selectedType);
@@ -355,8 +342,6 @@ public class SaveCardDialogFragment extends DialogFragment {
                 rb.setChecked(true);
                 checkedCount++;
             } else {
-                // Explicitly setting false might not be strictly necessary if RadioGroup works,
-                // but doesn't hurt. Let's keep it for now.
                 rb.setChecked(false);
             }
             rgSessionType.addView(rb);
@@ -367,38 +352,26 @@ public class SaveCardDialogFragment extends DialogFragment {
             Log.e(TAG, "setupStepType: ERROR - More than one RadioButton was checked programmatically!");
         }
 
-        // --- Simplified Listener ---
         rgSessionType.setOnCheckedChangeListener((group, checkedId) -> {
             RadioButton rb = group.findViewById(checkedId);
             Log.d(TAG, "OnCheckedChangeListener: checkedId = " + checkedId);
             if (rb != null) {
                 String newlyCheckedText = rb.getText().toString();
                 Log.d(TAG, "OnCheckedChangeListener: Button Text = [" + newlyCheckedText + "]. Updating selectedType.");
-                selectedType = newlyCheckedText; // <<< ONLY update the internal variable
-
-                // --- IMPORTANT: Do NOT call updateStepVisibilityAndButtons here directly ---
-                // The state change will be reflected when the user clicks Next/Back
-                // or via the initial setup in onShowListener.
-                // We DO need to ensure the Next button enables/disables correctly though.
-                // Safely try to update the Next button state:
+                selectedType = newlyCheckedText;
                 updateNextButtonState();
 
             } else if (checkedId == -1) {
                 Log.d(TAG, "OnCheckedChangeListener: Selection cleared (checkedId = -1).");
-                selectedType = null; // Update internal state
-                updateNextButtonState(); // Update button state
+                selectedType = null;
+                updateNextButtonState();
             } else {
                 Log.w(TAG,"OnCheckedChangeListener: RadioButton not found for checkedId: " + checkedId);
             }
         });
-
-        // We might need an initial call to ensure the Next button state is correct after setup
-        // updateNextButtonState(); // This might still be too early for getDialog()
-
     }
 
 
-    // --- New Helper method to safely update JUST the Next button's state ---
     private void updateNextButtonState() {
         Dialog currentDialog = getDialog();
         if (currentDialog instanceof AlertDialog && currentStep == STEP_TYPE) {
@@ -409,17 +382,16 @@ public class SaveCardDialogFragment extends DialogFragment {
                 Log.d(TAG, "updateNextButtonState: Next button enabled = " + (selectedType != null));
             } else {
                 Log.w(TAG, "updateNextButtonState: Positive button not found yet.");
-                // It might be too early, the onShowListener will handle the initial state.
             }
         }
     }
 
     private void setupStepCategory() {
-        populateCategoryChips(); // Delegate to the populating method
+        populateCategoryChips();
     }
 
     private void populateCategoryChips() {
-        if (chipGroupCategories == null || !isAdded()) return; // Check if fragment is attached
+        if (chipGroupCategories == null || !isAdded()) return;
         Log.d(TAG, "Populating category chips. Available: " + availableCategories.size() + ", Selected: " + selectedCategoriesSet.size());
         chipGroupCategories.removeAllViews();
 
@@ -428,9 +400,10 @@ public class SaveCardDialogFragment extends DialogFragment {
             return;
         }
 
-        LayoutInflater inflater = LayoutInflater.from(requireContext());
+        LayoutInflater inflater = getLayoutInflater();
         for (CategoryItem category : availableCategories) {
-            Chip chip = (Chip) inflater.inflate(R.layout.chip_category_choice, chipGroupCategories, false);            chip.setText(category.getName());
+            Chip chip = (Chip) inflater.inflate(R.layout.chip_category_choice, chipGroupCategories, false);
+            chip.setText(category.getName());
             chip.setCheckable(true);
             chip.setClickable(true);
             chip.setChecked(selectedCategoriesSet.contains(category.getName()));
@@ -456,12 +429,11 @@ public class SaveCardDialogFragment extends DialogFragment {
     }
 
     private void setupStepDetails() {
-        // Restore text if editing or coming back from another step
         String titleToSet = "";
         String descToSet = "";
         String notesToSet = "";
 
-        if (cardToEdit != null) { // Editing existing card
+        if (cardToEdit != null) {
             titleToSet = cardToEdit.getTitle() != null ? cardToEdit.getTitle() : "";
             descToSet = cardToEdit.getDescription() != null ? cardToEdit.getDescription() : "";
             notesToSet = cardToEdit.getSessionNotes() != null ? cardToEdit.getSessionNotes() : "";
@@ -495,27 +467,24 @@ public class SaveCardDialogFragment extends DialogFragment {
         CardItem cardToSave;
 
         if (cardToEdit != null) {
-            cardToSave = cardToEdit; // Modify the existing object
+            cardToSave = cardToEdit;
             Log.d(TAG, "Preparing to update card ID: " + cardToSave.getId());
         } else {
-            cardToSave = new CardItem(); // Create new
+            cardToSave = new CardItem();
             Log.d(TAG, "Preparing to insert new card");
         }
 
-        // Populate/Update
         cardToSave.setTitle(finalTitle);
         cardToSave.setDescription(finalDescription);
         cardToSave.setType(selectedType);
         cardToSave.setCategories(finalCategories);
         cardToSave.setSessionNotes(finalSessionNotes);
-        // Position is handled by Repository/ViewModel
 
-        // --- Delegate save to ViewModel ---
         cardViewModel.saveCard(cardToSave);
 
         if (listener != null) {
             listener.onCardSaved();
         }
-        dismiss(); // Close dialog
+        dismiss();
     }
 }

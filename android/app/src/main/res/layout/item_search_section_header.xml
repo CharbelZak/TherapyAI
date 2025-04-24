@@ -18,8 +18,9 @@
         android:layout_weight="1"
         tools:text="Section Title"
         android:textAppearance="?attr/textAppearanceTitleLarge"
-        android:textColor="?attr/colorPrimary" />
-
+        android:textColor="?attr/colorPrimary"
+        android:textAlignment="center"
+        />
     <ProgressBar
         android:id="@+id/pbHeader"
         style="?android:attr/progressBarStyleSmall"

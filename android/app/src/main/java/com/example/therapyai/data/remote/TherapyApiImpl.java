@@ -204,6 +204,40 @@ public class TherapyApiImpl {
                 .enqueue(createRetrofitCallback(callback, "searchSessions"));
     }
 
+    public void getOwnProfile(ApiCallback<ProfileResponse> callback) {
+        if (useMockData) {
+            Log.d(MOCK_TAG, "Using mock data for getOwnProfile.");
+            // Simulate fetching profile based on logged-in user (use a fixed mock ID for simulation)
+            String mockPatientId = "patient_mockUser123"; // Example mock ID
+            mockHandler.postDelayed(() -> callback.onSuccess(getMockOwnProfile(mockPatientId)), 350);
+            return;
+        }
+        String token = EphemeralPrefs.getInstance().getSessionToken();
+        if (token == null || token.isEmpty()) {
+            callback.onError("Authentication token not found. Please log in.");
+            return;
+        }
+        apiService.getOwnProfile("Bearer " + token)
+                .enqueue(createRetrofitCallback(callback, "getOwnProfile"));
+    }
+
+    public void getOwnSessions(ApiCallback<List<SessionSummaryResponse>> callback) {
+        if (useMockData) {
+            Log.d(MOCK_TAG, "Using mock data for getOwnSessions.");
+            // Simulate fetching sessions based on logged-in user
+            String mockPatientId = "patient_mockUser123"; // Use the same mock ID
+            mockHandler.postDelayed(() -> callback.onSuccess(getMockOwnSessions(mockPatientId)), 550);
+            return;
+        }
+        String token = EphemeralPrefs.getInstance().getSessionToken();
+        if (token == null || token.isEmpty()) {
+            callback.onError("Authentication token not found. Please log in.");
+            return;
+        }
+        apiService.getOwnSessions("Bearer " + token)
+                .enqueue(createRetrofitCallback(callback, "getOwnSessions"));
+    }
+
     // --- Session Detail Method ---
 
     public void getSessionDetails(String sessionId, ApiCallback<SessionDetailResponse> callback) {
@@ -358,6 +392,46 @@ public class TherapyApiImpl {
         Log.d(MOCK_TAG, "Generated " + mockProfiles.size() + " mock profiles for query: " + query);
         return mockProfiles;
 
+    }
+
+    private ProfileResponse getMockOwnProfile(String patientId) {
+        ProfileResponse profile = new ProfileResponse();
+        profile.setId(patientId); // Use the provided ID
+        profile.setFullName("Mock Patient User"); // Example name
+        profile.setEmail(patientId + "@mockdomain.com");
+        profile.setPictureUrl("https://i.pravatar.cc/150?img=5"); // Example image
+        profile.setDateOfBirth("1995-05-15");
+        // Add mock session scores if your ProfileResponse includes them directly
+        // For simplicity here, we assume scores are primarily viewed in the profile *detail* screen,
+        // but you could add summarized scores if needed.
+        List<ProfileResponse.SessionScores> scores = new ArrayList<>();
+        // Add some dummy scores if needed by the structure
+        scores.add(new ProfileResponse.SessionScores("mock_S_"+patientId+"_1", "Session 1", "2024-01-10", "Brief note 1", 0.6, 0.3, 0.1));
+        scores.add(new ProfileResponse.SessionScores("mock_S_"+patientId+"_2", "Session 2", "2024-01-17", "Brief note 2", 0.7, 0.2, 0.1));
+        profile.setSessionScores(scores); // Assuming ProfileResponse needs this
+
+        Log.d(MOCK_TAG, "Generated mock own profile for ID: " + patientId);
+        return profile;
+    }
+
+    private List<SessionSummaryResponse> getMockOwnSessions(String patientId) {
+        List<SessionSummaryResponse> mockSessions = new ArrayList<>();
+        int count = 5; // Give the mock patient 5 sessions
+        for (int i = 1; i <= count; i++) {
+            SessionSummaryResponse entry = new SessionSummaryResponse();
+            String sessionId = "mock_S_" + patientId + "_" + i;
+            entry.setId(sessionId);
+            entry.setPatientId(patientId); // Correct patient ID
+            entry.setPatientName("Mock Patient User"); // Consistent name
+            entry.setTherapistId("mock_T_DrSmith");
+            entry.setTherapistName("Dr. Smith");
+            entry.setTitle("My Session #" + i);
+            entry.setDate("2024-03-" + (20 + i)); // Example dates
+            entry.setDescriptionPreview("Focus on technique " + i + ", discussed weekly progress...");
+            mockSessions.add(entry);
+        }
+        Log.d(MOCK_TAG, "Generated " + mockSessions.size() + " mock own sessions for patient ID: " + patientId);
+        return mockSessions;
     }
 
     private List<SessionSummaryResponse> getMockSessionSummaries(String query) {

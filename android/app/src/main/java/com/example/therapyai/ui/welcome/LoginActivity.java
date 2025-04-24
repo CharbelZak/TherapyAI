@@ -1,8 +1,5 @@
 package com.example.therapyai.ui.welcome;
 
-import static com.example.therapyai.data.local.SessionManager.UserType.PATIENT;
-import static com.example.therapyai.data.local.SessionManager.UserType.THERAPIST;
-
 import android.app.KeyguardManager;
 import android.content.Context;
 import android.content.Intent;
@@ -30,7 +27,6 @@ import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
 
 import com.example.therapyai.R;
-import com.example.therapyai.data.local.EphemeralPrefs;
 import com.example.therapyai.data.repository.AuthRepository;
 import com.example.therapyai.ui.MainActivity;
 import com.google.android.material.button.MaterialButton;
@@ -70,14 +66,12 @@ public class LoginActivity extends AppCompatActivity {
 
         authRepository = AuthRepository.getInstance();
 
-        // Initialize Views
         emailEditText = findViewById(R.id.loginEmailEditText);
         passwordEditText = findViewById(R.id.loginPasswordEditText);
         loginButton = findViewById(R.id.loginButton);
         forgotPasswordTextView = findViewById(R.id.forgotPasswordTextView);
         loginProgressBar = findViewById(R.id.loginProgressBar);
 
-        // Handle Login
         loginButton.setOnClickListener(v -> {
             hideKeyboard();
             String email = Objects.requireNonNull(emailEditText.getText()).toString().trim();
@@ -88,14 +82,10 @@ public class LoginActivity extends AppCompatActivity {
                 return;
             }
 
-            // Show Terms & Conditions first
             showLoginTermsDialog(email, password);
         });
 
-        // Show "Forgot Password" in a dialog
         forgotPasswordTextView.setOnClickListener(v -> showForgotPasswordDialog());
-
-        // Prepare BiometricPrompt
         setupBiometricPrompt();
     }
 
@@ -108,7 +98,6 @@ public class LoginActivity extends AppCompatActivity {
         ClickableSpan clickableSpan = new ClickableSpan() {
             @Override
             public void onClick(View widget) {
-                // Open a full-screen dialog or activity for Terms & Conditions
                 openTermsAndConditions();
             }
 
@@ -147,16 +136,11 @@ public class LoginActivity extends AppCompatActivity {
      * attempts a fallback to device credentials via KeyguardManager.
      */
     private void authenticateBeforeLogin(String email, String password) {
-        // Save these temporarily
         pendingEmail = email;
         pendingPassword = password;
 
-        // Show spinner while waiting for authentication
         loginProgressBar.setVisibility(View.VISIBLE);
 
-        // Check if the device can do biometrics OR device credentials (via BiometricPrompt).
-        // The checks below are just to see if we can show a BiometricPrompt at all;
-        // if not, we fallback to KeyguardManager's "Confirm Device Credential" approach.
         BiometricManager biometricManager = BiometricManager.from(this);
         int authResult = biometricManager.canAuthenticate(
                 BiometricManager.Authenticators.BIOMETRIC_STRONG
@@ -165,9 +149,6 @@ public class LoginActivity extends AppCompatActivity {
 
         switch (authResult) {
             case BiometricManager.BIOMETRIC_SUCCESS:
-                // Great, we can do biometrics or device credential
-                // But if user is on older API (<=29), .setAllowedAuthenticators() might fail:
-                // -> we handled that in setupBiometricPrompt with an API-level check
                 biometricPrompt.authenticate(promptInfo);
                 break;
 
@@ -175,7 +156,6 @@ public class LoginActivity extends AppCompatActivity {
             case BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE:
             case BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED:
             default:
-                // Fallback approach using KeyguardManager
                 fallbackToDeviceCredentialPrompt();
                 break;
         }
@@ -187,7 +167,6 @@ public class LoginActivity extends AppCompatActivity {
     private void setupBiometricPrompt() {
         Executor executor = ContextCompat.getMainExecutor(this);
 
-        // Our callback that listens for success/failure on the prompt
         biometricPrompt = new BiometricPrompt(this, executor, new BiometricPrompt.AuthenticationCallback() {
             @Override
             public void onAuthenticationError(int errorCode,
@@ -221,16 +200,13 @@ public class LoginActivity extends AppCompatActivity {
                 .setTitle("Authenticate Before Logging In")
                 .setSubtitle("Use your biometric or device credential");
 
-        // For old APIs, setAllowedAuthenticators(...) might crash if we pass BIOMETRIC_STRONG|DEVICE_CREDENTIAL,
-        // so we do a version check:
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            // API 30+ can handle setAllowedAuthenticators
             promptBuilder.setAllowedAuthenticators(
                     BiometricManager.Authenticators.BIOMETRIC_STRONG
                             | BiometricManager.Authenticators.DEVICE_CREDENTIAL
             );
         } else {
-            // For older devices, do the "legacy" approach. This is deprecated but widely used on API 28/29.
             promptBuilder.setDeviceCredentialAllowed(true);
         }
 
@@ -281,14 +257,11 @@ public class LoginActivity extends AppCompatActivity {
         super.onActivityResult(requestCode, resultCode, data);
 
         if (requestCode == REQUEST_CODE_DEVICE_CREDENTIAL) {
-            // RESULT_OK means user authenticated via device credential
             if (resultCode == RESULT_OK) {
-                // The key should be unlocked. Now proceed to login
                 if (pendingEmail != null && pendingPassword != null) {
                     logInUser(pendingEmail, pendingPassword);
                 }
             } else {
-                // Auth failed or user canceled
                 loginProgressBar.setVisibility(View.GONE);
                 Toast.makeText(this, "Device credential prompt canceled.", Toast.LENGTH_SHORT).show();
             }

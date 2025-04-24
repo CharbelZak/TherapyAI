@@ -71,6 +71,16 @@ public interface TherapyApiService {
             @Header("Authorization") String token,
             @Query("query") String query);
 
+    @GET("profiles/me")
+    Call<ProfileResponse> getOwnProfile(
+            @Header("Authorization") String token
+    );
+
+    @GET("sessions/me")
+    Call<List<SessionSummaryResponse>> getOwnSessions(
+            @Header("Authorization") String token
+    );
+
     @GET("sessions/search") // Changed endpoint path for clarity
     Call<List<SessionSummaryResponse>> searchSessions(
             @Header("Authorization") String token,

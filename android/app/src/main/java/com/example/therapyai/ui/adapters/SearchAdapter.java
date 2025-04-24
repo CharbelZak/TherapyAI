@@ -63,15 +63,15 @@ public class SearchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
         switch (viewType) {
             case VT_HEADER_PROFILES:
             case VT_HEADER_SESSIONS: {
-                View view = inflater.inflate(R.layout.item_section_header, parent, false);
+                View view = inflater.inflate(R.layout.item_search_section_header, parent, false);
                 return new HeaderViewHolder(view);
             }
             case VT_PROFILE_ITEM: {
-                View view = inflater.inflate(R.layout.item_profile_search, parent, false);
+                View view = inflater.inflate(R.layout.item_search_profile, parent, false);
                 return new ProfileViewHolder(view);
             }
             case VT_SESSION_SUMMARY_ITEM: {
-                View view = inflater.inflate(R.layout.item_session_summary_search, parent, false); // RENAME/CREATE this layout
+                View view = inflater.inflate(R.layout.item_search_session_summary, parent, false); // RENAME/CREATE this layout
                 return new SessionSummaryViewHolder(view);
             }
             default:

@@ -5,7 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:animateLayoutChanges="true"
-    tools:context=".ui.fragments.therapist.TherapistSearchFragment">
+    tools:context=".ui.search.TherapistSearchFragment">
 
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/appBarLayout"
@@ -45,7 +45,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintBottom_toBottomOf="parent"
-        tools:listitem="@layout/item_profile_search"/> <!-- Example list item -->
+        tools:listitem="@layout/item_search_profile"/> <!-- Example list item -->
 
     <!-- Loading Indicator Centered -->
     <ProgressBar

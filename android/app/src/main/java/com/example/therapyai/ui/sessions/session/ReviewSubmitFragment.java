@@ -1,4 +1,4 @@
-package com.example.therapyai.ui.sessions;
+package com.example.therapyai.ui.sessions.session;
 
 import android.os.Bundle;
 import android.util.Log;

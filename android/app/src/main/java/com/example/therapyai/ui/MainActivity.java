@@ -1,22 +1,11 @@
 package com.example.therapyai.ui;
 
 import androidx.appcompat.widget.Toolbar;
-import androidx.core.content.ContextCompat;
-import androidx.fragment.app.Fragment;
 
-import android.Manifest;
 import android.annotation.SuppressLint;
-import android.app.PendingIntent;
 import android.content.Intent;
-import android.content.pm.PackageManager;
-import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
-import android.view.WindowManager;
-
-import com.example.therapyai.util.DialogUtils;
-
-import android.widget.Toast;
 
 
 import com.example.therapyai.BaseSignedActivity;
@@ -29,18 +18,10 @@ import com.example.therapyai.ui.adapters.MainViewPagerAdapter;
 import com.example.therapyai.data.local.SessionManager;
 import com.example.therapyai.data.repository.ProcessedDataRepository;
 import com.example.therapyai.ui.browse.InboxActivity;
-import com.example.therapyai.ui.fragments.patient.PatientSearchFragment;
-import com.example.therapyai.ui.fragments.patient.PatientSessionFragment;
-import com.example.therapyai.ui.fragments.therapist.TherapistSessionFragment;
-import com.example.therapyai.ui.fragments.therapist.TherapistSearchFragment;
 
 import com.example.therapyai.ui.welcome.WelcomeActivity;
-import com.example.therapyai.util.NotificationHelper;
 import com.google.android.material.badge.BadgeDrawable;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
-
-
-import com.example.therapyai.ui.fragments.BrowseFragment;
 
 public class MainActivity extends BaseSignedActivity {
 

@@ -1,4 +1,4 @@
-package com.example.therapyai.ui.fragments.therapist;
+package com.example.therapyai.ui.sessions;
 
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -41,7 +41,7 @@ import com.example.therapyai.data.local.models.CategoryItem;
 import com.example.therapyai.ui.adapters.CategoryAdapter;
 import com.example.therapyai.ui.adapters.SessionCardAdapter;
 import com.example.therapyai.ui.dialogs.SaveCardDialogFragment;
-import com.example.therapyai.ui.sessions.SessionHostActivity;
+import com.example.therapyai.ui.sessions.session.SessionHostActivity;
 import com.example.therapyai.ui.viewmodels.CardViewModel;
 import com.example.therapyai.ui.viewmodels.CategoryViewModel;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;

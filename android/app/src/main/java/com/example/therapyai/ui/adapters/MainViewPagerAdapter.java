@@ -7,11 +7,11 @@ import androidx.viewpager2.adapter.FragmentStateAdapter;
 
 import com.example.therapyai.R;
 import com.example.therapyai.data.local.SessionManager;
-import com.example.therapyai.ui.fragments.BrowseFragment;
-import com.example.therapyai.ui.fragments.patient.PatientSearchFragment;
-import com.example.therapyai.ui.fragments.patient.PatientSessionFragment;
-import com.example.therapyai.ui.fragments.therapist.TherapistSearchFragment;
-import com.example.therapyai.ui.fragments.therapist.TherapistSessionFragment;
+import com.example.therapyai.ui.browse.BrowseFragment;
+import com.example.therapyai.ui.search.PatientSearchFragment;
+import com.example.therapyai.ui.patientQR.PatientQRFragment;
+import com.example.therapyai.ui.search.TherapistSearchFragment;
+import com.example.therapyai.ui.sessions.TherapistSessionFragment;
 
 public class MainViewPagerAdapter extends FragmentStateAdapter {
 
@@ -33,7 +33,7 @@ public class MainViewPagerAdapter extends FragmentStateAdapter {
         switch (position) {
             case POSITION_SESSION:
                 return (userType == SessionManager.UserType.THERAPIST) ?
-                        new TherapistSessionFragment() : new PatientSessionFragment();
+                        new TherapistSessionFragment() : new PatientQRFragment();
             case POSITION_DATA:
                 return (userType == SessionManager.UserType.THERAPIST) ?
                         new TherapistSearchFragment() : new PatientSearchFragment();

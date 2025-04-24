@@ -60,6 +60,11 @@ public class SearchRepository {
         void onError(String error);
     }
 
+    public interface ProfileCallback {
+        void onProfileFound(Profile profile);
+        void onError(String error);
+    }
+
 
     public void performProfileSearch(String query, ProfileSearchCallback callback) {
         apiImpl.searchProfiles(query, new TherapyApiImpl.ApiCallback<List<ProfileResponse>>() {
@@ -131,6 +136,64 @@ public class SearchRepository {
             }
         });
     }
+
+    public void getPatientProfile(ProfileCallback callback) {
+        apiImpl.getOwnProfile(new TherapyApiImpl.ApiCallback<ProfileResponse>() {
+            @Override
+            public void onSuccess(ProfileResponse result) {
+                if (result == null) {
+                    Log.e(TAG, "getOwnProfile returned null.");
+                    callback.onError("Failed to retrieve profile (null response).");
+                    return;
+                }
+                try {
+                    // TODO: add convert later for single profile
+                    List<ProfileResponse> list = new ArrayList<>();
+                    list.add(result);
+                    List<Profile> profiles = convertToProfiles(list);
+                    if (!profiles.isEmpty()) {
+                        Log.d(TAG, "Patient profile fetch success.");
+                        callback.onProfileFound(profiles.get(0));
+                    } else {
+                        Log.e(TAG, "Failed to convert patient profile response.");
+                        callback.onError("Failed to process profile data.");
+                    }
+                } catch (Exception e) {
+                    Log.e(TAG, "Error converting ProfileResponse to Profile", e);
+                    callback.onError("Failed to process profile data: " + e.getMessage());
+                }
+            }
+
+            @Override
+            public void onError(String errorMsg) {
+                Log.e(TAG, "Patient profile fetch failed: " + errorMsg);
+                callback.onError(errorMsg);
+            }
+        });
+    }
+
+    public void getPatientSessions(SessionSearchCallback callback) {
+        apiImpl.getOwnSessions(new TherapyApiImpl.ApiCallback<List<SessionSummaryResponse>>() {
+            @Override
+            public void onSuccess(List<SessionSummaryResponse> result) {
+                if (result == null) {
+                    Log.w(TAG, "Patient session search returned null list.");
+                    callback.onSessionsFound(new ArrayList<>());
+                    return;
+                }
+                List<SessionSummary> summaries = convertToSessionSummaries(result);
+                Log.d(TAG, "Patient session search success. Found " + summaries.size() + " summaries.");
+                callback.onSessionsFound(summaries);
+            }
+
+            @Override
+            public void onError(String errorMsg) {
+                Log.e(TAG, "Patient session search failed: " + errorMsg);
+                callback.onError(errorMsg);
+            }
+        });
+    }
+
 
 
 

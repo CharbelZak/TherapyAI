@@ -1,4 +1,4 @@
-package com.example.therapyai.ui.sessions;
+package com.example.therapyai.ui.sessions.session;
 
 import android.content.Intent;
 import android.os.Bundle;
@@ -30,6 +30,7 @@ import com.example.therapyai.R;
 import com.example.therapyai.data.local.models.CardItem;
 import com.example.therapyai.data.local.models.Profile;
 import com.example.therapyai.data.repository.SearchRepository;
+import com.example.therapyai.ui.sessions.ScanQRActivity;
 import com.example.therapyai.ui.viewmodels.SessionViewModel;
 import com.example.therapyai.util.AESUtil;
 import com.example.therapyai.util.DateInputMask;

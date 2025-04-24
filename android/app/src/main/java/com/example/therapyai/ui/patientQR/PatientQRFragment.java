@@ -1,4 +1,4 @@
-package com.example.therapyai.ui.fragments.patient;
+package com.example.therapyai.ui.patientQR;
 
 
 import android.graphics.Bitmap;
@@ -12,10 +12,7 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
-
 import com.example.therapyai.R;
-import com.example.therapyai.data.local.LocalStorageManager;
-
 
 import java.security.SecureRandom;
 import java.util.Calendar;
@@ -23,17 +20,17 @@ import java.util.Locale;
 
 import com.example.therapyai.data.local.SessionManager;
 import com.example.therapyai.util.AESUtil;
+import com.google.android.material.checkbox.MaterialCheckBox;
 
-import android.view.WindowManager;
 
-
-public class PatientSessionFragment extends Fragment {
+public class PatientQRFragment extends Fragment {
     private Button acceptButton;
     private SessionManager sessionManager;
-    private LocalStorageManager localStorageManager;
-    private TextView passphraseTextView;
+    private TextView passphraseTextView, termsLinkTextView;
+    private MaterialCheckBox termsCheckbox;
 
     private static final String ALGORITHM = "AES/CBC/PKCS5Padding";
+
 
     @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container,
@@ -43,18 +40,17 @@ public class PatientSessionFragment extends Fragment {
         View DialogView = inflater.inflate(R.layout.dialog_qr_code, container, false);
         acceptButton = view.findViewById(R.id.acceptButton);
         passphraseTextView = DialogView.findViewById(R.id.passphraseTextView);
+        termsLinkTextView = view.findViewById(R.id.termsLinkTextView);
+        termsCheckbox = view.findViewById(R.id.termsCheckbox);
 
+        termsCheckbox.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            acceptButton.setEnabled(isChecked);
+        });
+
+        termsLinkTextView.setOnClickListener(v -> showTermsDialog());
         acceptButton.setOnClickListener(v -> onAcceptClicked());
-        localStorageManager = LocalStorageManager.getInstance();
-        sessionManager = SessionManager.getInstance();
 
-        // block screen shots
-        if (getActivity() != null) {
-            getActivity().getWindow().setFlags(
-                    WindowManager.LayoutParams.FLAG_SECURE,
-                    WindowManager.LayoutParams.FLAG_SECURE
-            );
-        }
+        sessionManager = SessionManager.getInstance();
 
         return view;
     }
@@ -128,6 +124,24 @@ public class PatientSessionFragment extends Fragment {
         dialog.show();
     }
 
+    private void showTermsDialog() {
+        if (getContext() == null) return;
+
+        // You can create a dedicated layout for this dialog or use a simple message dialog
+        new AlertDialog.Builder(getContext())
+                .setTitle(R.string.terms_and_conditions_title)
+                .setMessage(R.string.terms_content_placeholder) // Load your actual terms here
+                .setPositiveButton(R.string.accept, (dialog, which) -> {
+
+                    dialog.dismiss();
+                })
+                .setNegativeButton(R.string.decline, (dialog, which) -> {
+                    dialog.dismiss();
+                })
+                .show();
+
+    }
+
 
     /**
      * Generates a random 6-digit code, e.g. "374921".
@@ -137,5 +151,6 @@ public class PatientSessionFragment extends Fragment {
         int num = random.nextInt(1000000);
         return String.format(Locale.US, "%06d", num);
     }
+
 
 }

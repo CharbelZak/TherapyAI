@@ -181,7 +181,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:nestedScrollingEnabled="false"
-                tools:listitem="@layout/item_session_summary_search"
+                tools:listitem="@layout/item_search_session_summary"
                 tools:itemCount="3"
                 />
 <!--                app:layout_constraintTop_toBottomOf="@+id/frameLayoutSessionChart"-->

@@ -1,4 +1,4 @@
-package com.example.therapyai.ui.fragments.therapist;
+package com.example.therapyai.ui.search;
 
 import android.content.Context;
 import android.content.Intent;
@@ -22,8 +22,6 @@ import com.example.therapyai.data.local.models.Profile;
 import com.example.therapyai.data.local.models.SessionSummary;
 import com.example.therapyai.data.local.models.SearchItem;
 import com.example.therapyai.data.repository.SearchRepository;
-import com.example.therapyai.ui.search.DataActivity;
-import com.example.therapyai.ui.search.ProfileActivity;
 import com.example.therapyai.ui.adapters.SearchAdapter;
 
 import java.util.ArrayList;

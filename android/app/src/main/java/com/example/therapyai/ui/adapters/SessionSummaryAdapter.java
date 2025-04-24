@@ -41,7 +41,7 @@ public class SessionSummaryAdapter extends RecyclerView.Adapter<SessionSummaryAd
     @NonNull
     @Override
     public SessionSummaryViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View view = LayoutInflater.from(context).inflate(R.layout.item_session_summary_search, parent, false);
+        View view = LayoutInflater.from(context).inflate(R.layout.item_search_session_summary, parent, false);
         return new SessionSummaryViewHolder(view);
     }
 

@@ -18,6 +18,7 @@ import com.example.therapyai.data.repository.AuthRepository;
 import com.example.therapyai.data.repository.ProcessedDataRepository;
 import com.example.therapyai.data.repository.RecordingRepository;
 import com.example.therapyai.data.repository.SearchRepository;
+import com.example.therapyai.util.HIPAAKeyManager;
 import com.google.firebase.FirebaseApp;
 
 import java.util.HashSet;
@@ -37,6 +38,14 @@ public class TherapyAIApp extends Application {
     public void onCreate() {
         super.onCreate();
         instance = this;
+
+        Log.i(TAG, "Application starting. Attempting to delete any existing HIPAA key...");
+        try {
+            HIPAAKeyManager.deleteKey();
+            Log.i(TAG, "Pre-emptive key deletion attempt completed.");
+        } catch (Exception e) {
+            Log.e(TAG, "Error during pre-emptive key deletion on startup. Continuing...", e);
+        }
 
         Log.i(TAG, "Attempting FirebaseApp.initializeApp...");
         boolean firebaseInitialized = false;

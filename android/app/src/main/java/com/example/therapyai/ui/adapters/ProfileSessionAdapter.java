@@ -1,7 +1,6 @@
 package com.example.therapyai.ui.adapters;
 
 import android.content.Context;
-import android.graphics.Typeface;
 import android.os.Handler; // Import Handler
 import android.os.Looper;  // Import Looper
 import android.util.Log;
@@ -10,7 +9,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.therapyai.R;
 import com.example.therapyai.data.local.models.Profile;
@@ -119,7 +117,7 @@ public class ProfileSessionAdapter extends RecyclerView.Adapter<ProfileSessionAd
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View view = LayoutInflater.from(context).inflate(R.layout.item_session_summary_search, parent, false);
+        View view = LayoutInflater.from(context).inflate(R.layout.item_search_session_summary, parent, false);
         return new ViewHolder(view);
     }
 

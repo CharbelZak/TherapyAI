@@ -1,4 +1,4 @@
-package com.example.therapyai.ui.fragments;
+package com.example.therapyai.ui.browse;
 
 import static android.app.UiModeManager.MODE_NIGHT_NO;
 import static android.app.UiModeManager.MODE_NIGHT_YES;
@@ -28,12 +28,6 @@ import com.example.therapyai.data.local.LocalStorageManager;
 import com.example.therapyai.data.local.SessionManager;
 import com.example.therapyai.data.repository.ProcessedDataRepository;
 
-import com.example.therapyai.ui.browse.AboutActivity;
-import com.example.therapyai.ui.browse.AccountActivity;
-import com.example.therapyai.ui.browse.InboxActivity;
-import com.example.therapyai.ui.browse.NotificationSettingsActivity;
-import com.example.therapyai.ui.browse.SupportActivity;
-import com.example.therapyai.ui.browse.ThemeSelectionDialog;
 import com.example.therapyai.ui.welcome.WelcomeActivity;
 
 public class BrowseFragment extends Fragment {

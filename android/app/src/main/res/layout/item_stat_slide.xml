@@ -7,7 +7,7 @@
     android:orientation="vertical"
     android:gravity="center"
     android:padding="16dp"
-    android:background="?attr/colorPrimaryBackground"> <!-- Set background for the whole slide if needed -->
+    android:background="?attr/colorPrimaryBackground">
 
     <!-- Title at the top -->
     <TextView
@@ -39,9 +39,11 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="Value"
-        android:textAppearance="@style/TextAppearance.MaterialComponents.Body1"
+        android:textAlignment="center"
+        android:textAppearance="@style/TextAppearance.AppCompat.Medium"
         android:layout_marginTop="8dp"
         android:layout_gravity="center_horizontal"
-        android:textColor="?attr/colorOnPrimaryBackground"/>
+        android:textColor="?attr/colorOnPrimaryBackground"
+        />
 
 </LinearLayout>

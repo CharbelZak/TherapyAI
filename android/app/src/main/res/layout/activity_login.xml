@@ -16,7 +16,7 @@
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         android:background="?attr/colorSecondaryBackground"
-        app:titleTextColor="?attr/colorOnPrimary"
+        app:titleTextColor="?attr/colorPrimary"
         app:layout_constraintTop_toTopOf="parent" >
     </androidx.appcompat.widget.Toolbar>
 
@@ -67,6 +67,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
             style="@style/NoUnderlineTextInputLayout"
+            app:shapeAppearanceOverlay="@style/ShapeAppearance.App.Button.Pill"
             app:hintEnabled="false"
             >
 
@@ -75,7 +76,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:inputType="textEmailAddress"
-                android:background="@drawable/field_pill"
+                android:background="@null"
                 android:hint="@string/email_LoginLayout"
                 />
         </com.google.android.material.textfield.TextInputLayout>
@@ -87,6 +88,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
             style="@style/NoUnderlineTextInputLayout"
+            app:shapeAppearanceOverlay="@style/ShapeAppearance.App.Button.Pill"
             app:hintEnabled="false"
             >
 
@@ -95,7 +97,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:inputType="textPassword"
-                android:background="@drawable/field_pill"
+                android:background="@null"
                 android:hint="@string/password_LoginLayout"
                 />
         </com.google.android.material.textfield.TextInputLayout>

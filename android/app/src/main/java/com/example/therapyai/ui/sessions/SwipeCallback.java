@@ -1,4 +1,4 @@
-package com.example.therapyai.ui.fragments.therapist;
+package com.example.therapyai.ui.sessions;
 
 import android.content.Context;
 import android.graphics.Canvas;
