@@ -1,5 +1,7 @@
 package com.example.therapyai.ui.viewmodels;
 
+import android.util.Log;
+
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
@@ -107,7 +109,9 @@ public class TranscriptDetailViewModel extends ViewModel {
         List<TranscriptItem> currentItems = editableTranscriptItems.getValue();
         if (currentItems != null && !currentItems.isEmpty()) {
             boolean speakersWereSwapped = false;
+            Log.d("ViewModelSwap", "Before swap:");
             for (TranscriptItem item : currentItems) {
+                Log.d("ViewModelSwap", " - Speaker: " + item.getSpeaker() + ", Text: " + item.getText().substring(0, Math.min(10, item.getText().length())));
                 String currentSpeaker = item.getSpeaker();
                 String newSpeaker = "Patient".equalsIgnoreCase(currentSpeaker) ? "Therapist" : "Patient";
                 if (!Objects.equals(currentSpeaker, newSpeaker)) {
@@ -115,12 +119,19 @@ public class TranscriptDetailViewModel extends ViewModel {
                     speakersWereSwapped = true;
                 }
             }
+
             if (speakersWereSwapped) {
-                editableTranscriptItems.setValue(new ArrayList<>(currentItems));
-                hasUnsavedChanges.setValue(true);
+                Log.d("ViewModelSwap", "Speakers were swapped. Posting updated list.");
+                editableTranscriptItems.postValue(currentItems);
+                hasUnsavedChanges.postValue(true);
+            } else {
+                Log.d("ViewModelSwap", "No speakers needed swapping.");
             }
+        } else {
+            Log.d("ViewModelSwap", "Current items list is null or empty.");
         }
     }
+
 
     public List<TranscriptItem> getFinalTranscriptList() {
         return editableTranscriptItems.getValue();

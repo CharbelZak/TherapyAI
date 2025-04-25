@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.therapyai.R;
 import com.example.therapyai.data.local.models.TranscriptItem;
+import com.example.therapyai.data.remote.models.SessionTranscriptResponse;
 
 import java.util.List;
 import java.util.ArrayList;
@@ -129,19 +130,33 @@ public class TranscriptAdapter extends RecyclerView.Adapter<TranscriptAdapter.Vi
         }
     }
 
+//    public void updateData(List<TranscriptItem> newData) {
+//        boolean listChanged = !areListsEqual(this.transcriptItems, newData);
+//        if (listChanged) {
+//            this.transcriptItems.clear();
+//            if (newData != null) {
+//                this.transcriptItems.addAll(newData);
+//            }
+//            notifyDataSetChanged();
+//            if (changeListener != null) {
+//                changeListener.onTranscriptChanged();
+//            }
+//        }
+//    }
+
     public void updateData(List<TranscriptItem> newData) {
-        boolean listChanged = !areListsEqual(this.transcriptItems, newData);
-        if (listChanged) {
-            this.transcriptItems.clear();
-            if (newData != null) {
-                this.transcriptItems.addAll(newData);
-            }
-            notifyDataSetChanged();
-            if (changeListener != null) {
-                changeListener.onTranscriptChanged();
-            }
+        this.transcriptItems.clear();
+        if (newData != null) {
+            this.transcriptItems.addAll(new ArrayList<>(newData));
+        }
+        notifyDataSetChanged();
+
+        if (changeListener != null) {
+            changeListener.onTranscriptChanged();
         }
     }
+
+
 
     private boolean areListsEqual(List<TranscriptItem> list1, List<TranscriptItem> list2) {
         if (list1 == null || list2 == null) {
