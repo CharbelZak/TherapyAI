@@ -17,7 +17,25 @@ public class SessionDetail {
     private String summary;
     private List<TranscriptEntry> transcriptEntries;
 
-    public SessionDetail(String id, String therapistId, String therapistName, String therapistEmail, String patientId, String patientName, String patientEmail, String treatmentDate, List<String> generalNotes, List<TimedNote> timedNotes, String summary, List<TranscriptEntry> transcriptEntries) {
+    private double positive;
+    private double neutral;
+    private double negative;
+
+    public SessionDetail(String id,
+                         String therapistId,
+                         String therapistName,
+                         String therapistEmail,
+                         String patientId,
+                         String patientName,
+                         String patientEmail,
+                         String treatmentDate,
+                         List<String> generalNotes,
+                         List<TimedNote> timedNotes,
+                         String summary,
+                         double positive,
+                         double neutral,
+                         double negative,
+                         List<TranscriptEntry> transcriptEntries) {
         this.id = id;
         this.therapistId = therapistId;
         this.therapistName = therapistName;
@@ -29,6 +47,9 @@ public class SessionDetail {
         this.generalNotes = generalNotes;
         this.timedNotes = timedNotes;
         this.summary = summary;
+        this.positive = positive;
+        this.neutral = neutral;
+        this.negative = negative;
         this.transcriptEntries = transcriptEntries;
     }
 
@@ -57,6 +78,13 @@ public class SessionDetail {
     public void setTimedNotes(List<TimedNote> timedNotes) { this.timedNotes = timedNotes; }
     public void setSummary(String summary) { this.summary = summary; }
     public void setTranscriptEntries(List<TranscriptEntry> transcriptEntries) { this.transcriptEntries = transcriptEntries; }
+
+    public double getPositive() { return positive; }
+    public void setPositive(double positive) { this.positive = positive; }
+    public double getNeutral() { return neutral; }
+    public void setNeutral(double neutral) { this.neutral = neutral; }
+    public double getNegative() { return negative; }
+    public void setNegative(double negative) { this.negative = negative; }
 
 
     @Override

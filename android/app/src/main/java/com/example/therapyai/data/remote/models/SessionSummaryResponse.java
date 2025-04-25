@@ -9,6 +9,9 @@ public class SessionSummaryResponse {
     private String title;
     private String date;
     private String descriptionPreview;
+    private double positive;
+    private double neutral;
+    private double negative;
 
 
     public String getId() { return id; }
@@ -29,5 +32,11 @@ public class SessionSummaryResponse {
     public void setTitle(String title) { this.title = title; }
     public void setDate(String date) { this.date = date; }
     public void setDescriptionPreview(String descriptionPreview) { this.descriptionPreview = descriptionPreview; }
+    public double getPositive() { return positive; }
+    public void setPositive(double positive) { this.positive = positive; }
+    public double getNeutral() { return neutral; }
+    public void setNeutral(double neutral) { this.neutral = neutral; }
+    public double getNegative() { return negative; }
+    public void setNegative(double negative) { this.negative = negative; }
 
 }

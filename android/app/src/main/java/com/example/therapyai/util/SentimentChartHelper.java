@@ -11,6 +11,7 @@ import androidx.annotation.ColorInt;
 
 import com.example.therapyai.R;
 import com.example.therapyai.data.local.models.Profile;
+import com.example.therapyai.data.local.models.SessionSummary;
 import com.example.therapyai.data.local.models.TranscriptEntry;
 import com.github.mikephil.charting.charts.BarChart;
 import com.github.mikephil.charting.components.Legend;
@@ -205,10 +206,10 @@ public class SentimentChartHelper {
         chart.invalidate();
     }
 
-    public static void updateProfileSessionSentimentChartData(BarChart chart, List<Profile.SessionScores> sessionScores, Context context) {
+    public static void updateProfileSessionSentimentChartData(BarChart chart, List<SessionSummary> sessionSummaries, Context context) {
         if (chart == null || context == null) return;
 
-        if (sessionScores == null || sessionScores.isEmpty()) {
+        if (sessionSummaries == null || sessionSummaries.isEmpty()) {
             Log.d(TAG, "Session scores data is null or empty. Clearing chart.");
             chart.clear();
             chart.setNoDataText(context.getString(R.string.chart_no_session_score_data));
@@ -218,14 +219,14 @@ public class SentimentChartHelper {
             return;
         }
 
-        Log.d(TAG, "Updating profile session chart data with " + sessionScores.size() + " entries.");
+        Log.d(TAG, "Updating profile session chart data with " + sessionSummaries.size() + " entries.");
 
         ArrayList<BarEntry> positiveValues = new ArrayList<>();
         ArrayList<BarEntry> neutralValues = new ArrayList<>();
         ArrayList<BarEntry> negativeValues = new ArrayList<>();
 
-        for (int i = 0; i < sessionScores.size(); i++) {
-            Profile.SessionScores score = sessionScores.get(i);
+        for (int i = 0; i < sessionSummaries.size(); i++) {
+            SessionSummary score = sessionSummaries.get(i);
             negativeValues.add(new BarEntry(i, (float) score.getNegative()));
             neutralValues.add(new BarEntry(i, (float) score.getNeutral()));
             positiveValues.add(new BarEntry(i, (float) score.getPositive()));
@@ -253,13 +254,13 @@ public class SentimentChartHelper {
         data.setBarWidth(BAR_WIDTH);
         chart.setData(data);
 
-        int groupCount = sessionScores.size();
+        int groupCount = sessionSummaries.size();
 
         if (groupCount > 0) {
             chart.getXAxis().setAxisMinimum(-0.5f);
             chart.getXAxis().setAxisMaximum(groupCount - 0.5f + 0.5f);
 
-            DateAxisValueFormatter formatter = new DateAxisValueFormatter(sessionScores);
+            DateAxisValueFormatter formatter = new DateAxisValueFormatter(sessionSummaries);
             chart.getXAxis().setValueFormatter(formatter);
             chart.getXAxis().setCenterAxisLabels(true);
 
@@ -354,20 +355,20 @@ public class SentimentChartHelper {
     }
 
     private static class DateAxisValueFormatter extends ValueFormatter {
-        private final List<Profile.SessionScores> sessionScores;
+        private final List<SessionSummary> sessionSummaries;
         private final SimpleDateFormat inputFormat = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
         private final SimpleDateFormat outputFormat = new SimpleDateFormat("MM/dd/yy", Locale.getDefault());
 
-        DateAxisValueFormatter(List<Profile.SessionScores> scores) {
-            this.sessionScores = scores != null ? scores : new ArrayList<>();
+        DateAxisValueFormatter(List<SessionSummary> scores) {
+            this.sessionSummaries = scores != null ? scores : new ArrayList<>();
         }
 
         @Override
         public String getFormattedValue(float value) {
             int index = Math.round(value);
 
-            if (index >= 0 && index < sessionScores.size()) {
-                Profile.SessionScores score = sessionScores.get(index);
+            if (index >= 0 && index < sessionSummaries.size()) {
+                SessionSummary score = sessionSummaries.get(index);
                 String dateString = score.getDate();
                 if (dateString != null && !dateString.isEmpty()) {
                     try {

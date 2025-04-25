@@ -17,6 +17,7 @@ import androidx.navigation.fragment.NavHostFragment;
 import com.example.therapyai.BaseSessionActivity;
 import com.example.therapyai.R;
 import com.example.therapyai.data.local.EphemeralPrefs;
+import com.example.therapyai.data.local.SessionManager;
 import com.example.therapyai.data.local.models.CardItem;
 import com.example.therapyai.data.local.models.NoteCard;
 import com.example.therapyai.data.remote.models.SessionSubmissionResponse;
@@ -168,10 +169,9 @@ public class SessionHostActivity extends BaseSessionActivity {
             return;
         }
 
-        // Simple display of the stored string. Could be parsed for better formatting.
         new AlertDialog.Builder(this)
-                .setTitle(R.string.title_patient_details) // Add this string
-                .setMessage(patientInfo) // Display the raw string for now
+                .setTitle(R.string.title_patient_details)
+                .setMessage(patientInfo)
                 .setPositiveButton(R.string.button_ok, null)
                 .show();
     }
@@ -199,8 +199,9 @@ public class SessionHostActivity extends BaseSessionActivity {
         String sessionType = (card != null) ? card.getType() : null;
         List<NoteCard> notesToUpload = viewModel.combinedNotes.getValue();
         String patientInfo = viewModel.patientData.getValue(); // Assume this holds necessary patient context
+        String therapistInfo = SessionManager.getInstance().getTherapistDetails();
 
-        if (sessionType == null || notesToUpload == null || patientInfo == null) {
+        if (sessionType == null || notesToUpload == null || patientInfo == null || therapistInfo == null) {
             showErrorDialog(getString(R.string.dialog_title_error), getString(R.string.error_missing_data_upload));
             viewModel.setLoading(false);
             return;
@@ -226,7 +227,11 @@ public class SessionHostActivity extends BaseSessionActivity {
                 if (audioPath == null || !new File(audioPath).exists()) {
                     handleUploadError("Audio file path is missing or invalid."); return;
                 }
-                repository.uploadRecordingSession(audioPath, notesToUpload, createSubmissionCallback());
+                repository.uploadRecordingSession(audioPath,
+                        patientInfo,
+                        therapistInfo,
+                        notesToUpload,
+                        createSubmissionCallback());
                 break;
 
             case "VR":
@@ -288,19 +293,11 @@ public class SessionHostActivity extends BaseSessionActivity {
                     Toast.makeText(SessionHostActivity.this, R.string.toast_upload_in_progress, Toast.LENGTH_SHORT).show();
                     return; // Prevent back during critical ops
                 }
-
-                // Check current destination ID against the start destination ID
                 if (navController.getCurrentDestination() != null &&
                         navController.getCurrentDestination().getId() == navController.getGraph().getStartDestinationId()) {
-                    // If we are at the start destination (FormFragment), show discard dialog
                     showDiscardConfirmationDialog();
                 } else {
-                    // If we are NOT at the start destination, ALSO show discard dialog
-                    // because the flow is linear and requires confirmation to exit early.
                     showDiscardConfirmationDialog();
-                    // If you wanted to allow back navigation between some steps (e.g., Review -> Summary),
-                    // you would add more complex logic here, checking specific destinations and potentially
-                    // calling navController.navigateUp() or viewModel.navigateBack() before showing the dialog.
                 }
             }
         });

@@ -22,6 +22,7 @@ import android.widget.Toast;
 import com.bumptech.glide.Glide;
 import com.example.therapyai.R;
 import com.example.therapyai.data.local.models.Profile;
+import com.example.therapyai.data.local.models.SessionSummary;
 import com.example.therapyai.data.repository.SearchRepository;
 import com.example.therapyai.ui.adapters.ProfileSessionAdapter;
 import com.example.therapyai.util.SentimentChartHelper;
@@ -41,7 +42,6 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 
 public class ProfileActivity extends AppCompatActivity {
 
@@ -65,7 +65,7 @@ public class ProfileActivity extends AppCompatActivity {
     private SearchRepository searchRepository;
     private String profileId;
     private Profile currentProfile;
-    private List<Profile.SessionScores> sortedSessionScores = new ArrayList<>();
+    private List<SessionSummary> sortedSessionSummaries = new ArrayList<>();
 
     // --- Synchronization Logic Variables (like SessionTranscriptFragment) ---
     private final Handler scrollSyncHandler = new Handler(Looper.getMainLooper());
@@ -146,8 +146,8 @@ public class ProfileActivity extends AppCompatActivity {
     }
 
     private void setupRecyclerView() {
-        profileSessionAdapter = new ProfileSessionAdapter(this, (sessionScore, position) -> {
-            Log.d(TAG, "Session clicked: ID " + sessionScore.getSessionId() + " at position " + position);
+        profileSessionAdapter = new ProfileSessionAdapter(this, (sessionSummary, position) -> {
+            Log.d(TAG, "Session clicked: ID " + sessionSummary.getId() + " at position " + position);
 
 
             cancelScrollSync();
@@ -157,7 +157,7 @@ public class ProfileActivity extends AppCompatActivity {
             scrollSyncHandler.postDelayed(() -> {
                 if (currentProfile != null) {
                     Intent intent = new Intent(ProfileActivity.this, DataActivity.class);
-                    intent.putExtra(DataActivity.EXTRA_SESSION_ID, sessionScore.getSessionId());
+                    intent.putExtra(DataActivity.EXTRA_SESSION_ID, sessionSummary.getId());
                     intent.putExtra(DataActivity.EXTRA_PATIENT_ID, currentProfile.getId());
                     startActivity(intent);
                 } else {
@@ -242,12 +242,12 @@ public class ProfileActivity extends AppCompatActivity {
                 if (e == null) return;
                 int index = (int) e.getX();
                 Log.d(TAG, "Chart value selected (direct tap) at index: " + index);
-                if (index >= 0 && index < sortedSessionScores.size()) {
+                if (index >= 0 && index < sortedSessionSummaries.size()) {
                     cancelScrollSync();
                     isProgrammaticScroll = true;
                     setHighlight(index);
                 } else {
-                    Log.w(TAG, "Chart value selected index out of bounds: " + index + " (Data size: " + sortedSessionScores.size() + ")");
+                    Log.w(TAG, "Chart value selected index out of bounds: " + index + " (Data size: " + sortedSessionSummaries.size() + ")");
                 }
             }
             @Override public void onNothingSelected() { /* clear highlight? */ }
@@ -346,22 +346,53 @@ public class ProfileActivity extends AppCompatActivity {
                         Log.d(TAG, "Profile found: " + currentProfile.getFullName());
                         updateUIWithProfile(currentProfile);
                         showProfileLoading(false);
+                        
+                        searchRepository.performSessionSearch(currentProfile.getId(), new SearchRepository.SessionSearchCallback() {
+                            @Override
+                            public void onSessionsFound(List<SessionSummary> sessionSummaries) {
+                                runOnUiThread(() -> {
+                                    if (sessionSummaries != null && !sessionSummaries.isEmpty()) {
+                                        sortedSessionSummaries = sortSessionSummuries(sessionSummaries);
+                                        Log.d(TAG, "Sorted " + sortedSessionSummaries.size() + " session scores.");
+                                        highlightedSessionIndex = RecyclerView.NO_POSITION;
+                                        updateSessionChart(sortedSessionSummaries);
+                                        updateSessionList(sortedSessionSummaries);
+                                        barChartProfileSessions.post(() ->
+                                                SentimentChartHelper.applyInitialZoom(barChartProfileSessions, PROFILE_CHART_VISIBLE_GROUPS));
+                                    } else {
+                                        Log.d(TAG, "No session scores found for profile.");
+                                        clearChartAndList();
+                                    }
+                                    showSessionChartLoading(false);
+                                    showSessionListLoading(false);
+                                });
+                            }
 
-                        List<Profile.SessionScores> scores = currentProfile.getSessionScores();
-                        if (scores != null && !scores.isEmpty()) {
-                            sortedSessionScores = sortSessionScores(scores);
-                            Log.d(TAG, "Sorted " + sortedSessionScores.size() + " session scores.");
-                            highlightedSessionIndex = RecyclerView.NO_POSITION;
-                            updateSessionChart(sortedSessionScores);
-                            updateSessionList(sortedSessionScores);
-                            barChartProfileSessions.post(() ->
-                                    SentimentChartHelper.applyInitialZoom(barChartProfileSessions, PROFILE_CHART_VISIBLE_GROUPS));
-                        } else {
-                            Log.d(TAG, "Profile found but has no session scores.");
-                            clearChartAndList();
-                        }
-                        showSessionChartLoading(false);
-                        showSessionListLoading(false);
+                            @Override
+                            public void onError(String error) {
+                                runOnUiThread(() -> {
+                                    Log.e(TAG, "Error fetching session summaries: " + error);
+                                    Toast.makeText(ProfileActivity.this, getString(R.string.error_fetching_sessions, error), Toast.LENGTH_LONG).show();
+                                    handleFetchError();
+                                });
+                            }
+                        });
+
+//                        List<SessionSummary> sessionSummaries = currentProfile.getSessionScores();
+//                        if (sessionSummaries != null && !sessionSummaries.isEmpty()) {
+//                            sortedSessionSummaries = sortSessionSummuries(sessionSummaries);
+//                            Log.d(TAG, "Sorted " + sortedSessionSummaries.size() + " session scores.");
+//                            highlightedSessionIndex = RecyclerView.NO_POSITION;
+//                            updateSessionChart(sortedSessionSummaries);
+//                            updateSessionList(sortedSessionSummaries);
+//                            barChartProfileSessions.post(() ->
+//                                    SentimentChartHelper.applyInitialZoom(barChartProfileSessions, PROFILE_CHART_VISIBLE_GROUPS));
+//                        } else {
+//                            Log.d(TAG, "Profile found but has no session scores.");
+//                            clearChartAndList();
+//                        }
+//                        showSessionChartLoading(false);
+//                        showSessionListLoading(false);
                     } else {
                         Log.w(TAG, "Profile not found for ID: " + profileId);
                         Toast.makeText(ProfileActivity.this, R.string.error_profile_not_found, Toast.LENGTH_LONG).show();
@@ -390,9 +421,9 @@ public class ProfileActivity extends AppCompatActivity {
     }
 
 
-    private List<Profile.SessionScores> sortSessionScores(List<Profile.SessionScores> scores) {
+    private List<SessionSummary> sortSessionSummuries(List<SessionSummary> scores) {
 
-        List<Profile.SessionScores> sorted = new ArrayList<>(scores);
+        List<SessionSummary> sorted = new ArrayList<>(scores);
         Collections.sort(sorted, (o1, o2) -> {
             Date date1 = null, date2 = null;
             try {
@@ -411,7 +442,7 @@ public class ProfileActivity extends AppCompatActivity {
 
     private void clearChartAndList() {
         Log.d(TAG, "Clearing chart and list data/state.");
-        sortedSessionScores.clear();
+        sortedSessionSummaries.clear();
         highlightedSessionIndex = RecyclerView.NO_POSITION;
         isProgrammaticScroll = false;
         isChartGestureActive = false;
@@ -468,16 +499,16 @@ public class ProfileActivity extends AppCompatActivity {
         progressBarSessions.setVisibility(isLoading ? View.VISIBLE : View.GONE);
     }
 
-    private void updateSessionChart(List<Profile.SessionScores> scores) {
-        boolean hasData = scores != null && !scores.isEmpty();
+    private void updateSessionChart(List<SessionSummary> sessionSummaries) {
+        boolean hasData = sessionSummaries != null && !sessionSummaries.isEmpty();
         showSessionChartLoading(false);
         if (hasData) {
-            Log.d(TAG, "Updating session chart with " + scores.size() + " scores.");
-            SentimentChartHelper.updateProfileSessionSentimentChartData(barChartProfileSessions, scores, this);
+            Log.d(TAG, "Updating session chart with " + sessionSummaries.size() + " scores.");
+            SentimentChartHelper.updateProfileSessionSentimentChartData(barChartProfileSessions, sessionSummaries, this);
             barChartProfileSessions.setVisibility(View.VISIBLE);
             tvSessionSentimentTitle.setVisibility(View.VISIBLE);
             SentimentChartHelper.applyInitialZoom(barChartProfileSessions, PROFILE_CHART_VISIBLE_GROUPS);
-            if (highlightedSessionIndex != RecyclerView.NO_POSITION && highlightedSessionIndex < scores.size()) {
+            if (highlightedSessionIndex != RecyclerView.NO_POSITION && highlightedSessionIndex < sessionSummaries.size()) {
                 barChartProfileSessions.highlightValue(highlightedSessionIndex, 0, false);
             } else {
                 barChartProfileSessions.highlightValue(null);
@@ -493,7 +524,7 @@ public class ProfileActivity extends AppCompatActivity {
         }
     }
 
-    private void updateSessionList(List<Profile.SessionScores> scores) {
+    private void updateSessionList(List<SessionSummary> scores) {
         boolean hasData = scores != null && !scores.isEmpty();
         showSessionListLoading(false);
         if (hasData) {
@@ -521,7 +552,7 @@ public class ProfileActivity extends AppCompatActivity {
      */
     private void setHighlight(int index) {
         // Validate index
-        if (index < 0 || index >= sortedSessionScores.size()) {
+        if (index < 0 || index >= sortedSessionSummaries.size()) {
             index = RecyclerView.NO_POSITION;
         }
 

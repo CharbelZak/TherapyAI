@@ -16,7 +16,7 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.therapyai.R;
-import com.example.therapyai.data.remote.models.SessionTranscript;
+import com.example.therapyai.data.remote.models.SessionTranscriptResponse;
 import com.example.therapyai.data.repository.ProcessedDataRepository;
 import com.example.therapyai.ui.adapters.TranscriptAdapter;
 import com.google.gson.Gson;
@@ -33,7 +33,7 @@ public class ProcessedDataDetailActivity extends AppCompatActivity {
     private RecyclerView transcriptRecyclerView;
     private TranscriptAdapter transcriptAdapter;
     private Button btnSendRevised;
-    private List<SessionTranscript> transcriptData = new ArrayList<>();
+    private List<SessionTranscriptResponse> transcriptData = new ArrayList<>();
     private Gson gson = new Gson();
 
     @Override
@@ -108,8 +108,8 @@ public class ProcessedDataDetailActivity extends AppCompatActivity {
                 runOnUiThread(() -> {
                     progressBar.setVisibility(View.GONE);
                     try {
-                        Type listType = new TypeToken<ArrayList<SessionTranscript>>(){}.getType();
-                        List<SessionTranscript> loadedData = gson.fromJson(transcriptJson, listType);
+                        Type listType = new TypeToken<ArrayList<SessionTranscriptResponse>>(){}.getType();
+                        List<SessionTranscriptResponse> loadedData = gson.fromJson(transcriptJson, listType);
                         transcriptAdapter.updateData(loadedData != null ? loadedData : new ArrayList<>());
                     } catch (Exception e) {
                         transcriptAdapter.updateData(new ArrayList<>());

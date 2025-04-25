@@ -6,28 +6,24 @@ import java.util.List;
 //       we are using nested classes for clarity corresponding to JSON structure
 public class SessionDetailResponse {
 
-    private String id;
+    private String sessionId;
     private String therapist_name;
     private String therapist_email;
     private String patient_id;
     private String patient_name;
     private String patient_email;
+    private String patient_date_of_birth;
     private String treatment_date;
-    private Notes notes;
+    private List<TimedNoteEntry> timed_notes;
+    private List<String> generalNotes;
+    private String summary;
+
+    private double positive;
+    private double neutral;
+    private double negative;
+
+
     private List<SentimentScoreEntry> sentiment_scores;
-
-    public static class Notes {
-        private List<String> regular_notes;
-        private List<TimedNoteEntry> timed_notes;
-        private String summary;
-
-        public List<String> getRegular_notes() { return regular_notes; }
-        public void setRegular_notes(List<String> regular_notes) { this.regular_notes = regular_notes; }
-        public List<TimedNoteEntry> getTimed_notes() { return timed_notes; }
-        public void setTimed_notes(List<TimedNoteEntry> timed_notes) { this.timed_notes = timed_notes; }
-        public String getSummary() { return summary; }
-        public void setSummary(String summary) { this.summary = summary; }
-    }
 
     // Nested class for Timed Notes Entries
     public static class TimedNoteEntry {
@@ -67,8 +63,8 @@ public class SessionDetailResponse {
         public void setNegative(double negative) { this.negative = negative; }
     }
 
-    public String getId() { return id; }
-    public void setId(String id) { this.id = id; }
+    public String getSessionId() { return sessionId; }
+    public void setSessionId(String sessionId) { this.sessionId = sessionId; }
     public String getTherapist_name() { return therapist_name; }
     public void setTherapist_name(String therapist_name) { this.therapist_name = therapist_name; }
     public String getTherapist_email() { return therapist_email; }
@@ -80,9 +76,41 @@ public class SessionDetailResponse {
     public String getPatient_email() { return patient_email; }
     public void setPatient_email(String patient_email) { this.patient_email = patient_email; }
     public String getTreatment_date() { return treatment_date; }
+    public String getPatient_date_of_birth() { return patient_date_of_birth; }
+    public void setPatient_date_of_birth(String patient_date_of_birth) { this.patient_date_of_birth = patient_date_of_birth; }
     public void setTreatment_date(String treatment_date) { this.treatment_date = treatment_date; }
-    public Notes getNotes() { return notes; }
-    public void setNotes(Notes notes) { this.notes = notes; }
+
+    public List<TimedNoteEntry> getTimedNotes() {
+        return timed_notes;
+    }
+
+    public void setTimedNotes(List<TimedNoteEntry> timed_notes) {
+        this.timed_notes = timed_notes;
+    }
+
+    public List<String> getGeneralNotes() {
+        return generalNotes;
+    }
+
+    public void setGeneralNotes(List<String> generalNotes) {
+        this.generalNotes = generalNotes;
+    }
+
+    public String getSummary() {
+        return summary;
+    }
+
+    public void setSummary(String summary) {
+        this.summary = summary;
+    }
+
+    public double getPositive() { return positive; }
+    public void setPositive(double positive) { this.positive = positive; }
+    public double getNeutral() { return neutral; }
+    public void setNeutral(double neutral) { this.neutral = neutral; }
+    public double getNegative() { return negative; }
+    public void setNegative(double negative) { this.negative = negative; }
+
     public List<SentimentScoreEntry> getSentiment_scores() { return sentiment_scores; }
     public void setSentiment_scores(List<SentimentScoreEntry> sentiment_scores) { this.sentiment_scores = sentiment_scores; }
 }

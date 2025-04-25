@@ -12,8 +12,24 @@ public class SessionSummary {
     private String title;
     private String date;
     private String descriptionPreview;
+    private double positive;
+    private double neutral;
+    private double negative;
 
-    public SessionSummary(String id, String patientId, String patientName, String therapistId, String therapistName, String title, String date, String descriptionPreview) {
+
+    public SessionSummary(String id,
+                          String patientId,
+                          String patientName,
+                          String therapistId,
+                          String therapistName,
+                          String title,
+                          String date,
+                          String descriptionPreview,
+                            double positive,
+                            double neutral,
+                            double negative
+
+    ) {
         this.id = id;
         this.patientId = patientId;
         this.patientName = patientName;
@@ -22,6 +38,9 @@ public class SessionSummary {
         this.title = title;
         this.date = date;
         this.descriptionPreview = descriptionPreview;
+        this.positive = positive;
+        this.neutral = neutral;
+        this.negative = negative;
     }
 
     public String getId() { return id; }
@@ -41,6 +60,13 @@ public class SessionSummary {
     public void setTitle(String title) { this.title = title; }
     public void setDate(String date) { this.date = date; }
     public void setDescriptionPreview(String descriptionPreview) { this.descriptionPreview = descriptionPreview; }
+
+    public double getPositive() { return positive; }
+    public void setPositive(double positive) { this.positive = positive; }
+    public double getNeutral() { return neutral; }
+    public void setNeutral(double neutral) { this.neutral = neutral; }
+    public double getNegative() { return negative; }
+    public void setNegative(double negative) { this.negative = negative; }
 
     @Override
     public boolean equals(Object o) {

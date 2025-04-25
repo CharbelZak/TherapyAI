@@ -9,28 +9,28 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.therapyai.R;
-import com.example.therapyai.data.remote.models.ProcessedDataEntry;
+import com.example.therapyai.data.remote.models.ProcessedDataEntryResponse;
 
 import java.text.SimpleDateFormat;
 import java.util.List;
 import java.util.Locale;
 
 public class ProcessedDataAdapter extends RecyclerView.Adapter<ProcessedDataAdapter.ViewHolder> {
-    private List<ProcessedDataEntry> dataEntries;
+    private List<ProcessedDataEntryResponse> dataEntries;
     private final OnItemClickListener listener;
     private final SimpleDateFormat dateFormat;
 
     public interface OnItemClickListener {
-        void onItemClick(ProcessedDataEntry data);
+        void onItemClick(ProcessedDataEntryResponse data);
     }
 
-    public ProcessedDataAdapter(List<ProcessedDataEntry> dataEntries, OnItemClickListener listener) {
+    public ProcessedDataAdapter(List<ProcessedDataEntryResponse> dataEntries, OnItemClickListener listener) {
         this.dataEntries = dataEntries;
         this.listener = listener;
         this.dateFormat = new SimpleDateFormat("MMM d, yyyy h:mm a", Locale.getDefault());
     }
 
-    public void updateData(List<ProcessedDataEntry> newData) {
+    public void updateData(List<ProcessedDataEntryResponse> newData) {
         this.dataEntries = newData;
         notifyDataSetChanged();
     }
@@ -45,7 +45,7 @@ public class ProcessedDataAdapter extends RecyclerView.Adapter<ProcessedDataAdap
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        ProcessedDataEntry data = dataEntries.get(position);
+        ProcessedDataEntryResponse data = dataEntries.get(position);
         holder.titleTextView.setText(data.getTitle());
         holder.descriptionTextView.setText(data.getDescription());
 

@@ -17,7 +17,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.example.therapyai.R;
 import com.example.therapyai.data.local.SessionManager;
-import com.example.therapyai.data.remote.models.ProcessedDataEntry;
+import com.example.therapyai.data.remote.models.ProcessedDataEntryResponse;
 import com.example.therapyai.ui.adapters.ProcessedDataAdapter;
 import com.example.therapyai.ui.viewmodels.InboxViewModel;
 
@@ -79,7 +79,7 @@ public class InboxActivity extends AppCompatActivity {
         handleNotificationIntent();
     }
 
-    private void onItemClick(ProcessedDataEntry data) {
+    private void onItemClick(ProcessedDataEntryResponse data) {
         Intent intent = new Intent(this, ProcessedDataDetailActivity.class);
         intent.putExtra("data_id", data.getId());
         startActivity(intent);

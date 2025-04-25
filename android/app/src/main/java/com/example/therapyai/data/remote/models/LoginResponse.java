@@ -4,8 +4,7 @@ public class LoginResponse {
     private String token;
     private String refreshToken;
     private String userId;
-    private String userName;
-    private String userLastName;
+    private String userFullName;
     private String userType;
     private String dateOfBirth;
 
@@ -24,17 +23,11 @@ public class LoginResponse {
     public void setUserId(String userId) {
         this.userId = userId;
     }
-    public String getUserName() {
-        return userName;
+    public String getUserFullName() {
+        return userFullName;
     }
-    public void setUserName(String userName) {
-        this.userName = userName;
-    }
-    public String getUserLastName() {
-        return userLastName;
-    }
-    public void setUserLastName(String userLastName) {
-        this.userLastName = userLastName;
+    public void setUserFullName(String userName) {
+        this.userFullName = userName;
     }
 
     public String getUserType() {

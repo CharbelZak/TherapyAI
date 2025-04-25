@@ -13,7 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.therapyai.R;
-import com.example.therapyai.data.remote.models.SessionTranscript;
+import com.example.therapyai.data.remote.models.SessionTranscriptResponse;
 
 import java.util.List;
 import java.util.ArrayList;
@@ -21,13 +21,13 @@ import java.util.Objects;
 
 public class TranscriptAdapter extends RecyclerView.Adapter<TranscriptAdapter.ViewHolder> {
 
-    private List<SessionTranscript> transcriptData;
+    private List<SessionTranscriptResponse> transcriptData;
     private List<String> originalTexts;
     private List<String> originalSpeakers;
     private Context context;
     private boolean changesMade = false;
 
-    public TranscriptAdapter(List<SessionTranscript> transcriptData, Context context) {
+    public TranscriptAdapter(List<SessionTranscriptResponse> transcriptData, Context context) {
         this.transcriptData = transcriptData != null ? transcriptData : new ArrayList<>();
         this.context = context;
         storeOriginals();
@@ -36,14 +36,14 @@ public class TranscriptAdapter extends RecyclerView.Adapter<TranscriptAdapter.Vi
     private void storeOriginals() {
         originalTexts = new ArrayList<>();
         originalSpeakers = new ArrayList<>();
-        for (SessionTranscript transcript : this.transcriptData) {
+        for (SessionTranscriptResponse transcript : this.transcriptData) {
             originalTexts.add(transcript.getText());
             originalSpeakers.add(transcript.getSpeaker());
         }
         changesMade = false;
     }
 
-    public List<SessionTranscript> getCurrentData() {
+    public List<SessionTranscriptResponse> getCurrentData() {
         return transcriptData;
     }
 
@@ -56,7 +56,7 @@ public class TranscriptAdapter extends RecyclerView.Adapter<TranscriptAdapter.Vi
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        SessionTranscript transcript = transcriptData.get(position);
+        SessionTranscriptResponse transcript = transcriptData.get(position);
         holder.speakerTextView.setText(transcript.getSpeaker() + ":");
 
         if (holder.textWatcher != null) {
@@ -72,7 +72,7 @@ public class TranscriptAdapter extends RecyclerView.Adapter<TranscriptAdapter.Vi
         return transcriptData.size();
     }
 
-    public void updateData(List<SessionTranscript> newData) {
+    public void updateData(List<SessionTranscriptResponse> newData) {
         this.transcriptData.clear();
         if (newData != null) {
             this.transcriptData.addAll(newData);
@@ -109,7 +109,7 @@ public class TranscriptAdapter extends RecyclerView.Adapter<TranscriptAdapter.Vi
             speakerTextView.setOnClickListener(v -> {
                 int currentPosition = getBindingAdapterPosition();
                 if (currentPosition != RecyclerView.NO_POSITION) {
-                    SessionTranscript item = transcriptData.get(currentPosition);
+                    SessionTranscriptResponse item = transcriptData.get(currentPosition);
                     String currentSpeaker = item.getSpeaker();
                     String newSpeaker = "Patient".equals(currentSpeaker) ? "Therapist" : "Patient";
                     item.setSpeaker(newSpeaker);

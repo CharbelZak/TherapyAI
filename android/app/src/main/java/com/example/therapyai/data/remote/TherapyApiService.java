@@ -6,7 +6,7 @@ import com.example.therapyai.data.remote.models.LoginRequest;
 import com.example.therapyai.data.remote.models.LoginResponse;
 import com.example.therapyai.data.remote.models.PasswordChangeRequest;
 import com.example.therapyai.data.remote.models.PasswordResetResponse;
-import com.example.therapyai.data.remote.models.ProcessedDataEntry;
+import com.example.therapyai.data.remote.models.ProcessedDataEntryResponse;
 import com.example.therapyai.data.remote.models.ProfileResponse;
 import com.example.therapyai.data.remote.models.RefreshTokenRequest;
 import com.example.therapyai.data.remote.models.RefreshTokenResponse;
@@ -81,7 +81,7 @@ public interface TherapyApiService {
             @Header("Authorization") String token
     );
 
-    @GET("sessions/search") // Changed endpoint path for clarity
+    @GET("sessions/search")
     Call<List<SessionSummaryResponse>> searchSessions(
             @Header("Authorization") String token,
             @Query("query") String query);
@@ -106,7 +106,7 @@ public interface TherapyApiService {
 
     // --- Inbox ---
     @GET("data/pending")
-    Call<List<ProcessedDataEntry>> getPendingData(
+    Call<List<ProcessedDataEntryResponse>> getPendingData(
             @Header("Authorization") String token);
 
     // --- Transcript Editing ---

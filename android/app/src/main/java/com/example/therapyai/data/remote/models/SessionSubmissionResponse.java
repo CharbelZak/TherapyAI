@@ -12,9 +12,6 @@ public class SessionSubmissionResponse {
     @SerializedName("message")
     private String message;
 
-    @SerializedName("estimated_processing_time")
-    private int estimatedProcessingTimeMinutes;
-
     public String getSessionId() {
         return sessionId;
     }
@@ -27,7 +24,4 @@ public class SessionSubmissionResponse {
         return message;
     }
 
-    public int getEstimatedProcessingTimeMinutes() {
-        return estimatedProcessingTimeMinutes;
-    }
 }

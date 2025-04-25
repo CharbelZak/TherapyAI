@@ -7,7 +7,7 @@ import android.util.Log;
 import com.example.therapyai.data.local.EphemeralPrefs;
 import com.example.therapyai.data.local.SessionManager;
 // Import NEW response/request models
-import com.example.therapyai.data.local.models.Profile;
+import com.example.therapyai.data.remote.models.ProfileResponse;
 import com.example.therapyai.data.remote.models.SessionDetailResponse;
 import com.example.therapyai.data.remote.models.SessionSummaryResponse;
 // Import necessary existing models
@@ -16,8 +16,7 @@ import com.example.therapyai.data.remote.models.LoginRequest;
 import com.example.therapyai.data.remote.models.LoginResponse;
 import com.example.therapyai.data.remote.models.PasswordChangeRequest;
 import com.example.therapyai.data.remote.models.PasswordResetResponse;
-import com.example.therapyai.data.remote.models.ProcessedDataEntry;
-import com.example.therapyai.data.remote.models.ProfileResponse;
+import com.example.therapyai.data.remote.models.ProcessedDataEntryResponse;
 import com.example.therapyai.data.remote.models.SessionSubmissionResponse;
 import com.google.gson.Gson; // Keep if used for metadata/mocking
 
@@ -240,7 +239,8 @@ public class TherapyApiImpl {
 
     // --- Session Detail Method ---
 
-    public void getSessionDetails(String sessionId, ApiCallback<SessionDetailResponse> callback) {
+    public void getSessionDetails(String sessionId,
+                                  ApiCallback<SessionDetailResponse> callback) {
         if (useMockData) {
             Log.d(MOCK_TAG, "Using mock data for getSessionDetails (ID: " + sessionId + ").");
             mockHandler.postDelayed(() -> callback.onSuccess(getMockSessionDetail(sessionId)), 700);
@@ -255,8 +255,32 @@ public class TherapyApiImpl {
                 .enqueue(createRetrofitCallback(callback, "getSessionDetails"));
     }
 
-
-    public void uploadSessionData(String token, MultipartBody.Part file, RequestBody metadata, ApiCallback<SessionSubmissionResponse> callback) {
+/**
+ * metadata: a jason of the following structure:
+ * {
+ *  patient: {id:   patientId,
+ *           name:  patientName,
+ *           email: patientEmail,
+ *           date_of_birth: patientDateOfBirth},
+ *
+ *  therapist: {id:    therapistId,
+ *              name:  therapistName,
+ *              email: therapistEmail},
+ *
+ *  timedNotes: [... // list of jsons
+ *         {timestamp: timestamp,
+ *         content: content},
+ *         ...
+ *         ],
+ *  generalNotes: [...,"some note text", "some other note",...], // list of strings
+ *  summary: summary,
+ *  session_date: sessionDate
+ * }
+ * */
+    public void uploadSessionData(String token,
+                                  MultipartBody.Part file,
+                                  RequestBody metadata,
+                                  ApiCallback<SessionSubmissionResponse> callback) {
         if (useMockData) {
             Log.d(MOCK_TAG, "Using mock data for uploadSessionData.");
             mockHandler.postDelayed(() -> {
@@ -270,7 +294,7 @@ public class TherapyApiImpl {
                 .enqueue(createRetrofitCallback(callback, "uploadSessionData"));
     }
 
-    public void refreshPendingData(String token, final ApiCallback<List<ProcessedDataEntry>> callback) {
+    public void refreshPendingData(String token, final ApiCallback<List<ProcessedDataEntryResponse>> callback) {
         if (useMockData) {
             Log.d(MOCK_TAG, "Using mock data for refreshPendingData.");
             mockHandler.postDelayed(() -> callback.onSuccess(getMockPendingDataList()), 600);
@@ -279,7 +303,9 @@ public class TherapyApiImpl {
         apiService.getPendingData("Bearer " + token).enqueue(createRetrofitCallback(callback, "refreshPendingData"));
     }
 
-    public void getSessionTranscriptForEditing(String token, String dataId, final ApiCallback<String> callback) {
+    public void getSessionTranscriptForEditing(String token,
+                                               String dataId,
+                                               final ApiCallback<String> callback) {
         if (useMockData) {
             Log.d(MOCK_TAG, "Using mock data for getSessionTranscriptForEditing (ID: " + dataId + ").");
             mockHandler.postDelayed(() -> callback.onSuccess(getMockTranscriptJsonForEditing(dataId)), 800);
@@ -308,8 +334,7 @@ public class TherapyApiImpl {
         response.setToken("mock_token_" + UUID.randomUUID().toString());
         response.setRefreshToken("mock_refresh_" + UUID.randomUUID().toString());
         response.setUserId(username.startsWith("pa") ? "patient_" + username : "therapist_" + username);
-        response.setUserName("John");
-        response.setUserLastName("Doe");
+        response.setUserFullName("John Doe");
         response.setDateOfBirth("1990-01-01"); // Example
         response.setUserType(username.startsWith("pa") ? "PATIENT" : "THERAPIST");
         return response;
@@ -339,55 +364,12 @@ public class TherapyApiImpl {
 //            profile.setDataEntryIds(sessionIds);
             mockProfiles.add(profile);
 
-            // Add mock session scores
-            List<ProfileResponse.SessionScores> scores = new ArrayList<>();
-            int sessionCount = 3 + (int)(Math.random() * 5); // Random number of sessions (3-7)
-            List<String> sessionIds = new ArrayList<>(); // Also keep track of IDs if needed
 
-            for (int j = 1; j <= sessionCount; j++) {
-                String sessionId = "mock_S_" + patientId + "_" + j;
-                String title = "Mock Session " + j;
-                sessionIds.add(sessionId);
-
-                String date = getRandomDate(2023, 365 * 2); // Sessions within last 2 years
-                String desc = "Mock session " + j + " summary excerpt for " + profile.getFullName() + ".";
-                // Generate random scores (summing roughly to 1)
-//                double neg = Math.random() * 0.5;
-//                double pos = Math.random() * (1.0 - neg);
-//                double neu = 1.0 - neg - pos;
-                double neg = Math.random() * 0.4; // More likely neutral/positive
-                double pos = Math.random() * 0.6;
-                if (i == 1 || i == 2) neg = Math.random() * 0.6; // More negative early on
-                if (i >= 4) pos = 0.4 + Math.random() * 0.6; // More positive later
-
-                double neu = 1.0 - neg - pos;
-                if (neu < 0) { // Basic normalization if sum > 1
-                    double total = neg+pos;
-                    neg = neg/total;
-                    pos = pos/total;
-                    neu = 0;
-                }
-
-
-                scores.add(new ProfileResponse.SessionScores(sessionId, title, date, desc.substring(0, Math.min(desc.length(), 50)), pos, neu, neg));
-            }
-
-            // Set the generated scores and IDs on the profile response
-            profile.setSessionScores(scores);
 //            profile.setDataEntryIds(sessionIds); // Keep setting this if ProfileResponse requires it
 
             mockProfiles.add(profile);
         }
         Log.d(MOCK_TAG, "Generated " + mockProfiles.size() + " mock profiles for query: " + query);
-        // Log details of the first mock profile's scores for debugging
-        if (!mockProfiles.isEmpty() && mockProfiles.get(0).getSessionScores() != null && !mockProfiles.get(0).getSessionScores().isEmpty()) {
-            Log.d(MOCK_TAG, "First mock profile (" + mockProfiles.get(0).getFullName() + ") has " + mockProfiles.get(0).getSessionScores().size() + " session scores.");
-            // Log first score details
-            ProfileResponse.SessionScores firstScore = mockProfiles.get(0).getSessionScores().get(0);
-            Log.d(MOCK_TAG, " -> First Score Example: ID=" + firstScore.getSessionId() + ", Date=" + firstScore.getDate() + ", Desc=" + firstScore.getShortDescription() + ", P=" + firstScore.getPositive());
-        } else if (!mockProfiles.isEmpty()){
-            Log.d(MOCK_TAG, "First mock profile (" + mockProfiles.get(0).getFullName() + ") has NO session scores.");
-        }
 
         Log.d(MOCK_TAG, "Generated " + mockProfiles.size() + " mock profiles for query: " + query);
         return mockProfiles;
@@ -401,15 +383,6 @@ public class TherapyApiImpl {
         profile.setEmail(patientId + "@mockdomain.com");
         profile.setPictureUrl("https://i.pravatar.cc/150?img=5"); // Example image
         profile.setDateOfBirth("1995-05-15");
-        // Add mock session scores if your ProfileResponse includes them directly
-        // For simplicity here, we assume scores are primarily viewed in the profile *detail* screen,
-        // but you could add summarized scores if needed.
-        List<ProfileResponse.SessionScores> scores = new ArrayList<>();
-        // Add some dummy scores if needed by the structure
-        scores.add(new ProfileResponse.SessionScores("mock_S_"+patientId+"_1", "Session 1", "2024-01-10", "Brief note 1", 0.6, 0.3, 0.1));
-        scores.add(new ProfileResponse.SessionScores("mock_S_"+patientId+"_2", "Session 2", "2024-01-17", "Brief note 2", 0.7, 0.2, 0.1));
-        profile.setSessionScores(scores); // Assuming ProfileResponse needs this
-
         Log.d(MOCK_TAG, "Generated mock own profile for ID: " + patientId);
         return profile;
     }
@@ -428,6 +401,26 @@ public class TherapyApiImpl {
             entry.setTitle("My Session #" + i);
             entry.setDate("2024-03-" + (20 + i)); // Example dates
             entry.setDescriptionPreview("Focus on technique " + i + ", discussed weekly progress...");
+
+            double neg = Math.random() * 0.4; // More likely neutral/positive
+            double pos = Math.random() * 0.6;
+            if (i == 1 || i == 2) neg = Math.random() * 0.6; // More negative early on
+            if (i >= 4) pos = 0.4 + Math.random() * 0.6; // More positive later
+
+            double neu = 1.0 - neg - pos;
+            if (neu < 0) { // Basic normalization if sum > 1
+                double total = neg+pos;
+                neg = neg/total;
+                pos = pos/total;
+                neu = 0;
+            }
+
+            entry.setPositive(pos);
+            entry.setNeutral(neu);
+            entry.setNegative(neg);
+
+
+
             mockSessions.add(entry);
         }
         Log.d(MOCK_TAG, "Generated " + mockSessions.size() + " mock own sessions for patient ID: " + patientId);
@@ -449,6 +442,24 @@ public class TherapyApiImpl {
             entry.setTitle("Session " + query + " #" + i + " with Patient " + (100 + (i % 3)));
             entry.setDate("2024-04-" + (10 + i));
             entry.setDescriptionPreview("Discussed progress on goals, explored coping mechanisms related to " + query + "...");
+
+            double neg = Math.random() * 0.4; // More likely neutral/positive
+            double pos = Math.random() * 0.6;
+            if (i == 1 || i == 2) neg = Math.random() * 0.6; // More negative early on
+            if (i >= 4) pos = 0.4 + Math.random() * 0.6; // More positive later
+
+            double neu = 1.0 - neg - pos;
+            if (neu < 0) { // Basic normalization if sum > 1
+                double total = neg+pos;
+                neg = neg/total;
+                pos = pos/total;
+                neu = 0;
+            }
+
+            entry.setPositive(pos);
+            entry.setNeutral(neu);
+            entry.setNegative(neg);
+
             mockEntries.add(entry);
         }
         Log.d(MOCK_TAG, "Generated " + mockEntries.size() + " mock session summaries for query: " + query);
@@ -457,7 +468,7 @@ public class TherapyApiImpl {
 
     private SessionDetailResponse getMockSessionDetail(String sessionId) {
         SessionDetailResponse detail = new SessionDetailResponse();
-        detail.setId(sessionId);
+        detail.setSessionId(sessionId);
         String patientId = "mock_P_Unknown";
         String[] parts = sessionId.split("_");
         if (parts.length >= 4 && parts[2].equals("P")) {
@@ -469,15 +480,9 @@ public class TherapyApiImpl {
         detail.setPatient_email(patientId + "@mock.com");
         detail.setTherapist_name("Dr. Mock Therapist");
         detail.setTherapist_email("dr.mock@therapy.ai");
-        detail.setTreatment_date("2024-03-" + (10 + (sessionId.hashCode() % 15)));
+        detail.setTreatment_date((10 + (sessionId.hashCode() % 15)) + "-03-2024");
 
         // Notes
-        SessionDetailResponse.Notes notes = new SessionDetailResponse.Notes();
-        List<String> generalNotes = new ArrayList<>();
-        generalNotes.add("Session started on time.");
-        generalNotes.add("Patient reported feeling anxious about upcoming presentation.");
-        generalNotes.add("Explored cognitive distortions related to the anxiety.");
-        notes.setRegular_notes(generalNotes);
 
         List<SessionDetailResponse.TimedNoteEntry> timedNotes = new ArrayList<>();
         SessionDetailResponse.TimedNoteEntry tne1 = new SessionDetailResponse.TimedNoteEntry();
@@ -492,10 +497,15 @@ public class TherapyApiImpl {
         tne3.setTime("00:35:00");
         tne3.setNote("Discussed thought challenging techniques. Patient seemed responsive.");
         timedNotes.add(tne3);
-        notes.setTimed_notes(timedNotes);
+        detail.setTimedNotes(timedNotes);
 
-        notes.setSummary("Productive session focusing on anxiety management for the presentation. Patient engaged well with identifying and challenging negative thoughts. Plan: Practice techniques discussed.");
-        detail.setNotes(notes);
+        List<String> generalNotes = new ArrayList<>();
+        generalNotes.add("Session started on time.");
+        generalNotes.add("Patient reported feeling anxious about upcoming presentation.");
+        generalNotes.add("Explored cognitive distortions related to the anxiety.");
+        detail.setGeneralNotes(generalNotes);
+
+        detail.setSummary("Productive session focusing on anxiety management for the presentation. Patient engaged well with identifying and challenging negative thoughts. Plan: Practice techniques discussed.");
 
         // Transcript / Sentiment Scores
         List<SessionDetailResponse.SentimentScoreEntry> transcript = new ArrayList<>();
@@ -537,26 +547,26 @@ public class TherapyApiImpl {
     }
 
 
-    private List<ProcessedDataEntry> getMockPendingDataList() {
-        List<ProcessedDataEntry> mockList = new ArrayList<>();
+    private List<ProcessedDataEntryResponse> getMockPendingDataList() {
+        List<ProcessedDataEntryResponse> mockList = new ArrayList<>();
 
-        ProcessedDataEntry entry1 = new ProcessedDataEntry();
+        ProcessedDataEntryResponse entry1 = new ProcessedDataEntryResponse();
         entry1.setId("mock_transcript_id_001");
-        entry1.setTitle("Review: Session P. Adams - 2024-03-15");
+        entry1.setTitle("Review: Session P. Adams - 15-03-2024");
         entry1.setDescription("Ready for final review.");
         entry1.setProcessedAt(new Date(System.currentTimeMillis() - 86400000)); // ~1 day ago
         mockList.add(entry1);
 
-        ProcessedDataEntry entry2 = new ProcessedDataEntry();
+        ProcessedDataEntryResponse entry2 = new ProcessedDataEntryResponse();
         entry2.setId("mock_transcript_id_002");
-        entry2.setTitle("Review: Session C. Barker - 2024-03-14");
+        entry2.setTitle("Review: Session C. Barker - 14-03-2024");
         entry2.setDescription("Please review generated transcript.");
         entry2.setProcessedAt(new Date(System.currentTimeMillis() - 172800000)); // ~2 days ago
         mockList.add(entry2);
 
-        ProcessedDataEntry entry3 = new ProcessedDataEntry();
+        ProcessedDataEntryResponse entry3 = new ProcessedDataEntryResponse();
         entry3.setId("mock_transcript_id_003");
-        entry3.setTitle("Review: Session D. Edwards - 2024-03-12");
+        entry3.setTitle("Review: Session D. Edwards - 12-03-2024");
         entry3.setDescription("Needs attention.");
         entry3.setProcessedAt(new Date(System.currentTimeMillis() - 345600000)); // ~4 days ago
         mockList.add(entry3);
@@ -600,7 +610,7 @@ public class TherapyApiImpl {
         cal.set(java.util.Calendar.DAY_OF_YEAR, 1 + (int)(Math.random() * cal.getActualMaximum(java.util.Calendar.DAY_OF_YEAR)));
         // Or make dates sequential going back
         // cal.add(Calendar.DAY_OF_YEAR, - (int)(Math.random() * daysAgoMax));
-        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
+        SimpleDateFormat sdf = new SimpleDateFormat("dd-MM-yyyy", Locale.US);
         return sdf.format(cal.getTime());
     }
 

@@ -12,6 +12,8 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.therapyai.R;
 import com.example.therapyai.data.local.models.Profile;
+import com.example.therapyai.data.local.models.SessionSummary;
+
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -22,7 +24,7 @@ import java.util.Locale;
 public class ProfileSessionAdapter extends RecyclerView.Adapter<ProfileSessionAdapter.ViewHolder> {
 
     private final Context context;
-    private List<Profile.SessionScores> sessionScores;
+    private List<SessionSummary> sessionScores;
     private final OnSessionClickListener listener;
 
     private int highlightedPosition = RecyclerView.NO_POSITION;
@@ -33,11 +35,11 @@ public class ProfileSessionAdapter extends RecyclerView.Adapter<ProfileSessionAd
 
 
     // Date formatting
-    private final SimpleDateFormat inputFormat = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
-    private final SimpleDateFormat outputFormat = new SimpleDateFormat("MMM dd, yyyy", Locale.getDefault());
+    private final SimpleDateFormat inputFormat = new SimpleDateFormat("dd-MM-yyyy", Locale.getDefault());
+    private final SimpleDateFormat outputFormat = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
 
     public interface OnSessionClickListener {
-        void onSessionClick(Profile.SessionScores sessionScore, int position);
+        void onSessionClick(SessionSummary sessionSummary, int position);
     }
 
     public ProfileSessionAdapter(Context context, OnSessionClickListener listener) {
@@ -46,7 +48,7 @@ public class ProfileSessionAdapter extends RecyclerView.Adapter<ProfileSessionAd
         this.listener = listener;
     }
 
-    public void setData(List<Profile.SessionScores> scores) {
+    public void setData(List<SessionSummary> scores) {
         this.sessionScores = (scores != null) ? scores : new ArrayList<>();
 
         int oldHighlight = highlightedPosition;
@@ -124,7 +126,7 @@ public class ProfileSessionAdapter extends RecyclerView.Adapter<ProfileSessionAd
     // --- Full Bind ---
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        Profile.SessionScores score = sessionScores.get(position);
+        SessionSummary score = sessionScores.get(position);
         boolean shouldHighlight = (position == highlightedPosition);
         holder.bind(score, listener, shouldHighlight); // Pass current state
     }
@@ -174,22 +176,22 @@ public class ProfileSessionAdapter extends RecyclerView.Adapter<ProfileSessionAd
             tvSessionTitle = itemView.findViewById(R.id.tvSessionTitle);
         }
 
-        public void bind(final Profile.SessionScores score, final OnSessionClickListener listener, boolean isHighlighted) {
+        public void bind(final SessionSummary sessionSummary, final OnSessionClickListener listener, boolean isHighlighted) {
             setHighlightState(isHighlighted);
-            String formattedDate = score.getDate();
+            String formattedDate = sessionSummary.getDate();
             try {
-                if (score.getDate() != null) {
-                    Date date = inputFormat.parse(score.getDate());
+                if (sessionSummary.getDate() != null) {
+                    Date date = inputFormat.parse(sessionSummary.getDate());
                     if (date != null) {
                         formattedDate = outputFormat.format(date);
                     }
                 }
             } catch (ParseException | NullPointerException e) {
-                Log.w(TAG, "Could not parse date: " + score.getDate(), e);
+                Log.w(TAG, "Could not parse date: " + sessionSummary.getDate(), e);
             }
-            tvSessionTitle.setText(score.getTitle() != null && !score.getTitle().isEmpty() ? score.getTitle() : "");
+            tvSessionTitle.setText(sessionSummary.getTitle() != null && !sessionSummary.getTitle().isEmpty() ? sessionSummary.getTitle() : "");
             tvSessionDate.setText(formattedDate);
-            tvSessionShortDesc.setText(score.getShortDescription() != null ? score.getShortDescription() : "");
+            tvSessionShortDesc.setText(sessionSummary.getDescriptionPreview() != null ? sessionSummary.getDescriptionPreview() : "");
 
             itemView.setOnClickListener(v -> {
                 if (listener != null) {

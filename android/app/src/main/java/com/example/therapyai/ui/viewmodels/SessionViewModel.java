@@ -104,6 +104,8 @@ public class SessionViewModel extends ViewModel {
             Log.d(TAG, "Raw audio path set: " + path);
         }
     }
+
+    // Note: this and more functions for other sessions
     public void setVrDataPath(String path) {
         if (!Objects.equals(_vrDataPath.getValue(), path)) {
             _vrDataPath.setValue(path);
@@ -116,6 +118,9 @@ public class SessionViewModel extends ViewModel {
             Log.d(TAG, "Physio data path set: " + path);
         }
     }
+
+    // --------------------------------------------
+
 
     public void updateSummary(String content) {
         if (content == null || content.trim().isEmpty()) {

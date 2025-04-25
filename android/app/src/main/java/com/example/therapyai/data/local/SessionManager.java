@@ -318,11 +318,18 @@ public class SessionManager {
     public String getUserId() {
         return EphemeralPrefs.getInstance().getUserId();
     }
-    public String getUserName() {
-        return EphemeralPrefs.getInstance().getUserName();
+    public String getUserFullName() {
+        return EphemeralPrefs.getInstance().getUserFullName();
     }
-    public String getUserLastName() {
-        return EphemeralPrefs.getInstance().getUserLastName();
+
+    public String getTherapistDetails() {
+        String userId = getUserId();
+        String userFullName = getUserFullName();
+        String email = getUserEmail();
+        return "{" +
+                "id: " + userId + ", " +
+                "name: " + userFullName + ", " +
+                "email: " + email + "}";
     }
 
     public void delayedLogout(){
@@ -333,16 +340,14 @@ public class SessionManager {
 
     public void setLoginUser(String email,
                              String id,
-                             String userName,
-                             String userLastName,
+                             String userFullName,
                              String dateOfBirth,
                              String password,
                              UserType userType) {
         EphemeralPrefs ephemeralPrefs = EphemeralPrefs.getInstance();
         ephemeralPrefs.storeUserEmail(email);
         ephemeralPrefs.storeUserId(id);
-        ephemeralPrefs.storeUserName(userName);
-        ephemeralPrefs.storeUserLastName(userLastName);
+        ephemeralPrefs.storeUserFullName(userFullName);
         ephemeralPrefs.storeUserPassword(password);
         ephemeralPrefs.storeUserType(userType.name());
         ephemeralPrefs.storeUserDateOfBirth(dateOfBirth);

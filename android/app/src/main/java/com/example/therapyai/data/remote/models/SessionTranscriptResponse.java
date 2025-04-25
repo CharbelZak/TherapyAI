@@ -1,13 +1,9 @@
 package com.example.therapyai.data.remote.models;
 
-public class SessionTranscript {
+public class SessionTranscriptResponse {
     private String speaker;
     private String text;
-
-    public SessionTranscript(String speaker, String text) {
-        this.speaker = speaker;
-        this.text = text;
-    }
+    private String timestamp;
 
     public String getSpeaker() {
         return speaker;
@@ -24,4 +20,6 @@ public class SessionTranscript {
     public void setText(String text) {
         this.text = text;
     }
+    public String getTimestamp() { return timestamp; }
+    public void setTimestamp(String timestamp) { this.timestamp = timestamp; }
 }

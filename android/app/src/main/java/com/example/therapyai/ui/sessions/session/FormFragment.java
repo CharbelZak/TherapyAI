@@ -36,6 +36,8 @@ import com.example.therapyai.util.AESUtil;
 import com.example.therapyai.util.DateInputMask;
 import com.google.android.material.textfield.TextInputEditText;
 
+import java.util.Arrays;
+import java.util.Calendar;
 import java.util.List;
 import java.util.Objects;
 
@@ -50,7 +52,7 @@ public class FormFragment extends Fragment {
     private Button btnScanQr;
     private TextView tvQrStatus;
     private TextView tvPassCodeStatus;
-    private TextInputEditText etFirstName, etLastName, etPatientId, etDateOfBirth;
+    private TextInputEditText etFirstName, etLastName,etEmail, etPatientId, etDateOfBirth;
     private CheckBox checkboxAccept;
     private Button btnStartSession;
     private TextView formTitleTextView;
@@ -144,6 +146,7 @@ public class FormFragment extends Fragment {
 
         etFirstName = view.findViewById(R.id.etFirstName);
         etLastName = view.findViewById(R.id.etLastName);
+        etEmail = view.findViewById(R.id.etEmail);
         etDateOfBirth = view.findViewById(R.id.etDateOfBirth);
         etPatientId = view.findViewById(R.id.etPatientId);
         checkboxAccept = view.findViewById(R.id.checkboxAccept);
@@ -180,6 +183,7 @@ public class FormFragment extends Fragment {
         etPasscode.addTextChangedListener(formWatcher);
         etFirstName.addTextChangedListener(formWatcher);
         etLastName.addTextChangedListener(formWatcher);
+        etEmail.addTextChangedListener(formWatcher);
         etPatientId.addTextChangedListener(formWatcher);
 
         etDateOfBirth.addTextChangedListener(formWatcher);
@@ -214,6 +218,7 @@ public class FormFragment extends Fragment {
         // Get data from fields
         final String firstName = Objects.requireNonNull(etFirstName.getText()).toString().trim();
         final String lastName = Objects.requireNonNull(etLastName.getText()).toString().trim();
+        final String email = Objects.requireNonNull(etEmail.getText()).toString().trim();
         final String patientId = Objects.requireNonNull(etPatientId.getText()).toString().trim();
         final String dateOfBirth = Objects.requireNonNull(etDateOfBirth.getText()).toString().trim();
 
@@ -231,7 +236,7 @@ public class FormFragment extends Fragment {
                     Log.d(TAG, "Profile search completed. Profiles found: " + profiles.size());
 
                     if (profiles.isEmpty()) {
-                        showProceedWithoutProfileDialog(firstName, lastName, patientId, dateOfBirth);
+                        showProceedWithoutProfileDialog(firstName, lastName, email, patientId, dateOfBirth);
                     } else if (profiles.size() == 1) {
                         Profile foundProfile = profiles.get(0);
                         if (foundProfile.getId().equals(patientId) && foundProfile.getDateOfBirth().equals(dateOfBirth)) {
@@ -247,7 +252,7 @@ public class FormFragment extends Fragment {
                      else {
                         // This case should not happen based on requirements (unique IDs in israel)
                         // but in testing it does, we will consider this the no results case.
-                        showProceedWithoutProfileDialog(firstName, lastName, patientId, dateOfBirth);
+                        showProceedWithoutProfileDialog(firstName, lastName, email, patientId, dateOfBirth);
                     }
                 });
             }
@@ -266,7 +271,7 @@ public class FormFragment extends Fragment {
         });
     }
 
-    private void showProceedWithoutProfileDialog(String firstName, String lastName, String patientId, String dateOfBirth) {
+    private void showProceedWithoutProfileDialog(String firstName, String lastName, String email, String patientId, String dateOfBirth) {
         if (!isAdded() || getContext() == null) return;
 
         new AlertDialog.Builder(requireContext())
@@ -274,8 +279,11 @@ public class FormFragment extends Fragment {
                 .setMessage(R.string.dialog_no_profile_message)
                 .setPositiveButton(R.string.dialog_proceed_button, (dialog, which) -> {
                     Log.i(TAG, "Proceeding without matching profile for ID: " + patientId);
-                    String manualPatientData = String.format("FirstName: %s, LastName: %s, ID: %s, DOB: %s",
-                            firstName, lastName, patientId, dateOfBirth);
+                    String manualPatientData = "{" +
+                            "id: " + patientId + ", " +
+                            "name: " + firstName + " " +lastName + ", " +
+                            "email: " + email + ", " +
+                            "date_of_birth: " + dateOfBirth + "}";
                     proceedWithManualData(manualPatientData);
                 })
                 .setNegativeButton(R.string.dialog_cancel_button, (dialog, which) -> {
@@ -294,9 +302,25 @@ public class FormFragment extends Fragment {
     }
 
     private void decryptAndProceed(String encryptedData, String passcode) {
+        Calendar calendar = Calendar.getInstance();
+        int year = calendar.get(Calendar.YEAR);
+        int month = calendar.get(Calendar.MONTH) + 1; // Months are zero-based
+        int day = calendar.get(Calendar.DAY_OF_MONTH);
+        String currentDate = day + "/" + month + "/" + year;
+
         try {
             String decryptedData = AESUtil.decrypt(encryptedData, passcode);
-            viewModel.setPatientData(decryptedData);
+            List<String> data = Arrays.asList(decryptedData.split(","));
+            if (data.get(data.size()-1) == null || !Objects.equals(data.get(data.size() - 1), currentDate)) {
+                throw new Exception("Decrypted data is empty, invalid, or expired.");
+            }
+            String patientData = "{" +
+                    "id: " + data.get(0) + ", " +
+                    "name: " + data.get(1) + ", " +
+                    "email: " + data.get(2) + ", " +
+                    "date_of_birth: " + data.get(3) + "}";
+
+            viewModel.setPatientData(patientData);
             navigateToNextStep();
         } catch (Exception e) {
             Log.e(TAG, "Decryption failed", e);

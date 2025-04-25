@@ -66,8 +66,7 @@ public class PatientQRFragment extends Fragment {
             String currentDate = day + "/" + month + "/" + year;
 
             String qrData = sessionManager.getUserId() + ","
-                    + sessionManager.getUserName() + ","
-                    + sessionManager.getUserLastName() + ","
+                    + sessionManager.getUserFullName() + ","
                     + sessionManager.getUserEmail() + ","
                     + sessionManager.getUserDateOfBirth() + ","
                     + currentDate;

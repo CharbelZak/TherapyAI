@@ -3,7 +3,7 @@ package com.example.therapyai.ui.viewmodels;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.ViewModel;
 
-import com.example.therapyai.data.remote.models.ProcessedDataEntry;
+import com.example.therapyai.data.remote.models.ProcessedDataEntryResponse;
 import com.example.therapyai.data.repository.ProcessedDataRepository;
 
 import java.util.List;
@@ -15,7 +15,7 @@ public class InboxViewModel extends ViewModel {
         repository = ProcessedDataRepository.getInstance();
     }
 
-    public LiveData<List<ProcessedDataEntry>> getPendingData() {
+    public LiveData<List<ProcessedDataEntryResponse>> getPendingData() {
         return repository.getPendingData();
     }
 

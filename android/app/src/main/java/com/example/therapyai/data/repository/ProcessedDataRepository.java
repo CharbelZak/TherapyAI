@@ -5,7 +5,7 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import com.example.therapyai.data.local.EphemeralPrefs;
 import com.example.therapyai.data.remote.TherapyApiImpl;
-import com.example.therapyai.data.remote.models.ProcessedDataEntry;
+import com.example.therapyai.data.remote.models.ProcessedDataEntryResponse;
 import java.util.List;
 
 public class ProcessedDataRepository {
@@ -13,7 +13,7 @@ public class ProcessedDataRepository {
     private static final String TAG = "ProcessedDataRepository";
     private static ProcessedDataRepository instance;
     private final TherapyApiImpl apiImpl;
-    private final MutableLiveData<List<ProcessedDataEntry>> pendingDataLiveData = new MutableLiveData<>();
+    private final MutableLiveData<List<ProcessedDataEntryResponse>> pendingDataLiveData = new MutableLiveData<>();
     private final MutableLiveData<Integer> pendingCountLiveData = new MutableLiveData<>(0);
 
     private ProcessedDataRepository(TherapyApiImpl apiImpl) {
@@ -34,7 +34,7 @@ public class ProcessedDataRepository {
     }
 
     // Gets the list of pending items for the Inbox
-    public LiveData<List<ProcessedDataEntry>> getPendingData() {
+    public LiveData<List<ProcessedDataEntryResponse>> getPendingData() {
         refreshPendingData();
         return pendingDataLiveData;
     }
@@ -52,9 +52,9 @@ public class ProcessedDataRepository {
             return;
         }
 
-        apiImpl.refreshPendingData("Bearer " + token, new TherapyApiImpl.ApiCallback<List<ProcessedDataEntry>>() {
+        apiImpl.refreshPendingData("Bearer " + token, new TherapyApiImpl.ApiCallback<List<ProcessedDataEntryResponse>>() {
             @Override
-            public void onSuccess(List<ProcessedDataEntry> result) {
+            public void onSuccess(List<ProcessedDataEntryResponse> result) {
                 pendingDataLiveData.postValue(result);
                 // pendingCountLiveData is updated via observer
                 Log.d(TAG, "Pending data updated: " + (result != null ? result.size() : 0) + " items");

@@ -70,6 +70,8 @@ public class RecordingRepository {
      * @param callback         Callback for success/failure.
      */
     public void uploadRecordingSession(String rawAudioFilePath,
+                                       String patientInfo,
+                                       String therapistInfo,
                                        List<NoteCard> noteCards,
                                        RecordingSubmissionCallback callback) {
 
@@ -91,7 +93,7 @@ public class RecordingRepository {
             Log.d(TAG, "Encrypting to: " + encryptedFilePath);
 
 
-            SecretKey sessionKey = HIPAAKeyManager.getOrCreateKey(); // May prompt for auth if needed
+            SecretKey sessionKey = HIPAAKeyManager.getOrCreateKey();
 
             AESUtil.encryptFile(originalFile, encryptedFile, sessionKey);
             Log.d(TAG, "File encrypted successfully. Encrypted size: " + encryptedFile.length());
@@ -104,8 +106,7 @@ public class RecordingRepository {
             RequestBody requestFile = RequestBody.create(MediaType.parse("application/octet-stream"), encryptedFile);
             MultipartBody.Part filePart = MultipartBody.Part.createFormData("audio_file", encryptedFile.getName(), requestFile);
 
-            String sessionId = UUID.randomUUID().toString();
-            String metadataJson = prepareMetadata(noteCards, sessionId);
+            String metadataJson = prepareMetadata(noteCards, patientInfo, therapistInfo);
             RequestBody metadataBody = RequestBody.create(MediaType.parse("application/json"), metadataJson);
             Log.d(TAG, "Metadata JSON: " + metadataJson);
 
@@ -126,15 +127,15 @@ public class RecordingRepository {
                     new TherapyApiImpl.ApiCallback<SessionSubmissionResponse>() {
                         @Override
                         public void onSuccess(SessionSubmissionResponse result) {
-                            Log.i(TAG, "Session upload successful for session ID: " + sessionId);
-                            logAuditEvent("SESSION_UPLOAD_SUCCESS", "Session ID: " + sessionId);
+                            Log.i(TAG, "Session upload successful for session ID: " + result.getSessionId());
+                            logAuditEvent("SESSION_UPLOAD_SUCCESS", "session ID: " + result.getSessionId());
                             callback.onSuccess(result);
                         }
 
                         @Override
-                        public void onError(String error) {
-                            Log.e(TAG, "Session upload failed for session ID: " + sessionId + " - Error: " + error);
-                            logAuditEvent("SESSION_UPLOAD_FAILURE", "Session ID: " + sessionId + ", Error: " + error);
+                        public void onError(String error) {//TODO: add better logging
+                            Log.e(TAG, "Session upload failed for therapist: " + therapistInfo + " - Error: " + error);
+                            logAuditEvent("SESSION_UPLOAD_FAILURE", "therapist: " + therapistInfo + ", Error: " + error);
                             callback.onFailure("Upload failed: " + error);
                         }
                     });
@@ -145,8 +146,6 @@ public class RecordingRepository {
             logAuditEvent("SESSION_UPLOAD_PREPARATION_ERROR", e.getMessage());
 
         } finally {
-            // --- CRITICAL CLEANUP ---
-            // Always attempt to delete both the original and encrypted files
 
             if (originalFile.exists()) {
                 Log.d(TAG, "Cleaning up original file: " + originalFile.getAbsolutePath());
@@ -171,36 +170,39 @@ public class RecordingRepository {
     /**
      * Creates a JSON string containing metadata using Gson.
      */
-    private String prepareMetadata(List<NoteCard> noteCards, String sessionId) {
+    private String prepareMetadata(List<NoteCard> noteCards, String patientData, String therapistData) {
         JsonObject metadata = new JsonObject();
-        JsonArray notesArray = new JsonArray();
+        JsonArray generalNotesArray = new JsonArray();
+        JsonArray timedNotesArray = new JsonArray();
         String summaryContent = "";
 
         // Separate notes and summary
         for (NoteCard card : noteCards) {
             if ("Summary".equals(card.getTitle())) {
                 summaryContent = card.getContent() != null ? card.getContent() : "";
-            } else {
+            }
+            else if (card.getTimestamp() != null && !card.getTimestamp().isEmpty()) {
                 JsonObject noteObject = new JsonObject();
-                noteObject.addProperty("title", card.getTitle());
-                noteObject.addProperty("timestamp", card.getTimestamp()); // Can be empty string
+                noteObject.addProperty("timestamp", card.getTimestamp());
                 noteObject.addProperty("content", card.getContent());
-                noteObject.addProperty("original_index", card.getIndex()); // Include original index if useful backend
-                notesArray.add(noteObject);
+                timedNotesArray.add(noteObject);
+
+            }else {
+                JsonObject noteObject = new JsonObject();
+                noteObject.addProperty("content", card.getContent());
+                generalNotesArray.add(noteObject);
             }
         }
 
-        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
+        SimpleDateFormat sdf = new SimpleDateFormat("dd-MM-yyyy", Locale.US);
         String currentDatetime = sdf.format(new Date());
 
-        metadata.addProperty("session_id", sessionId);
-        metadata.addProperty("user_id", ephemeralPrefs.getUserId()); // Get current user ID
-        metadata.addProperty("therapist_id", ephemeralPrefs.getUserId()); // Assuming therapist is the uploader
-        metadata.addProperty("patient_id", "UNKNOWN_IN_THIS_FLOW"); // Patient ID needs to come from FormActivity! Add to RecordingData if needed.
-        metadata.addProperty("timestamp", currentDatetime);
-        metadata.addProperty("file_encryption", "AES-GCM-256"); // Standard GCM used
+        metadata.addProperty("therapist", therapistData);
+        metadata.addProperty("patient", patientData);
+        metadata.addProperty("session_date", currentDatetime);
         metadata.addProperty("summary", summaryContent);
-        metadata.add("notes", notesArray); // Add the JSON array of notes
+        metadata.add("generalNotes", generalNotesArray);
+        metadata.add("timedNotes", timedNotesArray);
 
         return gson.toJson(metadata);
     }

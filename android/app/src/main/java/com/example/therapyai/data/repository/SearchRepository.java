@@ -8,9 +8,9 @@ import com.example.therapyai.data.local.models.SessionSummary;
 import com.example.therapyai.data.local.models.SentimentScore;
 import com.example.therapyai.data.local.models.TimedNote;
 import com.example.therapyai.data.local.models.TranscriptEntry;
+import com.example.therapyai.data.remote.models.ProfileResponse;
 import com.example.therapyai.data.remote.models.SessionDetailResponse;
 import com.example.therapyai.data.remote.models.SessionSummaryResponse;
-import com.example.therapyai.data.remote.models.ProfileResponse;
 import com.example.therapyai.data.remote.TherapyApiImpl;
 
 
@@ -64,6 +64,8 @@ public class SearchRepository {
         void onProfileFound(Profile profile);
         void onError(String error);
     }
+
+
 
 
     public void performProfileSearch(String query, ProfileSearchCallback callback) {
@@ -137,6 +139,8 @@ public class SearchRepository {
         });
     }
 
+    // ----------- patient calls -------------
+
     public void getPatientProfile(ProfileCallback callback) {
         apiImpl.getOwnProfile(new TherapyApiImpl.ApiCallback<ProfileResponse>() {
             @Override
@@ -202,32 +206,13 @@ public class SearchRepository {
 
         return responses.stream()
                 .map(response -> {
-                    List<Profile.SessionScores> localScores = new ArrayList<>();
-                    if (response.getSessionScores() != null) {
-                        localScores = response.getSessionScores().stream()
-                                .map(remoteScore -> new Profile.SessionScores( // Create LOCAL SessionScores
-                                        remoteScore.getSessionId(),
-                                        remoteScore.getTitle(),
-                                        remoteScore.getDate(),
-                                        remoteScore.getShortDescription(),
-                                        remoteScore.getPositive(), // Assuming types are compatible (double to double)
-                                        remoteScore.getNeutral(),
-                                        remoteScore.getNegative()
-                                ))
-                                .collect(Collectors.toList());
-                    }
-
-                    Profile localProfile = new Profile(
+                    return new Profile(
                             response.getId(),
                             response.getFullName(),
                             response.getEmail(),
                             response.getDateOfBirth(),
                             response.getPictureUrl()
                     );
-
-                    localProfile.setSessionScores(localScores);
-
-                    return localProfile;
                 })
                 .collect(Collectors.toList());
     }
@@ -243,7 +228,10 @@ public class SearchRepository {
                         response.getTherapistName(),
                         response.getTitle(),
                         response.getDate(),
-                        response.getDescriptionPreview()
+                        response.getDescriptionPreview(),
+                        response.getPositive(),
+                        response.getNeutral(),
+                        response.getNegative()
                 ))
                 .collect(Collectors.toList());
     }
@@ -256,17 +244,14 @@ public class SearchRepository {
         // Convert Notes
         List<String> generalNotes = new ArrayList<>();
         List<TimedNote> timedNotes = new ArrayList<>();
-        String summary = "";
-        if (response.getNotes() != null) {
-            if (response.getNotes().getRegular_notes() != null) {
-                generalNotes.addAll(response.getNotes().getRegular_notes());
-            }
-            if (response.getNotes().getTimed_notes() != null) {
-                timedNotes = response.getNotes().getTimed_notes().stream()
-                        .map(tn -> new TimedNote(tn.getTime(), tn.getNote()))
-                        .collect(Collectors.toList());
-            }
-            summary = response.getNotes().getSummary() != null ? response.getNotes().getSummary() : "";
+        String summary = response.getSummary() != null ? response.getSummary() : "";
+        if (response.getGeneralNotes() != null) {
+            generalNotes.addAll(response.getGeneralNotes());
+        }
+        if (response.getTimedNotes() != null) {
+            timedNotes = response.getTimedNotes().stream()
+                    .map(tn -> new TimedNote(tn.getTime(), tn.getNote()))
+                    .collect(Collectors.toList());
         }
 
         // Convert Transcript/Sentiment Entries
@@ -289,7 +274,7 @@ public class SearchRepository {
 
         // Create the final SessionDetail object
         return new SessionDetail(
-                response.getId(),
+                response.getSessionId(),
                 null,
                 response.getTherapist_name(),
                 response.getTherapist_email(),
@@ -300,6 +285,9 @@ public class SearchRepository {
                 generalNotes,
                 timedNotes,
                 summary,
+                response.getPositive(),
+                response.getNeutral(),
+                response.getNegative(),
                 transcriptEntries
         );
     }
