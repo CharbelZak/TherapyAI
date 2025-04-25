@@ -77,6 +77,8 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 
+    <color name="swipe_delete_background">#F44336</color>
+
     <color name="app_logo_background">#32A7D9</color>
 
     <color name="custom_resume_green">#4CAF50</color> <!-- Standard Material Green 500 -->

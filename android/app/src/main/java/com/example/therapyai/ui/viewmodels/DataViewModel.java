@@ -6,7 +6,7 @@ import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
-import com.example.therapyai.data.local.models.SessionDetail;
+import com.example.therapyai.data.local.models.FinalSessionDetail;
 import com.example.therapyai.data.repository.SearchRepository;
 import com.example.therapyai.util.Event;
 
@@ -14,8 +14,8 @@ public class DataViewModel extends AndroidViewModel {
 
     private final SearchRepository searchRepository;
 
-    private final MutableLiveData<SessionDetail> _sessionDetail = new MutableLiveData<>();
-    public final LiveData<SessionDetail> sessionDetail = _sessionDetail;
+    private final MutableLiveData<FinalSessionDetail> _sessionDetail = new MutableLiveData<>();
+    public final LiveData<FinalSessionDetail> sessionDetail = _sessionDetail;
 
     private final MutableLiveData<Boolean> _isLoading = new MutableLiveData<>(false);
     public final LiveData<Boolean> isLoading = _isLoading;
@@ -45,7 +45,7 @@ public class DataViewModel extends AndroidViewModel {
 
         searchRepository.getSessionDetails(sessionId, new SearchRepository.SessionDetailCallback() {
             @Override
-            public void onSessionDetailFound(SessionDetail detail) {
+            public void onSessionDetailFound(FinalSessionDetail detail) {
                 _sessionDetail.postValue(detail);
                 _isLoading.postValue(false);
             }
@@ -71,7 +71,7 @@ public class DataViewModel extends AndroidViewModel {
         _highlightRequest.setValue(new Event<>(index));
     }
 
-    public LiveData<SessionDetail> getSessionDetail() {
+    public LiveData<FinalSessionDetail> getSessionDetail() {
         return sessionDetail;
     }
 }

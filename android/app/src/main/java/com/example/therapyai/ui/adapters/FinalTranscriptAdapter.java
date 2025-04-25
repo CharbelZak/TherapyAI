@@ -14,7 +14,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.therapyai.R;
 import com.example.therapyai.data.local.models.SentimentScore;
 import com.example.therapyai.data.local.models.TimedNote;
-import com.example.therapyai.data.local.models.TranscriptEntry;
+import com.example.therapyai.data.local.models.FinalTranscriptEntry;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Locale;
@@ -26,7 +26,7 @@ import android.os.Looper;
 
 public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscriptAdapter.TranscriptViewHolder> {
 
-    private List<TranscriptEntry> transcriptEntries = new ArrayList<>();
+    private List<FinalTranscriptEntry> transcriptEntries = new ArrayList<>();
     private List<TimedNote> timedNotes = new ArrayList<>();
     private final Context context;
     private OnTranscriptItemClickListener listener;
@@ -38,7 +38,7 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
 
 
     public interface OnTranscriptItemClickListener {
-        void onSentenceClick(TranscriptEntry entry, boolean isPatientSentence);
+        void onSentenceClick(FinalTranscriptEntry entry, boolean isPatientSentence);
     }
 
     public FinalTranscriptAdapter(Context context, OnTranscriptItemClickListener listener) {
@@ -47,7 +47,7 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
     }
 
 
-    public void setData(List<TranscriptEntry> entries, List<TimedNote> notes) {
+    public void setData(List<FinalTranscriptEntry> entries, List<TimedNote> notes) {
         int oldHighlight = highlightedPosition;
         if (clearHighlightRunnable != null) {
             highlightHandler.removeCallbacks(clearHighlightRunnable);
@@ -74,7 +74,7 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
     @Override
     public void onBindViewHolder(@NonNull TranscriptViewHolder holder,
                                  int position) {
-        TranscriptEntry entry = transcriptEntries.get(position);
+        FinalTranscriptEntry entry = transcriptEntries.get(position);
         List<TimedNote> relevantNotes = findNotesForEntry(entry);
         boolean shouldHighlight = (position == highlightedPosition);
         holder.bind(entry, relevantNotes, listener, shouldHighlight); // Pass current state
@@ -85,10 +85,8 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
                                  int position,
                                  @NonNull List<Object> payloads) {
         if (payloads.isEmpty()) {
-            // No payload, do a full bind
             onBindViewHolder(holder, position);
         } else {
-            // Process payloads - e.g., handle highlight change without rebinding everything
             boolean highlightChanged = false;
             for (Object payload : payloads) {
                 if ("SET_HIGHLIGHT".equals(payload)) {
@@ -99,7 +97,6 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
                     highlightChanged = true;
                 }
             }
-            // If highlight wasn't the only change (or no specific payload logic), do a full bind anyway
             if (!highlightChanged) {
                 onBindViewHolder(holder, position);
             }
@@ -112,7 +109,7 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
         return transcriptEntries.size();
     }
 
-    private List<TimedNote> findNotesForEntry(TranscriptEntry entry) {
+    private List<TimedNote> findNotesForEntry(FinalTranscriptEntry entry) {
         if (timedNotes.isEmpty()) {
             return new ArrayList<>();
         }
@@ -164,7 +161,7 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
 
     public void setHighlightPosition(int position) {
         if (position < 0 || position >= getItemCount()) {
-            position = RecyclerView.NO_POSITION; // Ensure valid index or NO_POSITION
+            position = RecyclerView.NO_POSITION;
         }
         if (highlightedPosition == position) return;
 
@@ -186,12 +183,12 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
 
             // Schedule removal of highlight
             clearHighlightRunnable = () -> {
-                int currentHighlight = highlightedPosition; // Capture current value
+                int currentHighlight = highlightedPosition;
                 if (currentHighlight != RecyclerView.NO_POSITION) {
                     highlightedPosition = RecyclerView.NO_POSITION; // Update state *before* notifying
                     notifyItemChanged(currentHighlight, "CLEAR_HIGHLIGHT");
                 }
-                clearHighlightRunnable = null; // Clear runnable reference
+                clearHighlightRunnable = null;
             };
             highlightHandler.postDelayed(clearHighlightRunnable, HIGHLIGHT_DURATION_MS);
         }
@@ -231,7 +228,7 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
         }
 
 
-        void bind(TranscriptEntry entry, List<TimedNote> notes,
+        void bind(FinalTranscriptEntry entry, List<TimedNote> notes,
                   OnTranscriptItemClickListener listener,
                   boolean isHighlighted)
         {

@@ -18,7 +18,7 @@ import androidx.recyclerview.widget.LinearSmoothScroller;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.therapyai.R;
-import com.example.therapyai.data.local.models.TranscriptEntry;
+import com.example.therapyai.data.local.models.FinalTranscriptEntry;
 import com.example.therapyai.ui.adapters.FinalTranscriptAdapter;
 import com.example.therapyai.ui.viewmodels.DataViewModel;
 import com.example.therapyai.util.SentimentChartHelper;
@@ -190,7 +190,7 @@ public class SessionTranscriptFragment extends Fragment {
         dataViewModel.getSessionDetail().observe(getViewLifecycleOwner(), sessionDetail -> {
             if (sessionDetail != null && sessionDetail.getTranscriptEntries() != null) {
                 Log.d(TAG, "Updating transcript UI with " + sessionDetail.getTranscriptEntries().size() + " entries.");
-                List<TranscriptEntry> entries = sessionDetail.getTranscriptEntries();
+                List<FinalTranscriptEntry> entries = sessionDetail.getTranscriptEntries();
                 // Store current scroll state before updating data
                 int firstVisible = layoutManager.findFirstVisibleItemPosition();
                 View firstView = layoutManager.findViewByPosition(firstVisible);

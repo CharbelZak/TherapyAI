@@ -10,9 +10,10 @@ import com.example.therapyai.data.remote.models.ProcessedDataEntryResponse;
 import com.example.therapyai.data.remote.models.ProfileResponse;
 import com.example.therapyai.data.remote.models.RefreshTokenRequest;
 import com.example.therapyai.data.remote.models.RefreshTokenResponse;
-import com.example.therapyai.data.remote.models.SessionDetailResponse;
+import com.example.therapyai.data.remote.models.FinalSessionDetailResponse;
 import com.example.therapyai.data.remote.models.SessionSubmissionResponse;
 import com.example.therapyai.data.remote.models.SessionSummaryResponse;
+import com.example.therapyai.data.remote.models.TranscriptDetailResponse;
 
 import java.util.List;
 
@@ -87,7 +88,7 @@ public interface TherapyApiService {
             @Query("query") String query);
 
     @GET("sessions/{sessionId}/details")
-    Call<SessionDetailResponse> getSessionDetails(
+    Call<FinalSessionDetailResponse> getSessionDetails(
             @Header("Authorization") String token,
             @Path("sessionId") String sessionId
     );
@@ -105,19 +106,20 @@ public interface TherapyApiService {
 
 
     // --- Inbox ---
-    @GET("data/pending")
+    @GET("data/pending") // Returns list of items needing review
     Call<List<ProcessedDataEntryResponse>> getPendingData(
             @Header("Authorization") String token);
 
     // --- Transcript Editing ---
-    @GET("data/transcript/{dataId}") // Gets the (raw?) transcript JSON for editing
-    Call<String> getSessionTranscriptForEditing(
-             @Header("Authorization") String token,
-             @Path("dataId") String dataId);
+    @GET("data/transcript/{dataId}")
+    Call<TranscriptDetailResponse> getSessionTranscriptDetail(
+            @Header("Authorization") String token,
+            @Path("dataId") String dataId);
 
     @PUT("data/transcript/{dataId}")
     Call<Void> submitFinalTranscript(
             @Header("Authorization") String token,
             @Path("dataId") String dataId,
-            @Body String transcriptJson);
+            @Body String transcriptJson); // Body is the JSON string of List<SessionTranscriptResponse>
+
 }

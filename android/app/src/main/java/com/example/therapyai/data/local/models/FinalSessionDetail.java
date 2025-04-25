@@ -3,7 +3,7 @@ package com.example.therapyai.data.local.models;
 import java.util.List;
 import java.util.Objects;
 
-public class SessionDetail {
+public class FinalSessionDetail {
     private String id;
     private String therapistId;
     private String therapistName;
@@ -15,27 +15,27 @@ public class SessionDetail {
     private List<String> generalNotes;
     private List<TimedNote> timedNotes;
     private String summary;
-    private List<TranscriptEntry> transcriptEntries;
+    private List<FinalTranscriptEntry> transcriptEntries;
 
     private double positive;
     private double neutral;
     private double negative;
 
-    public SessionDetail(String id,
-                         String therapistId,
-                         String therapistName,
-                         String therapistEmail,
-                         String patientId,
-                         String patientName,
-                         String patientEmail,
-                         String treatmentDate,
-                         List<String> generalNotes,
-                         List<TimedNote> timedNotes,
-                         String summary,
-                         double positive,
-                         double neutral,
-                         double negative,
-                         List<TranscriptEntry> transcriptEntries) {
+    public FinalSessionDetail(String id,
+                              String therapistId,
+                              String therapistName,
+                              String therapistEmail,
+                              String patientId,
+                              String patientName,
+                              String patientEmail,
+                              String treatmentDate,
+                              List<String> generalNotes,
+                              List<TimedNote> timedNotes,
+                              String summary,
+                              double positive,
+                              double neutral,
+                              double negative,
+                              List<FinalTranscriptEntry> transcriptEntries) {
         this.id = id;
         this.therapistId = therapistId;
         this.therapistName = therapistName;
@@ -64,7 +64,7 @@ public class SessionDetail {
     public List<String> getGeneralNotes() { return generalNotes; }
     public List<TimedNote> getTimedNotes() { return timedNotes; }
     public String getSummary() { return summary; }
-    public List<TranscriptEntry> getTranscriptEntries() { return transcriptEntries; }
+    public List<FinalTranscriptEntry> getTranscriptEntries() { return transcriptEntries; }
 
     public void setId(String id) { this.id = id; }
     public void setTherapistId(String therapistId) { this.therapistId = therapistId; }
@@ -77,7 +77,7 @@ public class SessionDetail {
     public void setGeneralNotes(List<String> generalNotes) { this.generalNotes = generalNotes; }
     public void setTimedNotes(List<TimedNote> timedNotes) { this.timedNotes = timedNotes; }
     public void setSummary(String summary) { this.summary = summary; }
-    public void setTranscriptEntries(List<TranscriptEntry> transcriptEntries) { this.transcriptEntries = transcriptEntries; }
+    public void setTranscriptEntries(List<FinalTranscriptEntry> transcriptEntries) { this.transcriptEntries = transcriptEntries; }
 
     public double getPositive() { return positive; }
     public void setPositive(double positive) { this.positive = positive; }
@@ -91,7 +91,7 @@ public class SessionDetail {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
-        SessionDetail that = (SessionDetail) o;
+        FinalSessionDetail that = (FinalSessionDetail) o;
         return Objects.equals(id, that.id) && Objects.equals(therapistId, that.therapistId) && Objects.equals(therapistName, that.therapistName) && Objects.equals(therapistEmail, that.therapistEmail) && Objects.equals(patientId, that.patientId) && Objects.equals(patientName, that.patientName) && Objects.equals(patientEmail, that.patientEmail) && Objects.equals(treatmentDate, that.treatmentDate) && Objects.equals(generalNotes, that.generalNotes) && Objects.equals(timedNotes, that.timedNotes) && Objects.equals(summary, that.summary) && Objects.equals(transcriptEntries, that.transcriptEntries);
     }
 

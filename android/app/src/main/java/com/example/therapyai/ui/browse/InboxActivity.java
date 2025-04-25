@@ -17,7 +17,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.example.therapyai.R;
 import com.example.therapyai.data.local.SessionManager;
-import com.example.therapyai.data.remote.models.ProcessedDataEntryResponse;
+import com.example.therapyai.data.local.models.PendingInboxItem;
 import com.example.therapyai.ui.adapters.ProcessedDataAdapter;
 import com.example.therapyai.ui.viewmodels.InboxViewModel;
 
@@ -35,14 +35,12 @@ public class InboxActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_inbox);
 
-        // --- Security Check ---
         SessionManager.UserType userType = SessionManager.getInstance().getUserType();
         if (userType != SessionManager.UserType.THERAPIST) {
-            Toast.makeText(this, "Access Denied. This feature is for therapists only.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Access Denied.", Toast.LENGTH_LONG).show();
             finish();
             return;
         }
-        // --- End Security Check ---
 
         Toolbar toolbar = findViewById(R.id.toolbar);
         recyclerView = findViewById(R.id.recyclerView);
@@ -50,8 +48,10 @@ public class InboxActivity extends AppCompatActivity {
         emptyStateTextView = findViewById(R.id.emptyStateTextView);
 
         setSupportActionBar(toolbar);
-        getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-        getSupportActionBar().setTitle("Inbox");
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+            getSupportActionBar().setTitle("Inbox");
+        }
 
         viewModel = new ViewModelProvider(this).get(InboxViewModel.class);
 
@@ -63,43 +63,51 @@ public class InboxActivity extends AppCompatActivity {
             viewModel.refreshData();
         });
 
-        viewModel.getPendingData().observe(this, dataEntries -> {
-            swipeRefreshLayout.setRefreshing(false);
+        viewModel.getPendingItems().observe(this, pendingItems -> {
 
-            if (dataEntries != null && !dataEntries.isEmpty()) {
-                adapter.updateData(dataEntries);
+            if (pendingItems != null && !pendingItems.isEmpty()) {
+                adapter.updateData(pendingItems);
                 recyclerView.setVisibility(View.VISIBLE);
                 emptyStateTextView.setVisibility(View.GONE);
             } else {
-                recyclerView.setVisibility(View.GONE);
-                emptyStateTextView.setVisibility(View.VISIBLE);
+                if (!Boolean.TRUE.equals(viewModel.isLoading().getValue())) {
+                    adapter.updateData(new ArrayList<>());
+                    recyclerView.setVisibility(View.GONE);
+                    emptyStateTextView.setVisibility(View.VISIBLE);
+                    emptyStateTextView.setText("No items require review.");
+                }
             }
         });
 
-        handleNotificationIntent();
+        viewModel.isLoading().observe(this, isLoading -> {
+            swipeRefreshLayout.setRefreshing(isLoading);
+        });
+
+        viewModel.getErrorState().observe(this, error -> {
+            if (error != null && !error.isEmpty()) {
+                Toast.makeText(this, error, Toast.LENGTH_LONG).show();
+                if (adapter.getItemCount() == 0) {
+                    recyclerView.setVisibility(View.GONE);
+                    emptyStateTextView.setVisibility(View.VISIBLE);
+                    emptyStateTextView.setText("Error: " + error);
+                }
+            }
+        });
+
     }
 
-    private void onItemClick(ProcessedDataEntryResponse data) {
+    private void onItemClick(PendingInboxItem data) {
         Intent intent = new Intent(this, ProcessedDataDetailActivity.class);
-        intent.putExtra("data_id", data.getId());
+        intent.putExtra(ProcessedDataDetailActivity.EXTRA_DATA_ID, data.getId());
         startActivity(intent);
     }
 
-    private void handleNotificationIntent() { // TODO: unused for now as we go straight to ProcessedDataDetailActivity from notificationrepo
-        String dataId = getIntent().getStringExtra("data_id");
-        String source = getIntent().getStringExtra("notification_source");
 
-        if (dataId != null && "SESSION_READY".equals(source)) {
-            Intent intent = new Intent(this, ProcessedDataDetailActivity.class);
-            intent.putExtra("data_id", dataId);
-            startActivity(intent);
-        }
-    }
 
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
         if (item.getItemId() == android.R.id.home) {
-            onBackPressed();
+            finish();
             return true;
         }
         return super.onOptionsItemSelected(item);

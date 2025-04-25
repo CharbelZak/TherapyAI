@@ -8,7 +8,7 @@ import com.example.therapyai.data.local.EphemeralPrefs;
 import com.example.therapyai.data.local.SessionManager;
 // Import NEW response/request models
 import com.example.therapyai.data.remote.models.ProfileResponse;
-import com.example.therapyai.data.remote.models.SessionDetailResponse;
+import com.example.therapyai.data.remote.models.FinalSessionDetailResponse;
 import com.example.therapyai.data.remote.models.SessionSummaryResponse;
 // Import necessary existing models
 import com.example.therapyai.data.remote.models.DeviceRegistrationRequest;
@@ -18,6 +18,8 @@ import com.example.therapyai.data.remote.models.PasswordChangeRequest;
 import com.example.therapyai.data.remote.models.PasswordResetResponse;
 import com.example.therapyai.data.remote.models.ProcessedDataEntryResponse;
 import com.example.therapyai.data.remote.models.SessionSubmissionResponse;
+import com.example.therapyai.data.remote.models.SessionTranscriptResponse;
+import com.example.therapyai.data.remote.models.TranscriptDetailResponse;
 import com.google.gson.Gson; // Keep if used for metadata/mocking
 
 import java.text.SimpleDateFormat;
@@ -240,7 +242,7 @@ public class TherapyApiImpl {
     // --- Session Detail Method ---
 
     public void getSessionDetails(String sessionId,
-                                  ApiCallback<SessionDetailResponse> callback) {
+                                  ApiCallback<FinalSessionDetailResponse> callback) {
         if (useMockData) {
             Log.d(MOCK_TAG, "Using mock data for getSessionDetails (ID: " + sessionId + ").");
             mockHandler.postDelayed(() -> callback.onSuccess(getMockSessionDetail(sessionId)), 700);
@@ -300,18 +302,21 @@ public class TherapyApiImpl {
             mockHandler.postDelayed(() -> callback.onSuccess(getMockPendingDataList()), 600);
             return;
         }
-        apiService.getPendingData("Bearer " + token).enqueue(createRetrofitCallback(callback, "refreshPendingData"));
+        apiService.getPendingData(token).enqueue(createRetrofitCallback(callback, "refreshPendingData"));
     }
 
-    public void getSessionTranscriptForEditing(String token,
-                                               String dataId,
-                                               final ApiCallback<String> callback) {
+
+    // --- Transcript Editing ---
+
+    public void getSessionTranscriptDetail(String token,
+                                           String dataId,
+                                           final ApiCallback<TranscriptDetailResponse> callback) {
         if (useMockData) {
-            Log.d(MOCK_TAG, "Using mock data for getSessionTranscriptForEditing (ID: " + dataId + ").");
-            mockHandler.postDelayed(() -> callback.onSuccess(getMockTranscriptJsonForEditing(dataId)), 800);
+            Log.d(MOCK_TAG, "Using mock data for getSessionTranscriptDetail (ID: " + dataId + ").");
+            mockHandler.postDelayed(() -> callback.onSuccess(getMockTranscriptDetailResponse(dataId)), 800);
             return;
         }
-        apiService.getSessionTranscriptForEditing("Bearer " + token, dataId).enqueue(createRetrofitCallback(callback, "getSessionTranscriptForEditing"));
+        apiService.getSessionTranscriptDetail(token, dataId).enqueue(createRetrofitCallback(callback, "getSessionTranscriptDetail"));
     }
 
     public void submitFinalTranscript(String token, String dataId, String transcriptJson, final ApiCallback<Void> callback) {
@@ -320,8 +325,9 @@ public class TherapyApiImpl {
             mockHandler.postDelayed(() -> callback.onSuccess(null), 400);
             return;
         }
-        apiService.submitFinalTranscript("Bearer " + token, dataId, transcriptJson).enqueue(createRetrofitCallback(callback, "submitFinalTranscript"));
+        apiService.submitFinalTranscript(token, dataId, transcriptJson).enqueue(createRetrofitCallback(callback, "submitFinalTranscript"));
     }
+
 
 
     // ================================================================
@@ -466,8 +472,8 @@ public class TherapyApiImpl {
         return mockEntries;
     }
 
-    private SessionDetailResponse getMockSessionDetail(String sessionId) {
-        SessionDetailResponse detail = new SessionDetailResponse();
+    private FinalSessionDetailResponse getMockSessionDetail(String sessionId) {
+        FinalSessionDetailResponse detail = new FinalSessionDetailResponse();
         detail.setSessionId(sessionId);
         String patientId = "mock_P_Unknown";
         String[] parts = sessionId.split("_");
@@ -484,16 +490,16 @@ public class TherapyApiImpl {
 
         // Notes
 
-        List<SessionDetailResponse.TimedNoteEntry> timedNotes = new ArrayList<>();
-        SessionDetailResponse.TimedNoteEntry tne1 = new SessionDetailResponse.TimedNoteEntry();
+        List<FinalSessionDetailResponse.TimedNoteEntry> timedNotes = new ArrayList<>();
+        FinalSessionDetailResponse.TimedNoteEntry tne1 = new FinalSessionDetailResponse.TimedNoteEntry();
         tne1.setTime("00:05:30"); // 5 min 30 sec
         tne1.setNote("Patient described physical symptoms of anxiety (racing heart).");
         timedNotes.add(tne1);
-        SessionDetailResponse.TimedNoteEntry tne2 = new SessionDetailResponse.TimedNoteEntry();
+        FinalSessionDetailResponse.TimedNoteEntry tne2 = new FinalSessionDetailResponse.TimedNoteEntry();
         tne2.setTime("00:15:10");
         tne2.setNote("Identified 'catastrophizing' thought pattern.");
         timedNotes.add(tne2);
-        SessionDetailResponse.TimedNoteEntry tne3 = new SessionDetailResponse.TimedNoteEntry();
+        FinalSessionDetailResponse.TimedNoteEntry tne3 = new FinalSessionDetailResponse.TimedNoteEntry();
         tne3.setTime("00:35:00");
         tne3.setNote("Discussed thought challenging techniques. Patient seemed responsive.");
         timedNotes.add(tne3);
@@ -508,12 +514,12 @@ public class TherapyApiImpl {
         detail.setSummary("Productive session focusing on anxiety management for the presentation. Patient engaged well with identifying and challenging negative thoughts. Plan: Practice techniques discussed.");
 
         // Transcript / Sentiment Scores
-        List<SessionDetailResponse.SentimentScoreEntry> transcript = new ArrayList<>();
+        List<FinalSessionDetailResponse.SentimentScoreEntry> transcript = new ArrayList<>();
         String[] therapistLines = {"Good morning. How have you been feeling since our last session?", "Okay, tell me more about that anxiety.", "That sounds challenging. What thoughts go through your mind?", "I hear that. It sounds like a pattern of catastrophizing.", "Let's try a technique to challenge that thought. What's the evidence against it?", "That's a good start. What's a more balanced thought?", "Good morning. How have you been feeling since our last session?", "Okay, tell me more about that anxiety.", "That sounds challenging. What thoughts go through your mind?", "I hear that. It sounds like a pattern of catastrophizing.", "Let's try a technique to challenge that thought. What's the evidence against it?", "That's a good start. What's a more balanced thought?"};
         String[] patientLines = {"Okay, I guess. A bit anxious about the presentation next week.", "It's just... overwhelming. I keep thinking I'll mess up completely.", "Like, 'Everyone will think I'm incompetent', 'I'll forget everything'.", "Yeah... I guess I do jump to the worst conclusion.", "Well... I have prepared a lot. And I've given okay presentations before.", "Maybe... 'It's normal to be nervous, but I'm prepared and can handle it.'", "Okay, I guess. A bit anxious about the presentation next week.", "It's just... overwhelming. I keep thinking I'll mess up completely.", "Like, 'Everyone will think I'm incompetent', 'I'll forget everything'.", "Yeah... I guess I do jump to the worst conclusion.", "Well... I have prepared a lot. And I've given okay presentations before.", "Maybe... 'It's normal to be nervous, but I'm prepared and can handle it.'" };
         float baseTime = 0;
         for (int i = 0; i < Math.min(therapistLines.length, patientLines.length); i++) {
-            SessionDetailResponse.SentimentScoreEntry entry = new SessionDetailResponse.SentimentScoreEntry();
+            FinalSessionDetailResponse.SentimentScoreEntry entry = new FinalSessionDetailResponse.SentimentScoreEntry();
             entry.setTherapist_sentence(therapistLines[i]);
             entry.setTherapist_sentence_time(String.format("%.1f", baseTime)); // Time in seconds
             baseTime += 5.0 + Math.random() * 15.0; // Add 5-20 sec
@@ -552,27 +558,84 @@ public class TherapyApiImpl {
 
         ProcessedDataEntryResponse entry1 = new ProcessedDataEntryResponse();
         entry1.setId("mock_transcript_id_001");
-        entry1.setTitle("Review: Session P. Adams - 15-03-2024");
-        entry1.setDescription("Ready for final review.");
-        entry1.setProcessedAt(new Date(System.currentTimeMillis() - 86400000)); // ~1 day ago
+        entry1.setPatientName("Adams, Paul");
+        entry1.setSessionDate("15-03-2024");
+        entry1.setSummaryPreview("Patient discussed project deadline stress, exploring overwhelming feelings...");
         mockList.add(entry1);
 
         ProcessedDataEntryResponse entry2 = new ProcessedDataEntryResponse();
         entry2.setId("mock_transcript_id_002");
-        entry2.setTitle("Review: Session C. Barker - 14-03-2024");
-        entry2.setDescription("Please review generated transcript.");
-        entry2.setProcessedAt(new Date(System.currentTimeMillis() - 172800000)); // ~2 days ago
+        entry2.setPatientName("Barker, Chloe");
+        entry2.setSessionDate("14-03-2024");
+        entry2.setSummaryPreview("Followed up on boundary setting. Patient reported one success but felt guilty...");
         mockList.add(entry2);
 
         ProcessedDataEntryResponse entry3 = new ProcessedDataEntryResponse();
         entry3.setId("mock_transcript_id_003");
-        entry3.setTitle("Review: Session D. Edwards - 12-03-2024");
-        entry3.setDescription("Needs attention.");
-        entry3.setProcessedAt(new Date(System.currentTimeMillis() - 345600000)); // ~4 days ago
+        entry3.setPatientName("Edwards, David");
+        entry3.setSessionDate("12-03-2024");
+        entry3.setSummaryPreview("Patient reported feeling somewhat better this week. Explored contributing factors...");
         mockList.add(entry3);
 
         Log.d(MOCK_TAG, "Generated " + mockList.size() + " mock pending items.");
         return mockList;
+    }
+
+    private TranscriptDetailResponse getMockTranscriptDetailResponse(String dataId) {
+        TranscriptDetailResponse response = new TranscriptDetailResponse();
+        List<SessionTranscriptResponse> transcriptList = new ArrayList<>();
+
+        switch (dataId) {
+            case "mock_transcript_id_001":
+                response.setPatientName("Adams, Paul");
+                response.setSessionDate("15-03-2024");
+                response.setSummary("Session focused on managing stress related to an upcoming project deadline. Patient described feelings of being overwhelmed due to work volume and unclear direction. Explored breaking tasks down into smaller, manageable steps as a coping strategy.");
+
+                transcriptList.add(createTranscriptLine("Patient", "I've been struggling with the project deadline.", "00:00:15.123"));
+                transcriptList.add(createTranscriptLine("Therapist", "Okay, let's unpack that. What specifically feels overwhelming?", "00:00:22.456"));
+                transcriptList.add(createTranscriptLine("Patient", "Just the sheer volume of work and the lack of clear direction.", "00:00:30.789"));
+                transcriptList.add(createTranscriptLine("Therapist", "That sounds stressful. Have you tried breaking it down into smaller steps?", "00:00:45.012"));
+                transcriptList.add(createTranscriptLine("Patient", "Not yet, I didn't know where to start.", "00:00:51.345"));
+                break;
+            case "mock_transcript_id_002":
+                response.setPatientName("Barker, Chloe");
+                response.setSessionDate("14-03-2024");
+                response.setSummary("Reviewed progress on setting boundaries discussed previously. Patient successfully implemented a boundary once but experienced subsequent guilt. Normalized the feeling of guilt as part of the process and reinforced the success of taking the initial step.");
+
+                transcriptList.add(createTranscriptLine("Therapist", "Last time we talked about setting boundaries. How did that go?", "00:01:10.000"));
+                transcriptList.add(createTranscriptLine("Patient", "It was hard. I managed to say no once, but felt guilty.", "00:01:18.500"));
+                transcriptList.add(createTranscriptLine("Therapist", "That's a significant first step! Acknowledge that success. The guilt is normal initially.", "00:01:25.750"));
+                transcriptList.add(createTranscriptLine("Patient", "Okay, I guess so.", "00:01:35.250"));
+                break;
+            case "mock_transcript_id_003":
+                response.setPatientName("Edwards, David");
+                response.setSessionDate("12-03-2024");
+                response.setSummary("Patient reported a slight improvement in mood compared to the previous week. Session involved exploring the potential reasons and factors contributing to this positive shift, reinforcing positive coping mechanisms.");
+
+                transcriptList.add(createTranscriptLine("Patient", "Feeling a bit better this week.", "00:00:05.900"));
+                transcriptList.add(createTranscriptLine("Therapist", "That's good to hear. What contributed to that?", "00:00:12.100"));
+                transcriptList.add(createTranscriptLine("Patient", "I think getting outside more helped.", "00:00:18.300"));
+                break;
+            default:
+                Log.w(MOCK_TAG, "getMockTranscriptDetailResponse called with unknown mock ID: " + dataId);
+                response.setPatientName("Unknown Patient");
+                response.setSessionDate("Unknown Date");
+                response.setSummary("No summary available for this mock ID.");
+                // Return empty transcript list
+                break;
+        }
+        response.setTranscript(transcriptList);
+        Log.d(MOCK_TAG, "Generated mock transcript detail response for ID: " + dataId);
+        return response;
+    }
+
+    // Helper for creating mock transcript lines
+    private SessionTranscriptResponse createTranscriptLine(String speaker, String text, String timestamp) {
+        SessionTranscriptResponse line = new SessionTranscriptResponse();
+        line.setSpeaker(speaker);
+        line.setText(text);
+        line.setTimestamp(timestamp);
+        return line;
     }
 
     private String getMockTranscriptJsonForEditing(String dataId) {

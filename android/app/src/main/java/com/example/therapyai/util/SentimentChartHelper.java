@@ -10,9 +10,8 @@ import android.view.ViewGroup;
 import androidx.annotation.ColorInt;
 
 import com.example.therapyai.R;
-import com.example.therapyai.data.local.models.Profile;
 import com.example.therapyai.data.local.models.SessionSummary;
-import com.example.therapyai.data.local.models.TranscriptEntry;
+import com.example.therapyai.data.local.models.FinalTranscriptEntry;
 import com.github.mikephil.charting.charts.BarChart;
 import com.github.mikephil.charting.components.Legend;
 import com.github.mikephil.charting.components.XAxis;
@@ -133,7 +132,7 @@ public class SentimentChartHelper {
         }
     }
 
-    public static void updateSentimentBarChartData(BarChart chart, List<TranscriptEntry> transcript, Context context) {
+    public static void updateSentimentBarChartData(BarChart chart, List<FinalTranscriptEntry> transcript, Context context) {
         if (chart == null || context == null) return;
         if (transcript == null || transcript.isEmpty()) {
             chart.clear();
@@ -151,7 +150,7 @@ public class SentimentChartHelper {
         ArrayList<BarEntry> negativeValues = new ArrayList<>();
 
         for (int i = 0; i < transcript.size(); i++) {
-            TranscriptEntry entry = transcript.get(i);
+            FinalTranscriptEntry entry = transcript.get(i);
             float negVal = 0f, neuVal = 0f, posVal = 0f;
             if (entry.getSentimentScore() != null) {
                 negVal = entry.getSentimentScore().getNegative();
@@ -333,15 +332,15 @@ public class SentimentChartHelper {
     }
 
     private static class TimeAxisValueFormatter extends ValueFormatter {
-        private final List<TranscriptEntry> transcript;
-        TimeAxisValueFormatter(List<TranscriptEntry> transcript) {
+        private final List<FinalTranscriptEntry> transcript;
+        TimeAxisValueFormatter(List<FinalTranscriptEntry> transcript) {
             this.transcript = transcript != null ? transcript : new ArrayList<>();
         }
         @Override
         public String getFormattedValue(float value) {
             int index = Math.round(value);
             if (index >= 0 && index < transcript.size()) {
-                TranscriptEntry entry = transcript.get(index);
+                FinalTranscriptEntry entry = transcript.get(index);
                 String timeStr = entry.getPatientSentenceTime();
                 if (timeStr != null && !timeStr.isEmpty()) {
                     float seconds = parseTimeToSeconds(timeStr);

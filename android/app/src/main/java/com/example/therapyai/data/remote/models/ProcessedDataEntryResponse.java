@@ -1,12 +1,10 @@
 package com.example.therapyai.data.remote.models;
 
-
 public class ProcessedDataEntryResponse {
-    private String id; // Keep the unique ID
+    private String id;
     private String patientName;
-    private String sessionDate; // Store as String (e.g., "yyyy-MM-dd") or Date
-    private String summaryPreview; // First part of the summary
-    private String therapistId; // Needed for filtering in the backend or frontend
+    private String sessionDate;
+    private String summaryPreview;
 
     // Getters and Setters
     public String getId() { return id; }
@@ -21,6 +19,4 @@ public class ProcessedDataEntryResponse {
     public String getSummaryPreview() { return summaryPreview; }
     public void setSummaryPreview(String summaryPreview) { this.summaryPreview = summaryPreview; }
 
-    public String getTherapistId() { return therapistId; }
-    public void setTherapistId(String therapistId) { this.therapistId = therapistId; }
 }

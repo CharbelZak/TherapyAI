@@ -13,8 +13,8 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import com.example.therapyai.R;
-import com.example.therapyai.data.local.models.SessionDetail;
-import com.example.therapyai.data.local.models.TranscriptEntry;
+import com.example.therapyai.data.local.models.FinalSessionDetail;
+import com.example.therapyai.data.local.models.FinalTranscriptEntry;
 import com.example.therapyai.ui.viewmodels.DataViewModel;
 import com.example.therapyai.util.SentimentChartHelper;
 import com.github.mikephil.charting.charts.BarChart;
@@ -105,11 +105,11 @@ public class SessionOverviewFragment extends Fragment {
     }
 
     private void observeViewModel() {
-        dataViewModel.getSessionDetail().observe(getViewLifecycleOwner(), sessionDetail -> {
-            if (sessionDetail != null) {
+        dataViewModel.getSessionDetail().observe(getViewLifecycleOwner(), finalSessionDetail -> {
+            if (finalSessionDetail != null) {
                 Log.d(TAG, "Updating overview UI and chart with session data.");
-                updateUI(sessionDetail);
-                List<TranscriptEntry> entries = sessionDetail.getTranscriptEntries();
+                updateUI(finalSessionDetail);
+                List<FinalTranscriptEntry> entries = finalSessionDetail.getTranscriptEntries();
                 if(mContext != null) {
                     SentimentChartHelper.updateSentimentBarChartData(barChart, entries, mContext);
                 }
@@ -136,7 +136,7 @@ public class SessionOverviewFragment extends Fragment {
         });
     }
 
-    private void updateUI(SessionDetail session) {
+    private void updateUI(FinalSessionDetail session) {
         String unknown = getString(R.string.unknown_value);
         String na = getString(R.string.not_available_abbr);
 

@@ -7,44 +7,39 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.TextView;
+
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.therapyai.R;
-import com.example.therapyai.data.remote.models.SessionTranscriptResponse;
+import com.example.therapyai.data.local.models.TranscriptItem;
 
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 
 public class TranscriptAdapter extends RecyclerView.Adapter<TranscriptAdapter.ViewHolder> {
 
-    private List<SessionTranscriptResponse> transcriptData;
-    private List<String> originalTexts;
-    private List<String> originalSpeakers;
+    private List<TranscriptItem> transcriptItems;
     private Context context;
-    private boolean changesMade = false;
+    private final TranscriptChangeListener changeListener;
 
-    public TranscriptAdapter(List<SessionTranscriptResponse> transcriptData, Context context) {
-        this.transcriptData = transcriptData != null ? transcriptData : new ArrayList<>();
+    public interface TranscriptChangeListener {
+        void onTranscriptChanged();
+    }
+
+    public TranscriptAdapter(List<TranscriptItem> transcriptItems, Context context, TranscriptChangeListener listener) {
+        this.transcriptItems = transcriptItems != null ? transcriptItems : new ArrayList<>();
         this.context = context;
-        storeOriginals();
+        this.changeListener = listener;
     }
 
-    private void storeOriginals() {
-        originalTexts = new ArrayList<>();
-        originalSpeakers = new ArrayList<>();
-        for (SessionTranscriptResponse transcript : this.transcriptData) {
-            originalTexts.add(transcript.getText());
-            originalSpeakers.add(transcript.getSpeaker());
-        }
-        changesMade = false;
-    }
-
-    public List<SessionTranscriptResponse> getCurrentData() {
-        return transcriptData;
+    public List<TranscriptItem> getCurrentData() {
+        return transcriptItems;
     }
 
     @NonNull
@@ -56,73 +51,144 @@ public class TranscriptAdapter extends RecyclerView.Adapter<TranscriptAdapter.Vi
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        SessionTranscriptResponse transcript = transcriptData.get(position);
-        holder.speakerTextView.setText(transcript.getSpeaker() + ":");
+        TranscriptItem item = transcriptItems.get(position);
+        holder.speakerTextView.setText(item.getSpeaker());
+        holder.timestampTextView.setText(formatTimestamp(item.getTimestamp()));
 
+        // Text Editing
         if (holder.textWatcher != null) {
             holder.textEditText.removeTextChangedListener(holder.textWatcher);
         }
-        holder.textEditText.setText(transcript.getText());
+        holder.textEditText.setText(item.getText());
         holder.textWatcher = new MyTextWatcher(holder);
         holder.textEditText.addTextChangedListener(holder.textWatcher);
+
+        View.OnClickListener speakerClickListener = v -> {
+            int currentPosition = holder.getBindingAdapterPosition();
+            if (currentPosition != RecyclerView.NO_POSITION) {
+                TranscriptItem currentItem = transcriptItems.get(currentPosition);
+                String currentSpeaker = currentItem.getSpeaker();
+                String newSpeaker = "Patient".equalsIgnoreCase(currentSpeaker) ? "Therapist" : "Patient";
+                currentItem.setSpeaker(newSpeaker);
+                holder.speakerTextView.setText(newSpeaker);
+                if (changeListener != null) {
+                    changeListener.onTranscriptChanged();
+                }
+            }
+        };
+
+        holder.speakerIcon.setOnClickListener(speakerClickListener);
+        holder.speakerTextView.setOnClickListener(speakerClickListener);
     }
+
+    private String formatTimestamp(String timestamp) {
+        if (timestamp == null || timestamp.isEmpty()) {
+            return "--:--";
+        }
+        try {
+            double secondsDouble = Double.parseDouble(timestamp);
+            long totalSeconds = (long) secondsDouble;
+
+            long hours = TimeUnit.SECONDS.toHours(totalSeconds);
+            long minutes = TimeUnit.SECONDS.toMinutes(totalSeconds) % 60;
+            long seconds = totalSeconds % 60;
+
+            if (hours > 0) {
+                return String.format(java.util.Locale.US, "%02d:%02d:%02d", hours, minutes, seconds);
+            } else {
+                return String.format(java.util.Locale.US, "%02d:%02d", minutes, seconds);
+            }
+        } catch (NumberFormatException e) {
+            return timestamp;
+        }
+    }
+
 
     @Override
     public int getItemCount() {
-        return transcriptData.size();
+        return transcriptItems.size();
     }
 
-    public void updateData(List<SessionTranscriptResponse> newData) {
-        this.transcriptData.clear();
-        if (newData != null) {
-            this.transcriptData.addAll(newData);
+    public void removeItem(int position) {
+        if (position >= 0 && position < transcriptItems.size()) {
+            transcriptItems.remove(position);
+            notifyItemRemoved(position);
+            if (changeListener != null) {
+                changeListener.onTranscriptChanged();
+            }
         }
-        storeOriginals();
-        notifyDataSetChanged();
+    }
+
+    public void insertItem(int position, TranscriptItem item) {
+        if (position >= 0 && position <= transcriptItems.size() && item != null) {
+            transcriptItems.add(position, item);
+            notifyItemInserted(position);
+            if (changeListener != null) {
+                changeListener.onTranscriptChanged();
+            }
+        }
+    }
+
+    public void updateData(List<TranscriptItem> newData) {
+        boolean listChanged = !areListsEqual(this.transcriptItems, newData);
+        if (listChanged) {
+            this.transcriptItems.clear();
+            if (newData != null) {
+                this.transcriptItems.addAll(newData);
+            }
+            notifyDataSetChanged();
+            if (changeListener != null) {
+                changeListener.onTranscriptChanged();
+            }
+        }
+    }
+
+    private boolean areListsEqual(List<TranscriptItem> list1, List<TranscriptItem> list2) {
+        if (list1 == null || list2 == null) {
+            return false;
+        }
+        if (list1.size() != list2.size()) {
+            return false;
+        }
+        for (int i = 0; i < list1.size(); i++) {
+            TranscriptItem item1 = list1.get(i);
+            TranscriptItem item2 = list2.get(i);
+            if (!Objects.equals(item1.getText(), item2.getText()) || !Objects.equals(item1.getSpeaker(), item2.getSpeaker())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public boolean hasChanges() {
-        if (transcriptData.size() != originalTexts.size()) return true;
-
-        for (int i = 0; i < transcriptData.size(); i++) {
-            // Check both text and speaker against originals
-            if (!Objects.equals(transcriptData.get(i).getText(), originalTexts.get(i)) ||
-                    !Objects.equals(transcriptData.get(i).getSpeaker(), originalSpeakers.get(i))) {
+        for (TranscriptItem item : transcriptItems) {
+            if (item.hasChanged()) {
                 return true;
             }
         }
-        return changesMade;
+        return false;
     }
 
 
-    // --- ViewHolder ---
+
     public class ViewHolder extends RecyclerView.ViewHolder {
         TextView speakerTextView;
         EditText textEditText;
+        TextView timestampTextView;
+        ImageView speakerIcon;
         MyTextWatcher textWatcher;
 
         public ViewHolder(@NonNull View itemView) {
             super(itemView);
             speakerTextView = itemView.findViewById(R.id.speakerTextView);
             textEditText = itemView.findViewById(R.id.textEditText);
-
-            speakerTextView.setOnClickListener(v -> {
-                int currentPosition = getBindingAdapterPosition();
-                if (currentPosition != RecyclerView.NO_POSITION) {
-                    SessionTranscriptResponse item = transcriptData.get(currentPosition);
-                    String currentSpeaker = item.getSpeaker();
-                    String newSpeaker = "Patient".equals(currentSpeaker) ? "Therapist" : "Patient";
-                    item.setSpeaker(newSpeaker);
-                    notifyItemChanged(currentPosition);
-                    if (currentPosition < originalSpeakers.size() && !Objects.equals(newSpeaker, originalSpeakers.get(currentPosition))) {
-                        changesMade = true;
-                    }
-                }
-            });
+            timestampTextView = itemView.findViewById(R.id.timestampTextView);
+            speakerIcon = itemView.findViewById(R.id.speakerIcon);
         }
     }
 
-    // --- TextWatcher Implementation ---
+
+
     private class MyTextWatcher implements TextWatcher {
         private ViewHolder holder;
 
@@ -139,11 +205,10 @@ public class TranscriptAdapter extends RecyclerView.Adapter<TranscriptAdapter.Vi
         @Override
         public void afterTextChanged(Editable s) {
             int position = holder.getBindingAdapterPosition();
-            if (position != RecyclerView.NO_POSITION && position < transcriptData.size()) {
-                String newText = s.toString();
-                transcriptData.get(position).setText(newText);
-                if (position < originalTexts.size() && !Objects.equals(newText, originalTexts.get(position))) {
-                    changesMade = true;
+            if (position != RecyclerView.NO_POSITION && position < transcriptItems.size()) {
+                transcriptItems.get(position).setText(s.toString());
+                if (changeListener != null) {
+                    changeListener.onTranscriptChanged();
                 }
             }
         }

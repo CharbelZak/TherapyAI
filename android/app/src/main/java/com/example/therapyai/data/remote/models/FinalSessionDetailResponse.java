@@ -4,7 +4,7 @@ import java.util.List;
 
 // TODO: This structure should mirror the JSON provided in the prompt
 //       we are using nested classes for clarity corresponding to JSON structure
-public class SessionDetailResponse {
+public class FinalSessionDetailResponse {
 
     private String sessionId;
     private String therapist_name;

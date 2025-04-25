@@ -9,29 +9,26 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.therapyai.R;
-import com.example.therapyai.data.remote.models.ProcessedDataEntryResponse;
+import com.example.therapyai.data.local.models.PendingInboxItem;
 
-import java.text.SimpleDateFormat;
 import java.util.List;
-import java.util.Locale;
+
 
 public class ProcessedDataAdapter extends RecyclerView.Adapter<ProcessedDataAdapter.ViewHolder> {
-    private List<ProcessedDataEntryResponse> dataEntries;
+    private List<PendingInboxItem> dataEntries;
     private final OnItemClickListener listener;
-    private final SimpleDateFormat dateFormat;
 
     public interface OnItemClickListener {
-        void onItemClick(ProcessedDataEntryResponse data);
+        void onItemClick(PendingInboxItem data);
     }
 
-    public ProcessedDataAdapter(List<ProcessedDataEntryResponse> dataEntries, OnItemClickListener listener) {
+    public ProcessedDataAdapter(List<PendingInboxItem> dataEntries, OnItemClickListener listener) {
         this.dataEntries = dataEntries;
         this.listener = listener;
-        this.dateFormat = new SimpleDateFormat("MMM d, yyyy h:mm a", Locale.getDefault());
     }
 
-    public void updateData(List<ProcessedDataEntryResponse> newData) {
-        this.dataEntries = newData;
+    public void updateData(List<PendingInboxItem> newData) {
+        this.dataEntries = newData != null ? newData : new java.util.ArrayList<>();
         notifyDataSetChanged();
     }
 
@@ -45,15 +42,11 @@ public class ProcessedDataAdapter extends RecyclerView.Adapter<ProcessedDataAdap
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        ProcessedDataEntryResponse data = dataEntries.get(position);
-        holder.titleTextView.setText(data.getTitle());
-        holder.descriptionTextView.setText(data.getDescription());
+        PendingInboxItem data = dataEntries.get(position);
 
-        if (data.getProcessedAt() != null) {
-            holder.dateTextView.setText(dateFormat.format(data.getProcessedAt()));
-        } else {
-            holder.dateTextView.setText("Processing...");
-        }
+        holder.patientNameTextView.setText(data.getPatientName());
+        holder.sessionDateTextView.setText(data.getSessionDate());
+        holder.summaryPreviewTextView.setText(data.getSummaryPreview());
 
         holder.itemView.setOnClickListener(v -> listener.onItemClick(data));
     }
@@ -64,15 +57,15 @@ public class ProcessedDataAdapter extends RecyclerView.Adapter<ProcessedDataAdap
     }
 
     static class ViewHolder extends RecyclerView.ViewHolder {
-        TextView titleTextView;
-        TextView descriptionTextView;
-        TextView dateTextView;
+        TextView patientNameTextView;
+        TextView sessionDateTextView;
+        TextView summaryPreviewTextView;
 
         ViewHolder(View itemView) {
             super(itemView);
-            titleTextView = itemView.findViewById(R.id.titleTextView);
-            descriptionTextView = itemView.findViewById(R.id.descriptionTextView);
-            dateTextView = itemView.findViewById(R.id.dateTextView);
+            patientNameTextView = itemView.findViewById(R.id.patientNameTextView);
+            sessionDateTextView = itemView.findViewById(R.id.sessionDateTextView);
+            summaryPreviewTextView = itemView.findViewById(R.id.summaryPreviewTextView);
         }
     }
 }

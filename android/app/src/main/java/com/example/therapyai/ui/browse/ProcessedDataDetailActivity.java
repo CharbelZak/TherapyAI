@@ -10,47 +10,52 @@ import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AlertDialog; // Import AlertDialog
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
+import androidx.lifecycle.ViewModelProvider;
+import androidx.viewpager2.widget.ViewPager2;
+
 import com.example.therapyai.R;
-import com.example.therapyai.data.remote.models.SessionTranscriptResponse;
 import com.example.therapyai.data.repository.ProcessedDataRepository;
-import com.example.therapyai.ui.adapters.TranscriptAdapter;
-import com.google.gson.Gson;
-import com.google.gson.reflect.TypeToken;
-import java.lang.reflect.Type;
-import java.util.ArrayList;
-import java.util.List;
+// Import new components
+import com.example.therapyai.ui.adapters.TranscriptPagerAdapter;
+import com.example.therapyai.ui.viewmodels.TranscriptDetailViewModel;
+import com.google.android.material.tabs.TabLayout;
+import com.google.android.material.tabs.TabLayoutMediator;
 
 public class ProcessedDataDetailActivity extends AppCompatActivity {
 
+    public static final String EXTRA_DATA_ID = "data_id";
+
     private String dataId;
-    private ProcessedDataRepository repository;
+    private TranscriptDetailViewModel viewModel;
+
     private ProgressBar progressBar;
-    private RecyclerView transcriptRecyclerView;
-    private TranscriptAdapter transcriptAdapter;
     private Button btnSendRevised;
-    private List<SessionTranscriptResponse> transcriptData = new ArrayList<>();
-    private Gson gson = new Gson();
+    private ViewPager2 viewPager;
+    private TabLayout tabLayout;
+    private TranscriptPagerAdapter pagerAdapter;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_processed_data_detail);
 
-        dataId = getIntent().getStringExtra("data_id");
+        dataId = getIntent().getStringExtra(EXTRA_DATA_ID);
         if (dataId == null) {
-            Toast.makeText(this, "Invalid data ID", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Error: Missing data ID", Toast.LENGTH_LONG).show();
+            Log.e("ProcessedDataDetail", "Data ID is null in Intent extras");
             finish();
             return;
         }
 
+        viewModel = new ViewModelProvider(this).get(TranscriptDetailViewModel.class);
+
         progressBar = findViewById(R.id.progressBar);
-        transcriptRecyclerView = findViewById(R.id.transcriptRecyclerView);
         btnSendRevised = findViewById(R.id.btnSendRevised);
+        viewPager = findViewById(R.id.viewPager);
+        tabLayout = findViewById(R.id.tabLayout);
         Toolbar toolbar = findViewById(R.id.toolbar);
 
         setSupportActionBar(toolbar);
@@ -59,124 +64,97 @@ public class ProcessedDataDetailActivity extends AppCompatActivity {
             getSupportActionBar().setTitle("Review Transcript");
         }
 
-        repository = ProcessedDataRepository.getInstance();
+        pagerAdapter = new TranscriptPagerAdapter(this);
+        viewPager.setAdapter(pagerAdapter);
+
+        new TabLayoutMediator(tabLayout, viewPager, (tab, position) -> {
+            switch (position) {
+                case 0:
+                    tab.setText("Details");
+                    break;
+                case 1:
+                    tab.setText("Transcript");
+                    break;
+            }
+        }).attach();
 
 
-        transcriptAdapter = new TranscriptAdapter(transcriptData, this);
-        transcriptRecyclerView.setLayoutManager(new LinearLayoutManager(this));
-        transcriptRecyclerView.setAdapter(transcriptAdapter);
+        viewModel.isLoading().observe(this, isLoading -> {
+            progressBar.setVisibility(isLoading ? View.VISIBLE : View.GONE);
+            btnSendRevised.setEnabled(!isLoading);
+        });
 
-        loadTranscriptData();
+        viewModel.getErrorState().observe(this, error -> {
+            if (error != null && !error.isEmpty()) {
+                Toast.makeText(this, "Error: " + error, Toast.LENGTH_LONG).show();
+            }
+        });
 
+        viewModel.getTranscriptDetail().observe(this, detail -> {
+            if (detail != null && getSupportActionBar() != null && detail.getPatientName() != null) {
+                getSupportActionBar().setTitle("Review: " + detail.getPatientName());
+            }
+        });
+
+        viewModel.loadData(dataId);
         btnSendRevised.setOnClickListener(v -> sendRevisedData());
 
+        setupBackPressedHandler();
+    }
+
+    private void setupBackPressedHandler() {
         OnBackPressedCallback callback = new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                // Check for changes using the adapter's method
-                if (transcriptAdapter.hasChanges()) {
-                    new AlertDialog.Builder(ProcessedDataDetailActivity.this)
-                            .setTitle("Unsaved Changes")
-                            .setMessage("Discard edits and go back?")
-                            .setPositiveButton("Discard", (dialog, which) -> {
-                                // If confirmed, disable this callback and let the default back press happen
-                                setEnabled(false); // Disable this callback
-                                ProcessedDataDetailActivity.this.getOnBackPressedDispatcher().onBackPressed(); // Trigger default behavior
-                            })
-                            .setNegativeButton("Cancel", (dialog, which) -> {
-                            })
-                            .show();
+                if (Boolean.TRUE.equals(viewModel.hasUnsavedChanges().getValue())) {
+                    showUnsavedChangesDialog("Go back");
                 } else {
                     setEnabled(false);
-                    ProcessedDataDetailActivity.this.getOnBackPressedDispatcher().onBackPressed();
+                    ProcessedDataDetailActivity.super.onBackPressed();
                 }
             }
         };
         getOnBackPressedDispatcher().addCallback(this, callback);
-
-
-        loadTranscriptData();
-        btnSendRevised.setOnClickListener(v -> sendRevisedData());
-
-    }
-
-    private void loadTranscriptData() {
-        progressBar.setVisibility(View.VISIBLE);
-        repository.getSessionTranscript(dataId, new ProcessedDataRepository.TranscriptCallback() {
-            @Override
-            public void onTranscriptLoaded(String transcriptJson) {
-                runOnUiThread(() -> {
-                    progressBar.setVisibility(View.GONE);
-                    try {
-                        Type listType = new TypeToken<ArrayList<SessionTranscriptResponse>>(){}.getType();
-                        List<SessionTranscriptResponse> loadedData = gson.fromJson(transcriptJson, listType);
-                        transcriptAdapter.updateData(loadedData != null ? loadedData : new ArrayList<>());
-                    } catch (Exception e) {
-                        transcriptAdapter.updateData(new ArrayList<>());
-                        Toast.makeText(ProcessedDataDetailActivity.this, "Error parsing transcript.", Toast.LENGTH_SHORT).show();
-                        Log.e("ProcessedDataDetail", "JSON Parsing error", e);
-                    }
-                });
-            }
-
-            @Override
-            public void onError(String errorMessage) {
-                runOnUiThread(() -> {
-                    progressBar.setVisibility(View.GONE);
-                    Toast.makeText(ProcessedDataDetailActivity.this, "Error loading transcript: " + errorMessage, Toast.LENGTH_SHORT).show();
-                });
-            }
-        });
     }
 
     private void sendRevisedData() {
-        progressBar.setVisibility(View.VISIBLE);
-        btnSendRevised.setEnabled(false);
-
-        String revisedTranscriptJson = gson.toJson(transcriptAdapter.getCurrentData());
-
-        repository.submitFinalTranscript(dataId, revisedTranscriptJson, new ProcessedDataRepository.OperationCallback() {
+        viewModel.submitData(new ProcessedDataRepository.OperationCallback() {
             @Override
             public void onSuccess() {
-                runOnUiThread(() -> {
-                    progressBar.setVisibility(View.GONE);
-                    Toast.makeText(ProcessedDataDetailActivity.this, "Transcript submitted successfully!", Toast.LENGTH_SHORT).show();
-                    finish(); // Go back to the (now refreshed) inbox
-                });
+                Toast.makeText(ProcessedDataDetailActivity.this, "Transcript submitted successfully!", Toast.LENGTH_SHORT).show();
+                finish();
             }
 
             @Override
             public void onError(String errorMessage) {
-                runOnUiThread(() -> {
-                    progressBar.setVisibility(View.GONE);
-                    btnSendRevised.setEnabled(true);
-                    Toast.makeText(ProcessedDataDetailActivity.this, "Error submitting transcript: " + errorMessage, Toast.LENGTH_LONG).show();
-                });
+                Toast.makeText(ProcessedDataDetailActivity.this, "Submission failed: " + errorMessage, Toast.LENGTH_LONG).show();
             }
         });
     }
+
 
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
         if (item.getItemId() == android.R.id.home) {
-            handleBackPress();
+            if (Boolean.TRUE.equals(viewModel.hasUnsavedChanges().getValue())) {
+                showUnsavedChangesDialog("Go up");
+            } else {
+                finish();
+            }
             return true;
         }
         return super.onOptionsItemSelected(item);
     }
 
-    private void handleBackPress() {
-        if (transcriptAdapter.hasChanges()) {
-            new AlertDialog.Builder(this)
-                    .setTitle("Unsaved Changes")
-                    .setMessage("Discard edits and go back?")
-                    .setPositiveButton("Discard", (dialog, which) -> finish())
-                    .setNegativeButton("Cancel", null)
-                    .show();
-        } else {
-            finish();
-        }
+    private void showUnsavedChangesDialog(String actionContext) {
+        new AlertDialog.Builder(this)
+                .setTitle("Discard Changes?")
+                .setMessage("You have unsaved edits. If you " + actionContext + ", your changes will be lost. Are you sure?")
+                .setPositiveButton("Discard Changes", (dialog, which) -> {
+                    finish();
+                })
+                .setNegativeButton("Cancel", null)
+                .setIcon(android.R.drawable.ic_dialog_alert)
+                .show();
     }
-
-
 }

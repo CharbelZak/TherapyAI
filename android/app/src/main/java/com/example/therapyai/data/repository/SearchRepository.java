@@ -3,13 +3,13 @@ package com.example.therapyai.data.repository;
 import android.util.Log;
 
 import com.example.therapyai.data.local.models.Profile;
-import com.example.therapyai.data.local.models.SessionDetail;
+import com.example.therapyai.data.local.models.FinalSessionDetail;
 import com.example.therapyai.data.local.models.SessionSummary;
 import com.example.therapyai.data.local.models.SentimentScore;
 import com.example.therapyai.data.local.models.TimedNote;
-import com.example.therapyai.data.local.models.TranscriptEntry;
+import com.example.therapyai.data.local.models.FinalTranscriptEntry;
 import com.example.therapyai.data.remote.models.ProfileResponse;
-import com.example.therapyai.data.remote.models.SessionDetailResponse;
+import com.example.therapyai.data.remote.models.FinalSessionDetailResponse;
 import com.example.therapyai.data.remote.models.SessionSummaryResponse;
 import com.example.therapyai.data.remote.TherapyApiImpl;
 
@@ -56,7 +56,7 @@ public class SearchRepository {
 
     // Callback for fetching full session details
     public interface SessionDetailCallback {
-        void onSessionDetailFound(SessionDetail sessionDetail);
+        void onSessionDetailFound(FinalSessionDetail finalSessionDetail);
         void onError(String error);
     }
 
@@ -113,16 +113,16 @@ public class SearchRepository {
     }
 
     public void getSessionDetails(String sessionId, SessionDetailCallback callback) {
-        apiImpl.getSessionDetails(sessionId, new TherapyApiImpl.ApiCallback<SessionDetailResponse>() {
+        apiImpl.getSessionDetails(sessionId, new TherapyApiImpl.ApiCallback<FinalSessionDetailResponse>() {
             @Override
-            public void onSuccess(SessionDetailResponse result) {
+            public void onSuccess(FinalSessionDetailResponse result) {
                 if (result == null) {
                     Log.e(TAG, "getSessionDetails returned null for ID: " + sessionId);
                     callback.onError("Failed to retrieve session details (null response).");
                     return;
                 }
                 try {
-                    SessionDetail detail = convertToSessionDetail(result);
+                    FinalSessionDetail detail = convertToSessionDetail(result);
                     Log.d(TAG, "Session detail fetch success for ID: " + sessionId);
                     callback.onSessionDetailFound(detail);
                 } catch (Exception e) {
@@ -236,7 +236,7 @@ public class SearchRepository {
                 .collect(Collectors.toList());
     }
 
-    private SessionDetail convertToSessionDetail(SessionDetailResponse response) {
+    private FinalSessionDetail convertToSessionDetail(FinalSessionDetailResponse response) {
         if (response == null) {
             throw new IllegalArgumentException("Cannot convert null SessionDetailResponse");
         }
@@ -255,10 +255,10 @@ public class SearchRepository {
         }
 
         // Convert Transcript/Sentiment Entries
-        List<TranscriptEntry> transcriptEntries = new ArrayList<>();
+        List<FinalTranscriptEntry> transcriptEntries = new ArrayList<>();
         if (response.getSentiment_scores() != null) {
             transcriptEntries = response.getSentiment_scores().stream()
-                    .map(se -> new TranscriptEntry(
+                    .map(se -> new FinalTranscriptEntry(
                             se.getTherapist_sentence(),
                             se.getTherapist_sentence_time(),
                             se.getPatient_sentence(),
@@ -273,7 +273,7 @@ public class SearchRepository {
         }
 
         // Create the final SessionDetail object
-        return new SessionDetail(
+        return new FinalSessionDetail(
                 response.getSessionId(),
                 null,
                 response.getTherapist_name(),
