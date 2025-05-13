@@ -1,3 +1,5 @@
+#profiles/routes.py
+
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from database.cosmos import search_patients_by_query, get_user_by_id
@@ -31,12 +33,12 @@ def search_profiles():
         for patient in raw_results:
             formatted_results.append({
                 "id": patient.get("id"),
-                "fullName": patient.get("userFullName"),  # Assuming stored as 'userFullName'
+                "fullName": patient.get("userFullName", patient.get("fullName")),
                 "email": patient.get("email"),
                 "dateOfBirth": patient.get("dateOfBirth"),
-                "pictureUrl": patient.get("pictureUrl", "")  # Default to empty string if missing
+                "pictureUrl": patient.get("pictureUrl", "")
             })
-        return jsonify(raw_results), 200
+        return jsonify(formatted_results), 200
 
     except Exception as e:
         print(f"[SEARCH PROFILES] Error: {str(e)}")

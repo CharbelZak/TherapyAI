@@ -1,4 +1,5 @@
-from flask import Blueprint, request, jsonify
+# sessions/routes.py
+from flask import Blueprint, request, jsonify, current_app
 from azure.cognitiveservices.speech import AudioConfig, PropertyId, ServicePropertyChannel
 import azure.cognitiveservices.speech as speechsdk
 import uuid
@@ -16,22 +17,28 @@ import matplotlib.pyplot as plt
 import numpy as np
 from sessions.utils import analyze_sentiment, create_sentiment_chart
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from database.cosmos import sessions_container, devices_container, processed_data_container, therapists_container, patients_container # adjust import based on actual location
+from database.cosmos import sessions_container, devices_container, processed_data_container, therapists_container, patients_container 
 from database.cosmos import get_user_by_id, get_sessions_for_user, search_sessions_by_query, get_session_by_id, processed_data_container
-from .config import (
-    sessions_container,
-    speech_config,
-    text_client
-)
+import config
+
 from datetime import datetime
 import json
 from notifications.fcm import send_fcm_notification
 from datetime import timedelta
 
+from azure.storage.blob import BlobServiceClient
+from .tasks import process_audio_task
+
 
 
 
 sessions_bp = Blueprint("sessions_bp", __name__)
+
+try:
+    blob_service_client = BlobServiceClient.from_connection_string(config.AZURE_STORAGE_CONNECTION_STRING)
+except Exception as e:
+    print(f"FATAL: Could not initialize Azure Blob Storage client: {e}")
+    blob_service_client = None
 
 
 @sessions_bp.route("/<session_id>/details", methods=["GET"])
@@ -167,166 +174,98 @@ def search_sessions():
 
 
 
-@sessions_bp.route('/sessions/upload', methods=['POST'])
-@jwt_required()
-def upload_audio_session():
-    audio_file = request.files.get("audio")
-    metadata_json = request.form.get("metadata")
 
-    if not audio_file or not metadata_json:
-        return jsonify({"error": "Missing audio or metadata"}), 400
+@sessions_bp.route('/upload', methods=['POST'])
+@jwt_required()
+def upload_audio_session_to_celery():
+    current_user_id = get_jwt_identity()
+    user = get_user_by_id(current_user_id) # Validate user
+
+    if not user:
+        return jsonify({"error": "User not found or unauthorized"}), 401
+
+    if not blob_service_client:
+        current_app.logger.error("Azure Blob service not initialized. Upload failed.")
+        return jsonify({"error": "Server configuration error, cannot process upload."}), 503
+    
+    audio_file = request.files.get("file") # Corrected: API spec uses "file" as the part name
+    metadata_json_string = request.form.get("metadata")
+
+    if not audio_file or not metadata_json_string:
+        current_app.logger.error("Missing audio file or metadata in /upload request.")
+        return jsonify({"error": "Missing audio file or metadata"}), 400
+
 
     try:
-        metadata = json.loads(metadata_json)
-    except Exception:
+        # metadata is the parsed JSON from the metadata_json_string
+        metadata = json.loads(metadata_json_string)
+    except json.JSONDecodeError:
+        current_app.logger.error("Invalid JSON in metadata for /upload request.")
         return jsonify({"error": "Invalid JSON in metadata"}), 400
 
-    therapist_id = metadata["therapist"]["id"]
-    therapist_email = metadata["therapist"]["email"]
-    patient_id = metadata["patient"]["id"]
-    patient_email = metadata["patient"]["email"]
-    treatment_date = metadata.get("session_date")
-    general_notes = metadata.get("generalNotes", [])
-    timed_notes = metadata.get("timedNotes", [])
-    summary = metadata.get("summary", "")
-
     try:
-        with NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
-            raw_path = tmp.name.replace(".wav", ".mp4")
-            with open(raw_path, "wb") as f:
-                f.write(audio_file.read())
+        processing_id = str(uuid.uuid4())
+        original_filename = audio_file.filename
+        
+        # Construct a unique blob name, e.g., within a folder for that processing_id
+        blob_folder = f"{processing_id}" 
+        blob_name = f"{blob_folder}/{original_filename}"
 
-            audio = AudioSegment.from_file(raw_path, format="mp4")
-            audio = audio.set_channels(2).set_frame_rate(16000).set_sample_width(2)
-            audio.export(tmp.name, format="wav")
-            wav_path = tmp.name
 
-        audio_config = AudioConfig(filename=wav_path)
-        speech_config.set_service_property("speechServiceConnection.diarizationEnabled", "True", speechsdk.ServicePropertyChannel.UriQueryParameter)
-        speech_config.set_service_property("speechServiceConnection.audioChannelCount", "2", speechsdk.ServicePropertyChannel.UriQueryParameter)
-        speech_config.set_service_property("speechServiceConnection.enableSeparateRecognitionPerChannel", "True", speechsdk.ServicePropertyChannel.UriQueryParameter)
+        blob_client = blob_service_client.get_blob_client(
+            container=config.AUDIO_UPLOAD_BLOB_CONTAINER_NAME,
+            blob=blob_name
+        )
+        audio_file.seek(0)
+        blob_client.upload_blob(audio_file.stream, overwrite=True)
+        current_app.logger.info(f"Audio file {original_filename} uploaded to {blob_client.url} for processing ID {processing_id}")
 
-        transcriber = speechsdk.transcription.ConversationTranscriber(speech_config=speech_config, audio_config=audio_config)
-        transcriber.properties.set_property(speechsdk.PropertyId.SpeechServiceConnection_RecoLanguage, "he-IL")
-
-        transcripts = []
-        speaker_map = {}
-        done = False
-
-        def format_timestamp(offset):
-            seconds = offset / 10_000_000  # convert 100-nanosecond units to seconds
-            return str(timedelta(seconds=round(seconds, 3)))
-
-        def transcribed_handler(evt):
-            sid = getattr(evt.result, "speaker_id", None)
-            text = evt.result.text
-            offset = evt.result.offset
-            transcripts.append({"speaker_id": sid, "text": text, "timestamp": format_timestamp(offset)})
-
-        def stop_cb(evt):
-            nonlocal done
-            done = True
-
-        transcriber.transcribed.connect(transcribed_handler)
-        transcriber.session_stopped.connect(stop_cb)
-        transcriber.canceled.connect(stop_cb)
-
-        transcriber.start_transcribing_async().get()
-        while not done:
-            time.sleep(0.5)
-        transcriber.stop_transcribing_async().get()
-
-        del transcriber
-        del audio_config
-
-        for _ in range(5):
-            try:
-                os.remove(wav_path)
-                break
-            except PermissionError:
-                time.sleep(0.2)
-
-        speaker_order = []
-        for t in transcripts:
-            sid = t["speaker_id"]
-            if sid and sid not in speaker_map:
-                speaker_order.append(sid)
-                speaker_map[sid] = None
-
-        if len(speaker_order) >= 2:
-            speaker_map[speaker_order[0]] = "Therapist"
-            speaker_map[speaker_order[1]] = "Patient"
-        elif len(speaker_order) == 1:
-            speaker_map[speaker_order[0]] = "Patient"
-        else:
-            return jsonify({"error": "No speakers detected in audio"}), 400
-
-        therapist_lines = [t["text"] for t in transcripts if speaker_map.get(t["speaker_id"]) == "Therapist"]
-        patient_lines = [t["text"] for t in transcripts if speaker_map.get(t["speaker_id"]) == "Patient"]
-
-        therapist_text = " ".join(therapist_lines)
-        patient_text = " ".join(patient_lines)
-        patient_sentences = [s.strip() for s in patient_text.split(".") if s.strip()]
-        sentiment_scores = analyze_sentiment(patient_sentences)
-        sentiment_chart = create_sentiment_chart(patient_sentences, sentiment_scores)
-
-        session_id = str(uuid.uuid4())
-        session_data = {
-            "id": session_id,
-            "therapist_id": therapist_id,
-            "therapist_email": therapist_email,
-            "patient_id": patient_id,
-            "patient_email": patient_email,
-            "treatment_date": treatment_date,
-            "therapist_speech": therapist_text,
-            "patient_speech": patient_text,
-            "summary": summary,
-            "generalNotes": general_notes,
-            "timed_notes": timed_notes,
-            "sentiment_scores": [
-                {
-                    "sentence": t["text"],
-                    "timestamp": t["timestamp"],
-                    "positive": round(score.positive, 2),
-                    "neutral": round(score.neutral, 2),
-                    "negative": round(score.negative, 2)
-                }
-                for t, score in zip(
-                    [t for t in transcripts if speaker_map.get(t["speaker_id"]) == "Patient"],
-                    sentiment_scores
-                )
-            ],
-
-            "sentiment_chart": sentiment_chart
+        initial_data_doc = {
+            "id": processing_id,
+            "therapist_id": metadata["therapist"]["id"],
+            "therapist_email": metadata["therapist"].get("email"),
+            "patient_id": metadata["patient"]["id"],
+            "patient_email": metadata["patient"].get("email"),
+            "patient_name": metadata["patient"].get("name"),
+            "session_date": metadata.get("session_date"),
+            "treatment_date": metadata.get("session_date"),
+            "original_filename": original_filename,
+            "blob_storage_path": blob_client.url, # URL of the blob
+            "blob_container_name": config.AUDIO_UPLOAD_BLOB_CONTAINER_NAME, # Store for task
+            "blob_name": blob_name, # Store for task
+            "status": "QUEUED_FOR_CELERY",
+            "pending_review": True,
+            "uploaded_at": datetime.utcnow().isoformat(),
+            "generalNotes_initial": metadata.get("generalNotes", []),
+            "timedNotes_initial": metadata.get("timedNotes", []),
+            "summary_initial": metadata.get("summary", ""),
+            "therapist_speech": "", "patient_speech": "", "sentiment_scores": [],
+            "sentiment_chart_initial": "", "transcript_processed": [], "summary_ai": ""
         }
+        processed_data_container.create_item(body=initial_data_doc)
+        current_app.logger.info(f"Initial document created for Celery processing: {processing_id}")
 
-        processed_data_container.create_item(session_data)
-
-        device_query = "SELECT c.token FROM c WHERE c.user_id=@uid"
-        device_params = [{"name": "@uid", "value": therapist_id}]
-        device_tokens = list(devices_container.query_items(query=device_query, parameters=device_params, enable_cross_partition_query=True))
-
-        payload = {
-            "notification_type": "SESSION_READY",
-            "title": "Session Ready for Review",
-            "body": f"The transcript for your session with patient is ready.",
-            "dataId": session_id
-        }
-
-        for device in device_tokens:
-            token = device.get("token")
-            if token:
-                send_fcm_notification(token, payload)
+        # Send task to Celery
+        process_audio_task.delay(
+            processing_id=processing_id,
+            # Pass enough info for the task to locate the blob
+            # blob_url=blob_client.url, # Or pass container and blob_name
+            blob_url=blob_client.url, # Keep it simple for now
+            therapist_id=metadata["therapist"]["id"],
+            patient_name_for_fcm=metadata["patient"].get("name", "this patient")
+        )
+        current_app.logger.info(f"Celery task dispatched for processing ID: {processing_id}")
 
         return jsonify({
-            "session_id": session_id,
-            "status": "PROCESSING",
+            "session_id": processing_id,
+            "status": "QUEUED", # As per API spec
             "message": "Session data received and queued for processing."
-        }), 200
+        }), 202
 
     except Exception as e:
-        print(f"[UPLOAD SESSION] Internal server error: {str(e)}")
-        return jsonify({"error": "Internal server error"}), 500
+        current_app.logger.error(f"Error during /sessions/upload (Celery dispatch): {str(e)}", exc_info=True)
+        return jsonify({"error": "Internal server error during file submission."}), 500
+
 
 
 

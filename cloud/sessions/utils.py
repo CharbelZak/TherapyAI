@@ -1,3 +1,4 @@
+# sessions//utils.py
 from azure.ai.textanalytics import TextAnalyticsClient
 from azure.core.credentials import AzureKeyCredential
 import matplotlib.pyplot as plt
@@ -9,14 +10,15 @@ from dotenv import load_dotenv
 import matplotlib
 matplotlib.use('Agg')  # Use non-GUI backend
 import matplotlib.pyplot as plt
+import config
 
 from nltk.tokenize import sent_tokenize
 
 load_dotenv()
 
-text_client = TextAnalyticsClient(
-    endpoint=os.getenv("TEXT_ENDPOINT"),
-    credential=AzureKeyCredential(os.getenv("TEXT_KEY"))
+text_analytics_client = TextAnalyticsClient(
+    endpoint=config.TEXT_ANALYTICS_ENDPOINT,
+    credential=AzureKeyCredential(config.TEXT_ANALYTICS_KEY)
 )
 
 def analyze_sentiment(sentences):
@@ -24,9 +26,9 @@ def analyze_sentiment(sentences):
     batch_size = 10
     for i in range(0, len(sentences), batch_size):
         batch = sentences[i:i + batch_size]
-        response = text_client.analyze_sentiment(
-            documents=[{"id": str(j), "language": "he", "text": s} for j, s in enumerate(batch)]
-        )
+        response = text_analytics_client.analyze_sentiment(
+        documents=[{"id": str(j), "language": config.TEXT_ANALYTICS_DEFAULT_LANGUAGE, "text": s} for j, s in enumerate(batch)]
+    )
         results.extend([res.confidence_scores for res in response])
     return results
 

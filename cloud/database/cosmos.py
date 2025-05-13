@@ -1,3 +1,4 @@
+# database/cosmos.py
 from azure.cosmos import CosmosClient, PartitionKey
 from datetime import datetime
 import os

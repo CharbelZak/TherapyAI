@@ -1,3 +1,4 @@
+#auth/routes.py
 from flask import Blueprint, request, jsonify
 from werkzeug.security import check_password_hash, generate_password_hash
 from flask_jwt_extended import jwt_required, get_jwt_identity
@@ -80,12 +81,12 @@ def login():
 
             # Respond with token and user details
             return jsonify({
-                "access_token": access_token,
-                "refresh_token": refresh_token,
+                "token": access_token, 
+                "refreshToken": refresh_token, 
                 "userId": user["id"],
-                "userFullName": user.get("fullName", ""),
-                "userType": user.get("type", "PATIENT"),  # Default to "PATIENT"
-                "dateOfBirth": user.get("dateOfBirth", "")  # Provide date of birth if available
+                "userFullName": user.get("userFullName", user.get("fullName", "")), # Ensure correct DB key
+                "userType": user.get("type", "PATIENT"),
+                "dateOfBirth": user.get("dateOfBirth", "")
             }), 200
 
         # If invalid credentials
