@@ -75,7 +75,6 @@ public class NotificationRepository {
             Log.w(TAG, "No user ID or type available, cannot register device token.");
             return;
         }
-
         DeviceRegistrationRequest request = new DeviceRegistrationRequest(
                 fcmToken,
                 "ANDROID",

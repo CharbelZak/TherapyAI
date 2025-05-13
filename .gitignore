@@ -1,0 +1,67 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pyc
+
+# Virtual environments
+.env/
+.venv/
+env/
+venv/
+ENV/
+
+# Environment variable files
+.env
+*.env
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Flask/Misc
+instance/
+uploads/
+*.log
+*.sqlite3
+*.db
+*.tmp
+
+# IDE settings
+.vscode/
+.idea/
+
+# Matplotlib / Plots
+*.png
+*.svg
+
+# Jupyter/IPython
+.ipynb_checkpoints/
+*.ipynb
+
+# Testing
+htmlcov/
+coverage.xml
+.tox/
+.nox/
+.pytest_cache/
+
+# Build/Dist
+build/
+dist/
+*.egg-info/
+*.egg
+
+# Azure / Google auth or service keys
+*.json
+*.pem
+*.key
+
+# Ignore compiled wheels
+*.whl
+
+# Ignore backup files
+*.bak
+*.swp
+*.swo

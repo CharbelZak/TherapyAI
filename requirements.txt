@@ -1,0 +1,9 @@
+azure-cognitiveservices-speech
+azure-ai-textanalytics
+azure-core
+matplotlib
+numpy
+nltk
+flask
+python-dotenv
+azure-cosmos
