@@ -12,7 +12,7 @@ celery = Celery(
     __name__, # Or your main app module name e.g., 'app.celery'
     broker=config.CELERY_BROKER_URL,
     backend=config.CELERY_RESULT_BACKEND_URL,
-    include=['sessions.tasks']  # IMPORTANT: List of modules where tasks are defined
+    include=['sessions.tasks']  
 )
 
 # Optional Celery configuration (some might already be in config.py)

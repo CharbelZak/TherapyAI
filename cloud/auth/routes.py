@@ -1,5 +1,5 @@
 #auth/routes.py
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, current_app
 from werkzeug.security import check_password_hash, generate_password_hash
 from flask_jwt_extended import jwt_required, get_jwt_identity
 import jwt
@@ -16,7 +16,7 @@ from database.cosmos import (
     patients_container,
     therapists_container
 )
-from sessions.config import JWT_SECRET_KEY
+from config import JWT_SECRET_KEY
 import bcrypt
 
 auth_bp = Blueprint('auth', __name__)
@@ -53,8 +53,8 @@ def login():
 
         # Debugging: Print the stored hash and the entered password for comparison
         if user:
-            print(f"Stored Hash: {user['password']}")  # Log the stored password hash
-            print(f"Entered Password: {password}")   # Log the entered password
+            current_app.logger.info(f"Stored Hash: {user['password']}")  # Log the stored password hash
+            current_app.logger.info(f"Entered Password: {password}")   # Log the entered password
 
         # Password verification
         if user and verify_password(password, user["password"]):  # Use bcrypt to verify password
@@ -93,7 +93,7 @@ def login():
         return jsonify({"error": "Invalid credentials"}), 401
 
     except Exception as e:
-        print(f"[ERROR] {str(e)}")
+        current_app.logger.error(f"[ERROR] {str(e)}")
         return jsonify({"error": "Internal Server Error"}), 500
 
 
@@ -142,9 +142,9 @@ def refresh_token():
 
         # Return the new tokens and optional expiresIn
         return jsonify({
-            "access_token": access_token,
-            "refresh_token": new_refresh_token,  # Optionally return new refresh token
-            "expires_in": 3600  # Optional expiry time for the access token (in seconds)
+            "accessToken": access_token,
+            "refreshToken": new_refresh_token,  # Optionally return new refresh token
+            "expiresIn": 3600  # Optional expiry time for the access token (in seconds)
         }), 200
 
     except jwt.ExpiredSignatureError:
@@ -153,7 +153,7 @@ def refresh_token():
         return jsonify({"error": "Invalid refresh token"}), 401
     except Exception as e:
         # Catch unexpected errors and return a 500 Internal Server Error
-        print(f"[ERROR] {str(e)}")
+        current_app.logger.error(f"[ERROR] {str(e)}")
         return jsonify({"error": "Internal Server Error"}), 500
 
 
@@ -185,7 +185,7 @@ def forgot_password():
         reset_link = f"https://yourfrontend.com/reset-password?token={token}"
 
         # For now, print the reset link for testing purposes (when email feature is implemented)
-        print(f"[DEV] Password reset link for {email}: {reset_link}")  # For testing, remove in production
+        current_app.logger.info(f"[DEV] Password reset link for {email}: {reset_link}")  # For testing, remove in production
 
         return jsonify({
             "success": True,
@@ -194,7 +194,7 @@ def forgot_password():
 
     except Exception as e:
         # If any exception occurs, return a 500 Internal Server Error
-        print(f"[ERROR] {str(e)}")  # Log the error (for development or future logging purposes)
+        current_app.logger.error(f"[ERROR] {str(e)}")  # Log the error (for development or future logging purposes)
         return jsonify({
             "error": "Server-side error. Please try again later."
         }), 500  # Internal Server Error
@@ -243,7 +243,7 @@ def change_password():
 
     except Exception as e:
         # If any exception occurs, return a 500 Internal Server Error
-        print(f"[ERROR] {str(e)}")  # Log the error (for development or future logging purposes)
+        current_app.logger.error(f"[ERROR] {str(e)}")  # Log the error (for development or future logging purposes)
         return jsonify({
             "error": "Server-side error. Please try again later."
         }), 500  # Internal Server Error

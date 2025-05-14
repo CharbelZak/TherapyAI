@@ -18,7 +18,7 @@ google-auth-oauthlib
 google-auth-httplib2
 requests
 bcrypt
-azure-storage
+azure-storage-blob
 celery
 redis
 "kombu[redis]"
