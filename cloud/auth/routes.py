@@ -1,287 +1,152 @@
-#auth/routes.py
+# auth/routes.py
 from flask import Blueprint, request, jsonify, current_app
-from werkzeug.security import check_password_hash, generate_password_hash
-from flask_jwt_extended import jwt_required, get_jwt_identity
-import jwt
-import datetime
-import os
-from database.cosmos import get_user_by_email, store_refresh_token, get_refresh_token_by_user_id
-from database.cosmos import get_user_by_id, update_user_password
-from auth.utils import verify_password, hash_password
-from database.cosmos import get_user_by_email, store_password_reset_token
-from auth.utils import generate_reset_token, get_token_expiry
-from database.cosmos import (
-    get_reset_token,
-    delete_reset_token,
-    patients_container,
-    therapists_container
+# from werkzeug.security import check_password_hash, generate_password_hash # Not used if only bcrypt
+from flask_jwt_extended import create_access_token, create_refresh_token, jwt_required, get_jwt_identity, decode_token # Use Flask-JWT functions
+# import jwt # Can remove if using Flask-JWT-Extended for encoding
+from datetime import datetime, timedelta, timezone # For token expiry and date handling
+# import os # Not directly needed here
+from database.cosmos import ( # Updated functions will be used
+    get_user_by_email, 
+    store_token, get_token_by_id, delete_token, get_refresh_token_by_user_id_and_token, # Updated token functions
+    get_user_by_id, update_user_password,
+    # users_container # Direct container access not preferred from routes
 )
-from config import JWT_SECRET_KEY
-import bcrypt
+from auth.utils import verify_password, hash_password, generate_reset_token, get_token_expiry
+import config as app_config # Use app_config.JWT_SECRET_KEY
+# import bcrypt # Used via auth.utils
 
 auth_bp = Blueprint('auth', __name__)
+refresh_bp = Blueprint('refresh_bp', __name__) # Keep separate for clarity if different prefix in app.py
 
-
-# Add this route to your existing auth_bp blueprint
-@auth_bp.route('/protected', methods=['GET'])
-@jwt_required()  # This decorator ensures that the route is protected by JWT authentication
+@auth_bp.route('/protected', methods=['GET']) # From original
+@jwt_required()
 def protected():
-    # Get the identity of the current user (email or user_id, depending on your setup)
     current_user = get_jwt_identity()
-
-    # Respond with a message that includes the current user's email or user_id
-    return jsonify({
-        "message": "Access granted to protected resource.",
-        "current_user": current_user
-    }), 200
+    return jsonify({"message": "Access granted", "current_user": current_user}), 200
 
 
 @auth_bp.route('/login', methods=['POST'])
 def login():
     try:
-        data = request.get_json()  # Ensure the request is in JSON format
-
-        # Validate request body format
+        data = request.get_json()
         if not data or not data.get("email") or not data.get("password"):
             return jsonify({"error": "Invalid request format. Email and password are required."}), 400
 
         email = data.get("email")
-        password = data.get("password")  # Use password from the request
+        password = data.get("password")
+        user = get_user_by_email(email) # Uses updated function querying users_container
 
-        # Get user from database
-        user = get_user_by_email(email)
+        if user and verify_password(password, user["password"]):
+            user_id = user["id"]
+            # Using Flask-JWT-Extended for token creation
+            access_token_identity = {"user_id": user_id, "email": email, "type": "access"} # Custom claims
+            access_token = create_access_token(identity=user_id, additional_claims=access_token_identity)
+            
+            refresh_token_identity = {"user_id": user_id, "type": "refresh"}
+            refresh_token_str = create_refresh_token(identity=user_id, additional_claims=refresh_token_identity)
+            
+            # Store refresh token using new consolidated function
+            # Assuming refresh token ID in user_tokens_container is user_id for one-active-token
+            # Or, if token_id is the token string itself, adjust store_token call.
+            # Let's assume token_id for refresh is user_id to allow easy lookup/replacement.
+            refresh_expires_at = datetime.now(timezone.utc) + app_config.JWT_REFRESH_TOKEN_EXPIRES_DAYS # Using timedelta from config
+            store_token(
+                token_id=user_id, # PK for refresh token record
+                user_id=user_id,
+                token_type="refresh",
+                token_string=refresh_token_str, # The actual JWT refresh token
+                expires_at_iso=refresh_expires_at.isoformat()
+            )
 
-        # Debugging: Print the stored hash and the entered password for comparison
-        if user:
-            current_app.logger.info(f"Stored Hash: {user['password']}")  # Log the stored password hash
-            current_app.logger.info(f"Entered Password: {password}")   # Log the entered password
-
-        # Password verification
-        if user and verify_password(password, user["password"]):  # Use bcrypt to verify password
-            # Create Access Token (short-lived)
-            access_token = jwt.encode({
-                "sub": user["id"],
-                "email": email,
-                "exp": datetime.datetime.utcnow() + datetime.timedelta(minutes=30),
-                "type": "access",
-                "user_id": user["id"]
-            }, JWT_SECRET_KEY, algorithm="HS256")
-
-            # Create Refresh Token (longer expiry)
-            refresh_token = jwt.encode({
-                "sub": user["id"],
-                "email": email,
-                "exp": datetime.datetime.utcnow() + datetime.timedelta(days=1),
-                "type": "refresh",
-                "user_id": user["id"]  # Pass user ID for token refresh process
-            }, JWT_SECRET_KEY, algorithm="HS256")
-
-            # Store refresh token in DB for future use
-            store_refresh_token(user["id"], refresh_token)
-
-            # Respond with token and user details
             return jsonify({
-                "token": access_token, 
-                "refreshToken": refresh_token, 
-                "userId": user["id"],
-                "userFullName": user.get("userFullName", user.get("fullName", "")), # Ensure correct DB key
-                "userType": user.get("type", "PATIENT"),
+                "token": access_token, # API Spec: "token"
+                "refreshToken": refresh_token_str, # API Spec: "refreshToken"
+                "userId": user_id,
+                "userFullName": user.get("userFullName", user.get("fullName", "")),
+                "userType": user.get("type", "PATIENT"), # Default type, ensure this is correct
                 "dateOfBirth": user.get("dateOfBirth", "")
             }), 200
-
-        # If invalid credentials
-        return jsonify({"error": "Invalid credentials"}), 401
-
+        else:
+            return jsonify({"error": "Invalid credentials"}), 401
     except Exception as e:
-        current_app.logger.error(f"[ERROR] {str(e)}")
+        current_app.logger.error(f"Login error: {e}", exc_info=True)
         return jsonify({"error": "Internal Server Error"}), 500
-
-
-
-refresh_bp = Blueprint('refresh_bp', __name__)
 
 @refresh_bp.route('/refresh', methods=['POST'])
-def refresh_token():
+@jwt_required(refresh=True) # This ensures it's a refresh token
+def refresh_access_token():
     try:
-        data = request.get_json()
+        current_user_id = get_jwt_identity() # This is user_id from the refresh token
+        user = get_user_by_id(current_user_id)
+        if not user:
+            return jsonify({"error": "User not found for refresh token"}), 401
 
-        # Check if refresh token is provided
-        incoming_token = data.get("refreshToken")
-        if not incoming_token:
-            return jsonify({"error": "Refresh token is required"}), 400
+        new_access_token_identity = {"user_id": current_user_id, "email": user.get("email"), "type": "access"}
+        new_access_token = create_access_token(identity=current_user_id, additional_claims=new_access_token_identity)
+        
+        # Optionally issue a new refresh token (good for refresh token rotation)
+        new_refresh_token_str = create_refresh_token(identity=current_user_id, additional_claims={"user_id": current_user_id, "type": "refresh"})
+        refresh_expires_at = datetime.now(timezone.utc) + app_config.JWT_REFRESH_TOKEN_EXPIRES_DAYS
+        store_token(token_id=current_user_id, user_id=current_user_id, token_type="refresh", token_string=new_refresh_token_str, expires_at_iso=refresh_expires_at.isoformat())
 
-        # Decode the refresh token
-        payload = jwt.decode(incoming_token, JWT_SECRET_KEY, algorithms=["HS256"])
-
-        # Ensure the token type is "refresh"
-        if payload.get("type") != "refresh":
-            return jsonify({"error": "Invalid token type"}), 400
-
-        user_id = payload.get("user_id")
-        stored_token_doc = get_refresh_token_by_user_id(user_id)
-
-        # Check if the stored refresh token matches the incoming token
-        if not stored_token_doc or stored_token_doc.get("token") != incoming_token:
-            return jsonify({"error": "Refresh token mismatch or not found"}), 401
-
-        # Generate a new access token (short expiry)
-        access_token = jwt.encode({
-            "sub": user_id,
-            "user_id": user_id,
-            "exp": datetime.datetime.utcnow() + datetime.timedelta(minutes=15),  # Short expiration
-            "type": "access"
-        }, JWT_SECRET_KEY, algorithm="HS256")
-
-        # Optionally, generate a new refresh token (if desired, return it)
-        new_refresh_token = jwt.encode({
-            "sub": user_id,
-            "user_id": user_id,
-            "exp": datetime.datetime.utcnow() + datetime.timedelta(days=1),  # Longer expiration
-            "type": "refresh"
-        }, JWT_SECRET_KEY, algorithm="HS256")
-
-        # Return the new tokens and optional expiresIn
         return jsonify({
-            "accessToken": access_token,
-            "refreshToken": new_refresh_token,  # Optionally return new refresh token
-            "expiresIn": 3600  # Optional expiry time for the access token (in seconds)
+            "accessToken": new_access_token, # API Spec: "accessToken"
+            "refreshToken": new_refresh_token_str, # API Spec: "refreshToken" (optional new)
+            "expiresIn": app_config.JWT_ACCESS_TOKEN_EXPIRES_MINUTES * 60 # In seconds
         }), 200
 
-    except jwt.ExpiredSignatureError:
-        return jsonify({"error": "Refresh token expired"}), 401
-    except jwt.InvalidTokenError:
-        return jsonify({"error": "Invalid refresh token"}), 401
-    except Exception as e:
-        # Catch unexpected errors and return a 500 Internal Server Error
-        current_app.logger.error(f"[ERROR] {str(e)}")
-        return jsonify({"error": "Internal Server Error"}), 500
+    except Exception as e: # Catch other errors, JWT errors are handled by Flask-JWT
+        current_app.logger.error(f"Token refresh error: {e}", exc_info=True)
+        return jsonify({"error": "Internal Server Error during token refresh"}), 500
 
 
+# --- Password Reset Routes ---
+# NOTE: Not in use! Hard coded env var (FEATURE_ENABLE_PASSWORD_RESET) is False, the following is not in use.
+#       Future developers, please adapt with regard to facility needs and infrastructure regarding auth methods - phone\email\etc.
 
+if app_config.FEATURE_ENABLE_PASSWORD_RESET: 
+    @auth_bp.route("/forgot-password", methods=["POST"])
+    def forgot_password():
+        email = request.args.get("email")
+        if not email: return jsonify({"error": "Email is required"}), 400
+        user = get_user_by_email(email)
+        if not user: return jsonify({"error": "Email address not registered."}), 404
 
-@auth_bp.route("/forgot-password", methods=["POST"])
-def forgot_password():
-    try:
-        email = request.args.get("email")  # Get the email from query parameters
-        if not email:
-            return jsonify({"error": "Email is required"}), 400  # Handle missing email
+        reset_token_value = generate_reset_token() 
+        expiry_delta = timedelta(hours=1) 
+        expires_at = datetime.now(timezone.utc) + expiry_delta
+        
+        store_token(
+            token_id=reset_token_value, # Use token string as ID for reset tokens
+            user_id=user["id"],
+            token_type="password_reset",
+            token_string=reset_token_value,
+            expires_at_iso=expires_at.isoformat(),
+            email=email # Store email for verification if needed
+        )
+        # ... (send email with reset_token_value) ...
+        current_app.logger.info(f"Password reset token generated for {email}: {reset_token_value}")
+        return jsonify({"success": True, "message": "If this email exists, a reset link has been sent."}), 200
 
-        user = get_user_by_email(email)  # Check if user exists in the database
-
-        if not user:
-            # If email is not found, return a 404 error indicating that the email is not registered
-            return jsonify({
-                "error": "Email address not registered."
-            }), 404  # 404 Not Found for non-registered email
-
-        # Generate reset token and expiry
-        token = generate_reset_token()  # Generate a secure token
-        expiry = get_token_expiry()  # Set expiry time for the token (default: 1 hour)
-
-        # Store the reset token in the database
-        store_password_reset_token(email=email, token=token, expiry_time=expiry)
-
-        # Mock email sending (replace with actual email logic later)
-        reset_link = f"https://yourfrontend.com/reset-password?token={token}"
-
-        # For now, print the reset link for testing purposes (when email feature is implemented)
-        current_app.logger.info(f"[DEV] Password reset link for {email}: {reset_link}")  # For testing, remove in production
-
-        return jsonify({
-            "success": True,
-            "message": "If this email exists, a reset link has been sent."
-        }), 200
-
-    except Exception as e:
-        # If any exception occurs, return a 500 Internal Server Error
-        current_app.logger.error(f"[ERROR] {str(e)}")  # Log the error (for development or future logging purposes)
-        return jsonify({
-            "error": "Server-side error. Please try again later."
-        }), 500  # Internal Server Error
-
-
-@auth_bp.route("/change-password", methods=["POST"])
-@jwt_required()  # Ensures the user is logged in with a valid session token
-def change_password():
-    try:
+    @auth_bp.route("/reset-password", methods=["POST"]) 
+    def reset_password_with_token():
         data = request.get_json()
+        token_from_client = data.get("token") # API Spec for reset implies 'token'
+        new_password = data.get("newPassword", data.get("new_password")) # Accommodate variations
 
-        # Extract new password and security token from request
-        token_sec = data.get("tokenSec")
-        new_password = data.get("newPassword")
+        if not token_from_client or not new_password:
+            return jsonify({"error": "Token and new password are required"}), 400
 
-        if not token_sec or not new_password:
-            return jsonify({"error": "Missing password fields or security token"}), 400
+        token_doc = get_token_by_id(token_id=token_from_client, token_type="password_reset")
+        if not token_doc: # get_token_by_id also checks expiry
+            return jsonify({"error": "Invalid or expired token"}), 400 # 400 or 401
 
-        # Lookup reset token in the database
-        reset_doc = get_reset_token(token_sec)  # Function to check if the reset token exists
-        if not reset_doc:
-            return jsonify({"error": "Invalid or expired token"}), 401  # Token is invalid or expired
+        user_id = token_doc.get("user_id")
 
-        # Check if the reset token has expired
-        expires_at = datetime.fromisoformat(reset_doc.get("expires_at"))
-        if datetime.utcnow() > expires_at:
-            return jsonify({"error": "Token has expired"}), 401  # Expired token
-
-        user_id = reset_doc.get("user_id")
-        user = get_user_by_id(user_id)
-        if not user:
-            return jsonify({"error": "User not found"}), 404  # User not found in the database
-
-        # Hash new password
         hashed_new_password = hash_password(new_password)
-
-        # Update user's password in the correct database container (patients or therapists)
-        container = patients_container if user.get("type") == "patient" else therapists_container
-        user["password"] = hashed_new_password
-        container.replace_item(item=user["id"], body=user)  # Update the password in the database
-
-        # Delete the reset token (optional: this can also be kept if you'd like to prevent reuse)
-        delete_reset_token(token_sec)
-
-        return jsonify({"success": True, "message": "Password changed successfully."}), 200
-
-    except Exception as e:
-        # If any exception occurs, return a 500 Internal Server Error
-        current_app.logger.error(f"[ERROR] {str(e)}")  # Log the error (for development or future logging purposes)
-        return jsonify({
-            "error": "Server-side error. Please try again later."
-        }), 500  # Internal Server Error
-
-
-@auth_bp.route("/reset-password", methods=["POST"])
-def reset_password():
-    data = request.get_json()
-    token = data.get("token")
-    new_password = data.get("new_password")
-
-    if not token or not new_password:
-        return jsonify({"error": "Token and new password are required"}), 400
-
-    # Lookup reset token
-    reset_doc = get_reset_token(token)
-    if not reset_doc:
-        return jsonify({"error": "Invalid or expired token"}), 400
-
-    # Check expiration
-    expires_at = datetime.fromisoformat(reset_doc.get("expires_at"))
-    if datetime.utcnow() > expires_at:
-        return jsonify({"error": "Token has expired"}), 400
-
-    user_id = reset_doc.get("user_id")
-    user = get_user_by_id(user_id)
-    if not user:
-        return jsonify({"error": "User not found"}), 404
-
-    # Hash new password and update
-    hashed = hash_password(new_password)
-    user["password"] = hashed
-
-    # Write update to correct container
-    container = patients_container if user.get("type") == "patient" else therapists_container
-    container.replace_item(item=user["id"], body=user)
-
-    # Delete reset token
-    delete_reset_token(token)
-
-    return jsonify({"message": "Password has been reset successfully"}), 200
+        if update_user_password(user_id, hashed_new_password): # Uses updated function
+            delete_token(token_id=token_from_client) # Delete used token
+            return jsonify({"success": True, "message": "Password has been reset successfully."}), 200
+        else:
+            return jsonify({"error": "Password reset failed. User not found or DB error."}), 500
+        

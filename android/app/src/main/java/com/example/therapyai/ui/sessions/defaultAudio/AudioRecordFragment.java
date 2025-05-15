@@ -9,7 +9,6 @@ import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.graphics.Color;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
@@ -42,7 +41,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.therapyai.R;
 import com.example.therapyai.data.local.models.NoteCard;
 import com.example.therapyai.ui.adapters.NoteCardAdapter;
-import com.example.therapyai.ui.viewmodels.AudioVisualizerView;
+import com.example.therapyai.ui.views.AudioVisualizerView;
 import com.example.therapyai.ui.viewmodels.SessionViewModel; // Use SessionViewModel
 import com.example.therapyai.util.AESUtil;
 // Remove HIPAAKeyManager import if key generation is handled elsewhere (e.g., Activity/ViewModel init)
@@ -51,7 +50,6 @@ import com.google.android.material.button.MaterialButton;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;

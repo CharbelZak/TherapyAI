@@ -63,7 +63,7 @@
         app:layout_constraintEnd_toEndOf="parent">
 
         <!-- Replace with your actual visualizer view -->
-        <com.example.therapyai.ui.viewmodels.AudioVisualizerView
+        <com.example.therapyai.ui.views.AudioVisualizerView
             android:id="@+id/waveView"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -235,7 +235,7 @@
 <!--        app:layout_constraintStart_toStartOf="parent"-->
 <!--        app:layout_constraintEnd_toEndOf="parent">-->
 
-<!--        <com.example.therapyai.ui.viewmodels.AudioVisualizerView-->
+<!--        <com.example.therapyai.ui.views.AudioVisualizerView-->
 <!--            android:id="@+id/waveView"-->
 <!--            android:layout_width="match_parent"-->
 <!--            android:layout_height="match_parent" />-->

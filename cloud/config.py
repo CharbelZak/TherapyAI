@@ -27,8 +27,8 @@ SPEECH_AUDIO_CHANNEL_COUNT = "2" # Assuming stereo for diarization
 SPEECH_SEPARATE_RECOGNITION_PER_CHANNEL = True
 
 # Azure Cognitive Services - Text Analytics (Language)
-TEXT_ANALYTICS_KEY = os.getenv("TEXT_KEY") # Renamed for clarity
-TEXT_ANALYTICS_ENDPOINT = os.getenv("TEXT_ENDPOINT")
+TEXT_ANALYTICS_KEY = os.getenv("TEXT_ANALYTICS_KEY") # Renamed for clarity
+TEXT_ANALYTICS_ENDPOINT = os.getenv("TEXT_ANALYTICS_ENDPOINT")
 TEXT_ANALYTICS_DEFAULT_LANGUAGE = "he"
 
 # Azure Storage (for async audio processing)

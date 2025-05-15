@@ -2,14 +2,15 @@
 from flask import Blueprint, request, jsonify, current_app
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from database.cosmos import (
-    get_user_by_id, processed_data_container, sessions_container # Ensure sessions_container is imported
+    get_user_by_id, 
+    session_processing_data_container, 
+    session_headers_container,
 )
-from datetime import datetime
+from datetime import datetime, timezone
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 import json
-from sessions.utils import analyze_sentiment, create_sentiment_chart # For sentiment analysis
 import logging
-from sessions.tasks import analyze_final_transcript_task
+from sessions.tasks import finalize_session_task 
 
 data_bp = Blueprint("data", __name__)
 logger = logging.getLogger(__name__)
@@ -24,14 +25,13 @@ def get_pending_data():
         return jsonify({"error": "Forbidden: Only therapists can access pending data"}), 403
     
     # Query processed_data where therapist_id matches and status is COMPLETED_PENDING_REVIEW
-    # API spec pg 12 ProcessedDataEntryResponse.java: id, patientName, sessionDate, summaryPreview
     query = "SELECT c.id, c.patient_name, c.session_date, c.summary_initial AS summaryPreview FROM c WHERE c.therapist_id = @tid AND c.status = @status"
     params = [
         {"name": "@tid", "value": user_id},
         {"name": "@status", "value": "COMPLETED_PENDING_REVIEW"}
     ]
     try:
-        items = list(processed_data_container.query_items(query=query, parameters=params, enable_cross_partition_query=True)) # Consider PK
+        items = list(session_headers_container.query_items(query=query, parameters=params, enable_cross_partition_query=True)) # Consider PK
         results = []
         for item in items:
             session_date_raw = item.get("session_date")
@@ -62,7 +62,7 @@ def get_transcript_detail_for_editing(data_id): # Renamed for clarity
 
     try:
         # Assuming 'id' (data_id) is the PK for processed_data_container
-        item_to_review = processed_data_container.read_item(item=data_id, partition_key=data_id)
+        item_to_review = session_processing_data_container.read_item(item=data_id, partition_key=data_id)
     except CosmosResourceNotFoundError:
         return jsonify({"error": "Not Found: Transcript data not found"}), 404
 
@@ -87,64 +87,64 @@ def get_transcript_detail_for_editing(data_id): # Renamed for clarity
 def submit_final_transcript(data_id): # data_id here is the ID from processed_data_container
     user_id = get_jwt_identity()
     current_user = get_user_by_id(user_id)
-
-    if not current_user or current_user.get("type") != "therapist":
-        logger.warning(f"Forbidden attempt to submit transcript by user {user_id} (not a therapist) for data {data_id}")
-        return jsonify({"error": "Forbidden: Only therapists can submit transcripts"}), 403
-
-    raw_json_string_body = request.get_data(as_text=True)
-    try:
-        final_edited_transcript_segments = json.loads(raw_json_string_body) # This is List<SessionTranscriptResponse>
-        if not isinstance(final_edited_transcript_segments, list):
-            raise ValueError("Final transcript must be a list of segments.")
-    except (json.JSONDecodeError, ValueError) as e:
-        logger.warning(f"Invalid JSON for PUT /data/transcript/{data_id} by user {user_id}: {e}", exc_info=True)
-        return jsonify({"error": "Bad Request: Invalid JSON string format in the body"}), 400
-
-    try:
-        # 1. Read the original processed data item
-        # Assuming 'id' (data_id) is the PK for processed_data_container
-        processed_item = processed_data_container.read_item(item=data_id, partition_key=data_id)
-    except CosmosResourceNotFoundError:
-        logger.warning(f"Data item {data_id} not found for PUT /data/transcript by user {user_id}")
-        return jsonify({"error": "Not Found: No processed data with the given ID"}), 404
-
-    if processed_item.get("therapist_id") != user_id:
-        logger.warning(f"Forbidden attempt by therapist {user_id} to finalize data {data_id} belonging to another therapist.")
-        return jsonify({"error": "Forbidden: This therapist cannot finalize this data"}), 403
-    if processed_item.get("status") != "COMPLETED_PENDING_REVIEW":
-        logger.warning(f"Conflict: Data {data_id} by user {user_id} is not in a reviewable state (status: {processed_item.get('status')}).")
-        return jsonify({"error": "Conflict: This data is not awaiting review"}), 409
-
-    # 2. Perform Sentiment Analysis on the FINAL EDITED patient transcript
-    logger.info(f"Therapist {user_id} submitted final transcript for {data_id}. Running sentiment analysis.")
-    processed_item["final_transcript_edited_payload"] = final_edited_transcript_segments
-    processed_item["status"] = "PENDING_FINAL_SENTIMENT_ANALYSIS" # New status
-    processed_item["pending_review"] = False # No longer pending therapist STT review
-    processed_item["therapist_final_edit_at"] = datetime.utcnow().isoformat()
-    
-    processed_data_container.replace_item(item=processed_item["id"], body=processed_item)
-    logger.info(f"Processed data item {data_id} updated with final transcript, status PENDING_FINAL_SENTIMENT_ANALYSIS.")
-
-
-    final_patient_speech_segments_for_task = [
-        seg.get("text", "") for seg in final_edited_transcript_segments 
-        if seg.get("speaker", "").lower() == "patient" and seg.get("text","").strip()
-    ]
-
     try:
 
-        # 3. Dispatch the new Celery task for sentiment analysis
-        analyze_final_transcript_task.delay(
-            processing_id=data_id,
-            final_edited_patient_speech_segments=final_patient_speech_segments_for_task,
-            therapist_id_for_lookup=user_id # Or processed_item.get("therapist_id")
-        )
-        logger.info(f"Celery task dispatched for final sentiment analysis of {data_id}.")
+        if not current_user or current_user.get("type") != "therapist":
+            logger.warning(f"Forbidden attempt to submit transcript by user {user_id} (not a therapist) for data {data_id}")
+            return jsonify({"error": "Forbidden: Only therapists can submit transcripts"}), 403
 
-        # API Spec (pg. 13) Response for PUT: 200 OK or 204 No Content.
-        # Since we are now doing more async work, 202 Accepted is more appropriate.
-        return jsonify({"message": "Final transcript accepted and queued for sentiment analysis."}), 202
+        raw_json_string_body = request.get_data(as_text=True)
+        try:
+            final_edited_transcript_segments = json.loads(raw_json_string_body) # This is List<SessionTranscriptResponse>
+            if not isinstance(final_edited_transcript_segments, list):
+                raise ValueError("Final transcript must be a list of segments.")
+        except (json.JSONDecodeError, ValueError) as e:
+            logger.warning(f"Invalid JSON for PUT /data/transcript/{data_id} by user {user_id}: {e}", exc_info=True)
+            return jsonify({"error": "Bad Request: Invalid JSON string format in the body"}), 400
+
+        try:
+            # 1. Read the original processed data item
+            # Assuming 'id' (data_id) is the PK for processed_data_container
+            processed_item = session_processing_data_container.read_item(item=data_id, partition_key=data_id)
+        except CosmosResourceNotFoundError:
+            logger.warning(f"Data item {data_id} not found for PUT /data/transcript by user {user_id}")
+            return jsonify({"error": "Not Found: No processed data with the given ID"}), 404
+
+        if processed_item.get("therapist_id") != user_id:
+            logger.warning(f"Forbidden attempt by therapist {user_id} to finalize data {data_id} belonging to another therapist.")
+            return jsonify({"error": "Forbidden: This therapist cannot finalize this data"}), 403
+        if processed_item.get("status") != "COMPLETED_PENDING_REVIEW":
+            logger.warning(f"Conflict: Data {data_id} by user {user_id} is not in a reviewable state (status: {processed_item.get('status')}).")
+            return jsonify({"error": "Conflict: This data is not awaiting review"}), 409
+
+        # 2. Perform Sentiment Analysis on the FINAL EDITED patient transcript
+        
+        logger.info(f"Therapist {user_id} submitted final transcript for {data_id}. Running sentiment analysis.")
+        processed_item["final_transcript_edited_payload"] = final_edited_transcript_segments
+        processed_item["status"] = "PENDING_FINAL_SENTIMENT_ANALYSIS" # New status
+        processed_item["pending_review"] = False # No longer pending therapist STT review
+        processed_item["therapist_final_edit_at"] = datetime.now(timezone.utc)
+        
+        session_processing_data_container.replace_item(item=processed_item["id"], body=processed_item)
+        logger.info(f"Processed data item {data_id} updated with final transcript, status PENDING_FINAL_SENTIMENT_ANALYSIS.")
+
+
+        try:
+            header_item = session_headers_container.read_item(item=data_id, partition_key=processed_item["therapist_id"]) # Use therapist_id as PK
+            header_item["status"] = "PENDING_FINAL_PROCESSING"
+            # If summary was editable and changed, update summary_preview here too
+            # header_item["summary_preview"] = processing_item.get("summary_final_edit", header_item.get("summary_preview"))[:150]
+            header_item["last_updated_at"] = datetime.now(timezone.utc)
+            session_headers_container.replace_item(item=header_item["id"], body=header_item)
+        except Exception as e_h:
+            logger.error(f"Error updating header for {data_id} to PENDING_FINAL_PROCESSING: {e_h}")
+            raise
+
+
+        # 4. Dispatch finalize_session_task (this task now does sentiment and creates final docs)
+        finalize_session_task.delay(processing_id=data_id)
+        
+        return jsonify({"message": "Transcript edits accepted, queued for finalization."}), 202
 
     except Exception as e:
         logger.error(f"Error in PUT /data/transcript/{data_id} (queuing sentiment task) by user {user_id}: {str(e)}", exc_info=True)

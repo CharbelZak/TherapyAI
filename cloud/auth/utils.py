@@ -1,5 +1,4 @@
 # auth/utils.py
-from werkzeug.security import generate_password_hash, check_password_hash
 import secrets
 import string
 import datetime
@@ -16,7 +15,7 @@ def get_token_expiry(hours_valid=1):
     """
     Returns an ISO timestamp 1 hour from now.
     """
-    return (datetime.datetime.utcnow() + datetime.timedelta(hours=hours_valid)).isoformat()
+    return (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=hours_valid)).isoformat()
 
 def hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')

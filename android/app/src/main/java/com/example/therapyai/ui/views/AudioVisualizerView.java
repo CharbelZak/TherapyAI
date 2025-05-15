@@ -1,4 +1,4 @@
-package com.example.therapyai.ui.viewmodels;
+package com.example.therapyai.ui.views;
 
 import android.content.Context;
 import android.graphics.Canvas;
