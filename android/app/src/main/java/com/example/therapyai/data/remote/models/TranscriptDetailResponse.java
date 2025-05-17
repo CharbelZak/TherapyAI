@@ -6,7 +6,7 @@ public class TranscriptDetailResponse {
     private String patientName;
     private String sessionDate; // e.g., "dd-MM-yyyy"
     private String summary;
-    private List<SessionTranscriptResponse> transcript;
+    private List<TranscriptSentenceResponse> transcript;
 
     // Getters and Setters
     public String getPatientName() { return patientName; }
@@ -18,6 +18,6 @@ public class TranscriptDetailResponse {
     public String getSummary() { return summary; }
     public void setSummary(String summary) { this.summary = summary; }
 
-    public List<SessionTranscriptResponse> getTranscript() { return transcript; }
-    public void setTranscript(List<SessionTranscriptResponse> transcript) { this.transcript = transcript; }
+    public List<TranscriptSentenceResponse> getTranscript() { return transcript; }
+    public void setTranscript(List<TranscriptSentenceResponse> transcript) { this.transcript = transcript; }
 }

@@ -16,7 +16,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.therapyai.R;
 import com.example.therapyai.data.local.models.TranscriptItem;
-import com.example.therapyai.data.remote.models.SessionTranscriptResponse;
 
 import java.util.List;
 import java.util.ArrayList;

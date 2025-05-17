@@ -16,35 +16,40 @@ data_bp = Blueprint("data", __name__)
 logger = logging.getLogger(__name__)
 
 # --- get_pending_data route ---
-@data_bp.route("/pending", methods=["GET"]) # Corrected path from API spec pg 11: /data/pending
+@data_bp.route("/pending", methods=["GET"])
 @jwt_required()
 def get_pending_data():
     user_id = get_jwt_identity()
     current_user = get_user_by_id(user_id)
-    if not current_user or current_user.get("type") != "therapist":
+    if not current_user or current_user.get("type", "").upper() != "THERAPIST": # Check type properly
         return jsonify({"error": "Forbidden: Only therapists can access pending data"}), 403
     
-    # Query processed_data where therapist_id matches and status is COMPLETED_PENDING_REVIEW
-    query = "SELECT c.id, c.patient_name, c.session_date, c.summary_initial AS summaryPreview FROM c WHERE c.therapist_id = @tid AND c.status = @status"
+    # Query session_headers_container where therapist_id matches and status is COMPLETED_PENDING_REVIEW
+    query = "SELECT c.id, c.patient_name, c.treatment_date AS session_date, c.summary_preview AS summaryPreview FROM c WHERE c.therapist_id = @tid AND c.status = @status ORDER BY c.last_updated_at DESC"
     params = [
         {"name": "@tid", "value": user_id},
         {"name": "@status", "value": "COMPLETED_PENDING_REVIEW"}
     ]
     try:
-        items = list(session_headers_container.query_items(query=query, parameters=params, enable_cross_partition_query=True)) # Consider PK
+
+        items = list(session_headers_container.query_items(query=query, parameters=params, partition_key=user_id)) # If PK is therapist_id
+        # items = list(session_headers_container.query_items(query=query, parameters=params, enable_cross_partition_query=True)) # If PK is id
+        
         results = []
         for item in items:
-            session_date_raw = item.get("session_date")
-            formatted_date = session_date_raw # Default if no formatting needed or if already DD-MM-YYYY
-            if session_date_raw: # Example formatting if stored as YYYY-MM-DD
+            session_date_raw = item.get("session_date") # This is 'treatment_date' from query
+            formatted_date = session_date_raw 
+            if session_date_raw: 
                 try: formatted_date = datetime.strptime(session_date_raw, "%Y-%m-%d").strftime("%d-%m-%Y")
-                except ValueError: pass # Keep raw if format error
+                except ValueError: 
+                    logger.warning(f"Could not format date '{session_date_raw}' for /pending for item {item.get('id')}")
+                    pass # Keep raw if format error
 
             results.append({
-                "id": item.get("id"), # This is the data_id
+                "id": item.get("id"), 
                 "patientName": item.get("patient_name"),
-                "sessionDate": formatted_date, # API spec format
-                "summaryPreview": item.get("summaryPreview", item.get("summary_initial","N/A"))[:100] # Preview from initial summary
+                "sessionDate": formatted_date, 
+                "summaryPreview": item.get("summaryPreview", "")[:100]
             })
         return jsonify(results), 200
     except Exception as e:
@@ -54,14 +59,13 @@ def get_pending_data():
 # --- get_transcript_detail (for editing) route ---
 @data_bp.route("/transcript/<string:data_id>", methods=["GET"]) # API Spec pg 12: /data/transcript/{dataId}
 @jwt_required()
-def get_transcript_detail_for_editing(data_id): # Renamed for clarity
+def get_transcript_detail_for_editing(data_id):
     user_id = get_jwt_identity()
     current_user = get_user_by_id(user_id)
     if not current_user or current_user.get("type") != "therapist":
         return jsonify({"error": "Forbidden: Only therapists can access this"}), 403
 
     try:
-        # Assuming 'id' (data_id) is the PK for processed_data_container
         item_to_review = session_processing_data_container.read_item(item=data_id, partition_key=data_id)
     except CosmosResourceNotFoundError:
         return jsonify({"error": "Not Found: Transcript data not found"}), 404
@@ -71,7 +75,6 @@ def get_transcript_detail_for_editing(data_id): # Renamed for clarity
     if item_to_review.get("status") != "COMPLETED_PENDING_REVIEW":
         return jsonify({"error": "Conflict: Transcript not in a reviewable state"}), 409
 
-    # API Spec pg 12 TranscriptDetailResponse.java: patientName, sessionDate, summary, transcript (editable)
     response = {
         "patientName": item_to_review.get("patient_name"),
         "sessionDate": item_to_review.get("session_date"), # Consider formatting if needed

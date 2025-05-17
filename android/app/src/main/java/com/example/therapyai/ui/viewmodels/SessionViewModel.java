@@ -13,31 +13,28 @@ import com.example.therapyai.util.Event;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import java.util.Objects;
 
 public class SessionViewModel extends ViewModel {
 
     private static final String TAG = "SessionViewModel";
 
+    // --- Existing LiveData ---
     private final MutableLiveData<CardItem> _selectedCard = new MutableLiveData<>();
-    public LiveData<CardItem> selectedCard = _selectedCard; // Holds type, title, desc
+    public LiveData<CardItem> selectedCard = _selectedCard;
 
     private final MutableLiveData<String> _patientData = new MutableLiveData<>();
     public LiveData<String> patientData = _patientData;
 
-    private final MutableLiveData<String> _rawAudioFilePath = new MutableLiveData<>();
-    public LiveData<String> rawAudioFilePath = _rawAudioFilePath;
+    private final MutableLiveData<String> _encryptedAudioFilePath = new MutableLiveData<>();
+    public LiveData<String> encryptedAudioFilePath = _encryptedAudioFilePath;
 
-    // NOTE: these will be how new sessions store the paths to collected data on the phone
-    // TODO: when adding new data collectors, we will need to make sure it is encrypted.
+
     private final MutableLiveData<String> _vrDataPath = new MutableLiveData<>();
     public LiveData<String> vrDataPath = _vrDataPath;
 
     private final MutableLiveData<String> _physioDataPath = new MutableLiveData<>();
     public LiveData<String> physioDataPath = _physioDataPath;
-
-    // ----------------------------------------------------------------------
 
     private final MutableLiveData<NoteCard> _summaryNote = new MutableLiveData<>();
     public LiveData<NoteCard> summaryNote = _summaryNote;
@@ -63,12 +60,22 @@ public class SessionViewModel extends ViewModel {
     private final MutableLiveData<Event<NavigationCommand>> _navigationCommand = new MutableLiveData<>();
     public LiveData<Event<NavigationCommand>> navigationCommand = _navigationCommand;
 
+    // --- NEW LiveData for Auth and Errors ---
+    public enum AuthReason { START_RECORDING, SUBMIT_SESSION }
 
+    private final MutableLiveData<Event<AuthReason>> _userAuthRequired = new MutableLiveData<>();
+    public LiveData<Event<AuthReason>> userAuthRequired = _userAuthRequired;
+
+    private final MutableLiveData<Event<String>> _errorMessage = new MutableLiveData<>();
+    public LiveData<Event<String>> errorMessage = _errorMessage; // For non-critical errors to show as Toast/Snackbar
+
+    // --- Constructor ---
     public SessionViewModel() {
         _combinedNotes.addSource(_summaryNote, summary -> combineNotes());
         _combinedNotes.addSource(_otherNotes, others -> combineNotes());
     }
 
+    // --- Existing Methods ---
     private void combineNotes() {
         NoteCard summary = _summaryNote.getValue();
         List<NoteCard> others = _otherNotes.getValue();
@@ -82,7 +89,6 @@ public class SessionViewModel extends ViewModel {
         _combinedNotes.setValue(combined);
         Log.d(TAG, "Combined notes updated. Summary: " + (summary != null) + ", Others: " + others.size() + ", Total: " + combined.size());
     }
-
 
     public void setSelectedCard(CardItem card) {
         if (_selectedCard.getValue() == null) {
@@ -98,14 +104,15 @@ public class SessionViewModel extends ViewModel {
         }
     }
 
-    public void setRawAudioFilePath(String path) {
-        if (!Objects.equals(_rawAudioFilePath.getValue(), path)) {
-            _rawAudioFilePath.setValue(path);
-            Log.d(TAG, "Raw audio path set: " + path);
+    // RENAMED setter
+    public void setEncryptedAudioFilePath(String path) {
+        if (!Objects.equals(_encryptedAudioFilePath.getValue(), path)) {
+            _encryptedAudioFilePath.setValue(path);
+            Log.d(TAG, "Encrypted audio path set: " + path);
         }
     }
 
-    // Note: this and more functions for other sessions
+
     public void setVrDataPath(String path) {
         if (!Objects.equals(_vrDataPath.getValue(), path)) {
             _vrDataPath.setValue(path);
@@ -119,18 +126,17 @@ public class SessionViewModel extends ViewModel {
         }
     }
 
-    // --------------------------------------------
-
-
     public void updateSummary(String content) {
         if (content == null || content.trim().isEmpty()) {
             Log.w(TAG, "Attempted to update summary with empty content.");
+            // Keep existing summary but clear content if it was not already empty
             NoteCard currentSummary = _summaryNote.getValue();
-            if (currentSummary != null) {
-                if (!currentSummary.getContent().isEmpty()) {
-                    currentSummary.setContent("");
-                    _summaryNote.setValue(currentSummary);
-                }
+            if (currentSummary != null && !currentSummary.getContent().isEmpty()) {
+                currentSummary.setContent(""); // Clear content
+                _summaryNote.setValue(currentSummary); // Trigger observer
+            } else if (currentSummary == null) {
+                // If no summary note exists, create an empty one to reflect the state
+                _summaryNote.setValue(new NoteCard("Summary", "", "", -1));
             }
             _isSummaryReady.setValue(false);
             return;
@@ -188,46 +194,50 @@ public class SessionViewModel extends ViewModel {
 
     private int findNoteIndex(List<NoteCard> notes, NoteCard target) {
         for (int i = 0; i < notes.size(); i++) {
+            // Compare by a unique identifier if available, or combination of title and index
             if (notes.get(i).getIndex() == target.getIndex() && Objects.equals(notes.get(i).getTitle(), target.getTitle())) {
                 return i;
             }
         }
         return -1;
     }
-
     private int getNextGenericNoteIndex(List<NoteCard> notes) {
         int maxIndex = -1;
         for (NoteCard note : notes) {
-            if (!"Summary".equals(note.getTitle())) {
+            if (!"Summary".equals(note.getTitle())) { // Ensure we are only looking at 'other' notes
                 maxIndex = Math.max(maxIndex, note.getIndex());
             }
         }
         return maxIndex + 1;
     }
 
-    public CardItem getSelectedCard() {
+
+    public CardItem getSelectedCardValue() { // Renamed for clarity
         return _selectedCard.getValue();
     }
 
     public void requestSubmit() {
-        if (Boolean.FALSE.equals(_isSummaryReady.getValue())) {
-            Log.e(TAG, "Submit requested but summary not ready.");
-            // TODO: Post an error event
+        if (Boolean.FALSE.equals(_isSummaryReady.getValue()) || _summaryNote.getValue() == null || _summaryNote.getValue().getContent().trim().isEmpty()) {
+            Log.e(TAG, "Submit requested but summary not ready or empty.");
+            _errorMessage.setValue(new Event<>("Summary cannot be empty. Please add a summary before submitting."));
+            setLoading(false); // Ensure loading is false if validation fails
             return;
         }
         Log.d(TAG, "Submit session requested.");
-        _isLoading.setValue(true);
+        _isLoading.setValue(true); // Set loading true before triggering submit
         _triggerSubmit.setValue(new Event<>(Unit.INSTANCE));
     }
 
     public void requestDelete() {
         Log.d(TAG, "Delete session requested.");
+        _isLoading.setValue(true); // Set loading true before triggering delete
         _triggerDelete.setValue(new Event<>(Unit.INSTANCE));
     }
 
     public void setLoading(boolean loading) {
-        if (_isLoading.getValue() != loading) {
+        if (!Objects.equals(_isLoading.getValue(), loading)) {
             _isLoading.setValue(loading);
+            Log.d(TAG, "isLoading set to: " + loading);
         }
     }
 
@@ -238,7 +248,21 @@ public class SessionViewModel extends ViewModel {
         _navigationCommand.setValue(new Event<>(NavigationCommand.Back.INSTANCE));
     }
 
+    // --- NEW Methods for Auth and Error ---
+    public void requestUserAuthentication(AuthReason reason) {
+        Log.d(TAG, "User authentication requested for: " + reason);
+        setLoading(false); // Stop any current loading indicators
+        _userAuthRequired.setValue(new Event<>(reason));
+    }
 
+    public void postErrorMessage(String message) {
+        Log.e(TAG, "Error message posted: " + message);
+        setLoading(false); // Stop loading indicators on error
+        _errorMessage.setValue(new Event<>(message));
+    }
+
+
+    // --- Static Inner Classes (Unit, NavigationCommand) ---
     public static class Unit {
         public static final Unit INSTANCE = new Unit();
         private Unit() {}

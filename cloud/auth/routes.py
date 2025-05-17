@@ -128,10 +128,10 @@ if app_config.FEATURE_ENABLE_PASSWORD_RESET:
         current_app.logger.info(f"Password reset token generated for {email}: {reset_token_value}")
         return jsonify({"success": True, "message": "If this email exists, a reset link has been sent."}), 200
 
-    @auth_bp.route("/reset-password", methods=["POST"]) 
+    @auth_bp.route("/change-password", methods=["POST"]) 
     def reset_password_with_token():
         data = request.get_json()
-        token_from_client = data.get("token") # API Spec for reset implies 'token'
+        token_from_client = data.get("tokenSec")
         new_password = data.get("newPassword", data.get("new_password")) # Accommodate variations
 
         if not token_from_client or not new_password:

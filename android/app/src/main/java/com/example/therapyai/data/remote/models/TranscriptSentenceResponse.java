@@ -1,6 +1,6 @@
 package com.example.therapyai.data.remote.models;
 
-public class SessionTranscriptResponse {
+public class TranscriptSentenceResponse {
     private String speaker; // "Patient" or "Therapist"
     private String text;
     private String timestamp;

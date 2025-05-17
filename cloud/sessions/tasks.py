@@ -5,379 +5,611 @@ import time
 import json
 from datetime import datetime, timedelta, timezone
 import uuid
-from urllib.parse import urlparse
 import logging
+from io import BytesIO
 
-
-from celery import shared_task # Use shared_task or import 'celery' from celery_app.py
-# from celery_app import celery # Alternative if you prefer explicit app instance
-
+from celery import shared_task
 from azure.storage.blob import BlobServiceClient
 from azure.cognitiveservices.speech import (
-    SpeechConfig, AudioConfig, ServicePropertyChannel, OutputFormat
+    SpeechConfig, AudioConfig, ServicePropertyChannel, OutputFormat, ResultReason, CancellationReason,
+    SpeechRecognitionEventArgs, SessionEventArgs, SpeechRecognitionCanceledEventArgs
 )
-from azure.cognitiveservices.speech.transcription import ConversationTranscriber
 import azure.cognitiveservices.speech as speechsdk
-from pydub import AudioSegment
+from pydub import AudioSegment 
+
+from azure.core.exceptions import ResourceNotFoundError as AzureBlobResourceNotFoundError
+
 
 from database.cosmos import ( 
     session_processing_data_container, 
     session_headers_container, 
     session_details_container,
-    devices_container, get_user_by_id, 
+    devices_container, 
     users_container 
 )
+from azure.cosmos import exceptions as cosmos_exceptions
 
-from sessions.utils import analyze_sentiment, create_sentiment_chart
+
+from sessions.utils import analyze_sentiment
 from notifications.fcm import send_fcm_notification
 import config 
 
 logger = logging.getLogger(__name__)
 
-def format_timestamp_from_ticks(ticks: int) -> str:
-    """Converts 100-nanosecond ticks to HH:MM:SS.mmm string."""
+def format_timestamp_from_ticks(ticks: int) -> str: # Keep this helper
     if ticks is None: return "0:00:00.000"
-    seconds = ticks / 10_000_000.0
-    return str(timedelta(seconds=round(seconds, 3)))
+    seconds_float = ticks / 10_000_000.0
+    td = timedelta(seconds=seconds_float)
+    total_seconds_int = int(td.total_seconds())
+    hours = total_seconds_int // 3600
+    minutes = (total_seconds_int % 3600) // 60
+    secs = total_seconds_int % 60
+    milliseconds = td.microseconds // 1000
+    return f"{hours:01}:{minutes:02}:{secs:02}.{milliseconds:03}"
 
-
-def get_speech_service_config():
+def get_speech_service_config_for_task(): # Keep this helper
     speech_cfg = SpeechConfig(subscription=config.SPEECH_KEY, region=config.SPEECH_REGION)
     speech_cfg.speech_recognition_language = config.SPEECH_RECOGNITION_LANGUAGE
-
-    # Request detailed output format for word-level timestamps
     speech_cfg.output_format = OutputFormat.Detailed
     speech_cfg.request_word_level_timestamps()
-
-    if config.SPEECH_DIARIZATION_ENABLED:
-        speech_cfg.set_service_property(name="speechServiceConnection.diarizationEnabled", value="True", channel=ServicePropertyChannel.UriQueryParameter)
-        speech_cfg.set_service_property(name="speechServiceConnection.audioChannelCount", value=config.SPEECH_AUDIO_CHANNEL_COUNT, channel=ServicePropertyChannel.UriQueryParameter)
-        speech_cfg.set_service_property(name="speechServiceConnection.enableSeparateRecognitionPerChannel", value="True" if config.SPEECH_SEPARATE_RECOGNITION_PER_CHANNEL else "False", channel=ServicePropertyChannel.UriQueryParameter)
     return speech_cfg
 
 
-# @celery.task(bind=True, max_retries=3, default_retry_delay=60)
-@shared_task(bind=True, max_retries=3, default_retry_delay=60 * 2, acks_late=True)
+@shared_task(bind=True, max_retries=3, default_retry_delay=120, acks_late=True, time_limit=1200)
 def process_audio_stt_task(self, processing_id: str):
     logger.info(f"[STT TASK {self.request.id}] Starting for Processing ID: {processing_id}")
-    temp_wav_path = None
-    temp_download_path = None
+    downloaded_raw_audio_path = None
+    converted_wav_path = None   
 
     try:
+        # Read processing_item using processing_id as item ID and partition key
         processing_item = session_processing_data_container.read_item(item=processing_id, partition_key=processing_id)
-        therapist_id_for_header_pk = processing_item["therapist_id"]
+        
+        # Get therapist_id for header's partition key
+        therapist_id_for_header_pk = processing_item.get("therapist_id")
+        if not therapist_id_for_header_pk:
+            logger.error(f"[STT TASK {self.request.id}] Therapist ID missing in processing_item for {processing_id}. Cannot update header.")
+            raise ValueError(f"Therapist ID missing for processing_id {processing_id}")
 
+        # Update status in processing_item
         processing_item["status"] = "PROCESSING_STT"
+        processing_item["task_stt_id"] = self.request.id # Store Celery task ID
         session_processing_data_container.replace_item(item=processing_item["id"], body=processing_item)
         
+        # Update status in header_item
         try:
             header_item = session_headers_container.read_item(item=processing_id, partition_key=therapist_id_for_header_pk)
             header_item["status"] = "PROCESSING_STT"
-            header_item["last_updated_at"] = datetime.now(timezone.utc).isoformat() # Use timezone.utc
-            session_headers_container.replace_item(item=header_item["id"], body=header_item)
-        except Exception as e_h:
-            logger.error(f"Error updating header for {processing_id} during STT start: {e_h}", exc_info=True)
-            # Continue with STT processing even if header update fails initially
-
-        # 1. Download audio & Convert
-        logger.info(f"[STT TASK {self.request.id}] Downloading audio for {processing_id}")
-        blob_service_client_task = BlobServiceClient.from_connection_string(config.AZURE_STORAGE_CONNECTION_STRING)
-        # Use stored blob container and name from processing_item if available and preferred
-        blob_container = processing_item.get("blob_container_name", config.AUDIO_UPLOAD_BLOB_CONTAINER_NAME)
-        blob_name = processing_item.get("blob_name")
-        if not blob_name: # Fallback to parsing URL if blob_name not stored
-            parsed_url = urlparse(processing_item.get("blob_storage_path",""))
-            path_segments = parsed_url.path.strip('/').split('/')
-            if len(path_segments) > 1: blob_name = "/".join(path_segments[1:])
-            else: raise ValueError("Could not determine blob name from processing item.")
-
-        blob_client = blob_service_client_task.get_blob_client(container=blob_container, blob=blob_name)
-        with tempfile.NamedTemporaryFile(suffix=".download", delete=False) as tmp_dl_file:
-            temp_download_path = tmp_dl_file.name
-            download_stream = blob_client.download_blob()
-            tmp_dl_file.write(download_stream.readall())
-
-        temp_wav_path = temp_download_path + ".wav"
-        audio_segment = AudioSegment.from_file(temp_download_path)
-        audio_segment = audio_segment.set_channels(int(config.SPEECH_AUDIO_CHANNEL_COUNT)).set_frame_rate(16000).set_sample_width(2)
-        audio_segment.export(temp_wav_path, format="wav")
-        logger.info(f"[STT TASK {self.request.id}] Audio converted to WAV: {temp_wav_path}")
-
-        # 2. Perform Speech-to-Text and Diarization
-        logger.info(f"[STT TASK {self.request.id}] Starting STT and Diarization service call.")
-        speech_sdk_config = get_speech_service_config()
-        audio_input_config = AudioConfig(filename=temp_wav_path)
-        transcriber = ConversationTranscriber(speech_config=speech_sdk_config, audio_config=audio_input_config)
-
-        all_recognized_speech_results = [] # Store full result objects
-        stt_done = False
-
-        def transcribed_handler(evt: speechsdk.SpeechRecognitionEventArgs):
-            logger.debug(f"[STT CB] Reason: {evt.result.reason}, Text: {evt.result.text}, SpeakerId: {evt.result.speaker_id if hasattr(evt.result, 'speaker_id') else 'N/A'}")
-            if evt.result.reason == speechsdk.ResultReason.RecognizedSpeech:
-                all_recognized_speech_results.append(evt.result) # Store the whole result object
-
-        def session_stopped_handler(evt: speechsdk.SessionEventArgs): nonlocal stt_done; logger.info(f"[STT CB {self.request.id}] Session stopped."); stt_done = True
-        def canceled_handler(evt: speechsdk.SpeechRecognitionCanceledEventArgs):
-            nonlocal stt_done; logger.warning(f"[STT CB {self.request.id} CANCELED] Reason={evt.reason}")
-            if evt.reason == speechsdk.CancellationReason.Error: logger.error(f"[STT CB {self.request.id} CANCELED ErrorDetails]={evt.error_details}")
-            stt_done = True
-        
-        transcriber.transcribed.connect(transcribed_handler)
-        transcriber.session_stopped.connect(session_stopped_handler)
-        transcriber.canceled.connect(canceled_handler)
-
-        transcriber.start_transcribing_async().get()
-        logger.info(f"[STT TASK {self.request.id}] Transcription started, waiting for completion...")
-        while not stt_done: time.sleep(0.5)
-        transcriber.stop_transcribing_async().get() # Ensure it's awaited
-        logger.info(f"[STT TASK {self.request.id}] STT and Diarization service call completed. Received {len(all_recognized_speech_results)} recognized segments.")
-
-        # Process results to get sentence-level timings
-        api_transcript_for_db = []
-        current_speaker_id_raw = None
-        current_speaker_role = "AI_NOTE"
-        sentence_buffer = []
-        sentence_start_ticks = None
-        
-        speaker_map_internal = {} # Heuristic for speaker mapping
-        # Populate speaker_map_internal (same heuristic as before)
-        raw_speaker_ids_from_results = []
-        for res in all_recognized_speech_results:
-            json_result_str = res.properties.get(speechsdk.PropertyId.SpeechServiceResponse_JsonResult)
-            if json_result_str:
-                detailed_result = json.loads(json_result_str)
-                if detailed_result.get("RecognitionStatus") == "Success" and res.speaker_id:
-                    raw_speaker_ids_from_results.append(res.speaker_id)
-        
-        distinct_raw_speakers = sorted(list(set(raw_speaker_ids_from_results)))
-        if len(distinct_raw_speakers) >= 2:
-            speaker_map_internal[distinct_raw_speakers[0]] = "Therapist"
-            speaker_map_internal[distinct_raw_speakers[1]] = "Patient"
-        elif len(distinct_raw_speakers) == 1:
-            speaker_map_internal[distinct_raw_speakers[0]] = "Patient"
-
-        # Iterate through all words from all recognized segments
-        full_therapist_speech_parts = []
-        full_patient_speech_parts = []
-
-        for res_idx, result_obj in enumerate(all_recognized_speech_results):
-            json_result_str = result_obj.properties.get(speechsdk.PropertyId.SpeechServiceResponse_JsonResult)
-            if not json_result_str: continue
-
-            detailed_result = json.loads(json_result_str)
-            if detailed_result.get("RecognitionStatus") != "Success": continue
-            
-            speaker_id_raw = result_obj.speaker_id if hasattr(result_obj, 'speaker_id') else "UnknownSpeaker"
-            assigned_role = speaker_map_internal.get(speaker_id_raw, "AI_NOTE")
-
-            if assigned_role == "Therapist":
-                full_therapist_speech_parts.append(detailed_result.get("DisplayText", ""))
-            elif assigned_role == "Patient":
-                full_patient_speech_parts.append(detailed_result.get("DisplayText", ""))
-
-            words = detailed_result.get("NBest", [{}])[0].get("Words", [])
-            if not words: continue
-
-            for word_info in words:
-                word_text = word_info.get("Word")
-                word_offset_ticks = word_info.get("Offset")
-                # word_duration_ticks = word_info.get("Duration")
-
-                if sentence_start_ticks is None:
-                    sentence_start_ticks = word_offset_ticks
-                sentence_buffer.append(word_text)
-
-                # Simple sentence ending detection (can be improved with NLTK sent_tokenize on larger text blocks)
-                if word_text.endswith(('.', '?', '!')):
-                    api_transcript_for_db.append({
-                        "speaker": assigned_role,
-                        "text": " ".join(sentence_buffer),
-                        "timestamp": format_timestamp_from_ticks(sentence_start_ticks) # Start time of the sentence
-                    })
-                    sentence_buffer = []
-                    sentence_start_ticks = None
-            
-            # If there's a remaining buffer for this speaker segment (e.g., no punctuation at end)
-            # and it's the last segment or speaker changes, flush it.
-            is_last_segment = (res_idx == len(all_recognized_speech_results) - 1)
-            next_speaker_id_raw = None
-            if not is_last_segment:
-                 next_result_obj = all_recognized_speech_results[res_idx+1]
-                 next_speaker_id_raw = next_result_obj.speaker_id if hasattr(next_result_obj, 'speaker_id') else "UnknownSpeaker"
-
-            if sentence_buffer and (is_last_segment or speaker_id_raw != next_speaker_id_raw):
-                api_transcript_for_db.append({
-                    "speaker": assigned_role,
-                    "text": " ".join(sentence_buffer),
-                    "timestamp": format_timestamp_from_ticks(sentence_start_ticks)
-                })
-                sentence_buffer = []
-                sentence_start_ticks = None
-        
-        # Ensure any final utterances are captured if the loop finished with a buffer
-        if sentence_buffer and sentence_start_ticks is not None:
-             # Determine speaker for this last bit if possible (might be tricky without next segment)
-             # For simplicity, using the last known assigned_role.
-            api_transcript_for_db.append({
-                "speaker": assigned_role if 'assigned_role' in locals() else "AI_NOTE", # Get last assigned role
-                "text": " ".join(sentence_buffer),
-                "timestamp": format_timestamp_from_ticks(sentence_start_ticks)
-            })
-
-        therapist_speech_text = " ".join(full_therapist_speech_parts).strip()
-        patient_speech_text = " ".join(full_patient_speech_parts).strip()
-
-        # 3. Update session_processing_data_container item
-        logger.info(f"[STT TASK {self.request.id}] Updating database with processed transcript for {processing_id}")
-        processing_item["transcript_processed"] = api_transcript_for_db # Now with sentence-level timestamps
-        processing_item["therapist_speech_stt"] = therapist_speech_text
-        processing_item["patient_speech_stt"] = patient_speech_text
-        processing_item["status"] = "COMPLETED_PENDING_REVIEW"
-        processing_item["stt_processed_at"] = datetime.now(timezone.utc).isoformat()
-        session_processing_data_container.replace_item(item=processing_item["id"], body=processing_item)
-
-        # 4. Update session_headers_container item
-        try:
-            header_item_final = session_headers_container.read_item(item=processing_id, partition_key=therapist_id_for_header_pk)
-            header_item_final["status"] = "COMPLETED_PENDING_REVIEW"
-            header_item_final["last_updated_at"] = datetime.now(timezone.utc).isoformat()
-            session_headers_container.replace_item(item=header_item_final["id"], body=header_item_final)
-        except Exception as e_h_final:
-            logger.error(f"Error updating header to PENDING_REVIEW for {processing_id}: {e_h_final}", exc_info=True)
-            # Non-fatal for the main task flow if header update fails
-
-        # 5. Send FCM Notification
-        logger.info(f"[STT TASK {self.request.id}] Sending FCM to therapist {processing_item['therapist_id']}")
-        fcm_payload_data = {
-            "notification_type": "SESSION_READY", "title": "Session Ready for Review",
-            "body": f"The transcript for your session with {processing_item.get('patient_name', 'patient')} is ready.", 
-            "dataId": processing_id
-        }
-        device_query_fcm = "SELECT * FROM c WHERE c.user_id = @uid"
-        device_params_fcm = [{"name": "@uid", "value": processing_item["therapist_id"]}]
-        therapist_devices_fcm = list(devices_container.query_items(query=device_query_fcm, parameters=device_params_fcm, enable_cross_partition_query=True))
-        for device in therapist_devices_fcm:
-            token = device.get("token")
-            if token: send_fcm_notification(token, fcm_payload_data)
-        logger.info(f"[STT TASK {self.request.id}] FCM notification process completed for {processing_id}")
-        
-        return {"status": "SUCCESS", "processing_id": processing_id, "message": "STT complete with sentence timings, ready for review."}
-
-    except Exception as e:
-        logger.error(f"[STT TASK {self.request.id} ERROR] Main processing failed for {processing_id}: {e}", exc_info=True)
-        try:
-            item_err = session_processing_data_container.read_item(item=processing_id, partition_key=processing_id)
-            item_err["status"] = "FAILED_STT_PROCESSING"
-            item_err["error_message"] = str(e)
-            session_processing_data_container.replace_item(item=item_err["id"], body=item_err)
-        except Exception as db_e_final:
-            logger.error(f"[STT TASK {self.request.id} DB ERROR] Could not update FAILED status for {processing_id}: {db_e_final}", exc_info=True)
-        raise # Re-raise to mark Celery task as FAILED
-    finally:
-        if temp_download_path and os.path.exists(temp_download_path): os.remove(temp_download_path)
-        if temp_wav_path and os.path.exists(temp_wav_path): os.remove(temp_wav_path)
-        logger.info(f"[STT TASK {self.request.id}] Cleanup complete for {processing_id}.")
-
-        
-@shared_task(bind=True, max_retries=3, default_retry_delay=60)
-def finalize_session_task(self, processing_id: str):
-    logger.info(f"[CELERY SENTIMENT TASK {self.request.id}] Starting for Processing ID: {processing_id}")
-    try:
-        try:
-            processing_item = session_processing_data_container.read_item(item=processing_id, partition_key=processing_id)
-        
-            # Get the edited transcript and other necessary data
-            final_edited_transcript_segments = processing_item.get("final_transcript_edited_payload", [])
-            patient_speech_segments_for_sentiment = [
-                seg.get("text","") for seg in final_edited_transcript_segments if seg.get("speaker","").lower()=="patient" and seg.get("text","").strip()
-            ]
-        except Exception as e:
-            logger.error(f"[CELERY SENTIMENT TASK {self.request.id} ERROR] Failed to read processing item {processing_id}: {e}", exc_info=True)
-            raise
-
-        try:
-            # 1. Perform Sentiment Analysis (logic moved from data/routes.py)
-            final_analyzed_sentiment_scores = []
-            final_sentiment_chart_b64 = ""
-            final_overall_positive, final_overall_neutral, final_overall_negative = 0.0, 0.0, 0.0
-
-            if patient_speech_segments_for_sentiment:
-                logger.info(f"[CELERY SENTIMENT TASK {self.request.id}] Analyzing {len(patient_speech_segments_for_sentiment)} patient speech segments.")
-                raw_sdk_sentiment_scores = analyze_sentiment(patient_speech_segments_for_sentiment) # From sessions.utils
-                for i, text_segment in enumerate(patient_speech_segments_for_sentiment):
-                    if i < len(raw_sdk_sentiment_scores):
-                        sdk_score = raw_sdk_sentiment_scores[i]
-                        final_analyzed_sentiment_scores.append({
-                            "sentence": text_segment,
-                            "positive": round(sdk_score.positive, 3),
-                            "neutral": round(sdk_score.neutral, 3),
-                            "negative": round(sdk_score.negative, 3)
-                        })
-                if final_analyzed_sentiment_scores:
-                    final_sentiment_chart_b64 = create_sentiment_chart(
-                        [s['sentence'] for s in final_analyzed_sentiment_scores], raw_sdk_sentiment_scores
-                    )
-                    final_overall_positive = round(sum(s['positive'] for s in final_analyzed_sentiment_scores) / len(final_analyzed_sentiment_scores), 3)
-                    final_overall_neutral = round(sum(s['neutral'] for s in final_analyzed_sentiment_scores) / len(final_analyzed_sentiment_scores), 3)
-                    final_overall_negative = round(sum(s['negative'] for s in final_analyzed_sentiment_scores) / len(final_analyzed_sentiment_scores), 3)
-            logger.info(f"[CELERY SENTIMENT TASK {self.request.id}] Sentiment analysis complete. Overall Positive: {final_overall_positive}")
-
-            # 2. Read the corresponding processed_item to get other details
-            #             
-            final_details_doc = {
-                "id": processing_id, # PK, same as session_id
-                "sessionId": processing_id,
-                "treatment_date": processing_item.get("session_date"),
-                "full_final_therapist_speech": " ".join([s.get("text","") for s in final_edited_transcript_segments if s.get("speaker","").lower()=="therapist"]),
-                "full_final_patient_speech": " ".join(patient_speech_segments_for_sentiment),
-                "final_edited_transcript_segments": final_edited_transcript_segments,
-                "detailed_summary_final": processing_item.get("summary_final_edit", processing_item.get("summary_initial")),
-                "detailed_timed_notes_final": processing_item.get("timedNotes_final_edit", processing_item.get("timedNotes_initial")),
-                "detailed_general_notes_final": processing_item.get("generalNotes_final_edit", processing_item.get("generalNotes_initial")),
-                "final_sentiment_scores_per_segment": final_analyzed_sentiment_scores,
-                "overall_positive_final": final_overall_positive, # Calculated sentiment
-                "overall_neutral_final": final_overall_neutral,
-                "overall_negative_final": final_overall_negative,
-                "final_sentiment_chart_base64": final_sentiment_chart_b64,
-                "finalized_at_timestamp": datetime.now(timezone.utc).isoformat()
-            }
-            # Assuming session_details_container is imported from database.cosmos
-            session_details_container.upsert_item(body=final_details_doc)
-            logger.info(f"[FINALIZE TASK {self.request.id}] Final session details stored for {processing_id}")
-        except Exception as e:
-            logger.error(f"[CELERY SENTIMENT TASK {self.request.id} ERROR] Final sentiment analysis failed for {processing_id}: {e}", exc_info=True)
-            raise
-
-        try:
-            # 3. Update the session_headers_container item
-            header_item = session_headers_container.read_item(item=processing_id, partition_key=processing_item["therapist_id"]) # Assuming PK for header
-            header_item["status"] = "FINALIZED"
-            header_item["overall_sentiment_positive"] = final_overall_positive
-            header_item["overall_sentiment_neutral"] = final_overall_neutral
-            header_item["overall_sentiment_negative"] = final_overall_negative
-            header_item["summary_preview"] = final_details_doc["detailed_summary_final"][:150] # Update preview if summary changed
             header_item["last_updated_at"] = datetime.now(timezone.utc).isoformat()
-            header_item["finalized_session_details_id"] = processing_id # Link to details
             session_headers_container.replace_item(item=header_item["id"], body=header_item)
-            logger.info(f"[FINALIZE TASK {self.request.id}] Session header updated to FINALIZED for {processing_id}")
+        except cosmos_exceptions.CosmosResourceNotFoundError:
+            logger.error(f"[STT TASK {self.request.id}] Header item {processing_id} with PK {therapist_id_for_header_pk} not found for STT start update.")
+            # Decide if this is critical. For now, log and continue.
+        except Exception as e_h_start:
+            logger.warning(f"[STT TASK {self.request.id}] Error updating header for {processing_id} at STT start: {e_h_start}", exc_info=True)
 
-            # 4. Update/Delete item in session_processing_data_container
-            session_processing_data_container.delete_item(item=processing_id, partition_key=processing_id)
-            logger.info(f"[FINALIZE TASK {self.request.id}] Processing item {processing_id} archived.")
+        # 1. Download Raw Audio from Blob (decrypted audio from client)
+        logger.info(f"[STT TASK {self.request.id}] Downloading raw audio from blob: {processing_item['blob_name']}")
+        blob_service_client_task = BlobServiceClient.from_connection_string(config.AZURE_STORAGE_CONNECTION_STRING)
+        blob_client = blob_service_client_task.get_blob_client(
+            container=processing_item["blob_container_name"], 
+            blob=processing_item["blob_name"]
+        )
+        
+        try:
+            raw_audio_blob_bytes = blob_client.download_blob().readall()
+        except AzureBlobResourceNotFoundError:
+            logger.error(f"[STT TASK {self.request.id}] Blob not found: {processing_item['blob_name']} in container {processing_item['blob_container_name']}")
+            raise # Re-raise to fail the task
+        
+        logger.info(f"[STT TASK {self.request.id}] Raw audio downloaded. Size: {len(raw_audio_blob_bytes)} bytes.")
 
-        except Exception as e_h:
-            logger.error(f"Error updating FINALIZED header for {processing_id}: {e_h}")
-            raise
+        # 2. Convert raw audio to WAV
+        original_filename = processing_item.get("original_filename", "audio.dat")
+        file_ext = os.path.splitext(original_filename)[1].lower().replace(".", "") or "m4a" # Default to m4a if no ext
 
+        # Create temp files correctly within a 'with' block for automatic cleanup on exit/error
+        with tempfile.NamedTemporaryFile(suffix=f".{file_ext}", delete=False) as tmp_raw_file_obj, \
+             tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp_wav_file_obj:
+            downloaded_raw_audio_path = tmp_raw_file_obj.name
+            converted_wav_path = tmp_wav_file_obj.name
+        
+        try:
+            with open(downloaded_raw_audio_path, 'wb') as f_raw:
+                f_raw.write(raw_audio_blob_bytes)
+            
+            logger.info(f"[STT TASK {self.request.id}] Attempting to convert '{downloaded_raw_audio_path}' (ext: {file_ext}) to WAV '{converted_wav_path}'.")
+            audio_segment = AudioSegment.from_file(downloaded_raw_audio_path) # pydub infers format
+            
+            target_channels = int(config.SPEECH_AUDIO_CHANNEL_COUNT)
+            audio_segment = audio_segment.set_frame_rate(16000).set_sample_width(2)
+            if audio_segment.channels != target_channels:
+                audio_segment = audio_segment.set_channels(target_channels)
+            
+            audio_segment.export(converted_wav_path, format="wav")
+            logger.info(f"[STT TASK {self.request.id}] Audio converted to WAV: {converted_wav_path}, Channels: {target_channels}, Duration: {len(audio_segment)/1000.0}s")
+        except Exception as conversion_err:
+            logger.error(f"[STT TASK {self.request.id}] Error converting audio to WAV: {conversion_err}", exc_info=True)
+            raise # Re-raise to fail the task and trigger retry/error handling
+
+        # 3. Perform Speech-to-Text
+        
+        logger.info(f"[STT TASK {self.request.id}] Starting STT with ConversationTranscriber using {converted_wav_path}.")
+        speech_sdk_config_for_task = get_speech_service_config_for_task()
+        audio_input_config = AudioConfig(filename=converted_wav_path)
+        
+        transcriber = speechsdk.transcription.ConversationTranscriber(speech_config=speech_sdk_config_for_task, audio_config=audio_input_config)
+
+        stt_results_list = [] 
+        stt_completed_event = speechsdk.common.EventSignal()
+        stt_cancellation_details = None # Variable to store cancellation details
+
+        def recognized_cb(evt: SpeechRecognitionEventArgs):
+            if evt.result.reason == ResultReason.RecognizedSpeech:
+                json_result_str = evt.result.properties.get(speechsdk.PropertyId.SpeechServiceResponse_JsonResult)
+                try:
+                    json_result = json.loads(json_result_str)
+                    stt_results_list.append({
+                        "speaker_id": evt.result.speaker_id if hasattr(evt.result, 'speaker_id') else "Unknown", # speaker_id for ConversationTranscriber
+                        "text": json_result.get("DisplayText", evt.result.text), 
+                        "offset_ticks": json_result.get("OffsetInTicks"), # Offset from WordLevel timing
+                        "duration_ticks": json_result.get("DurationInTicks"), # Duration from WordLevel timing
+                    })
+                except json.JSONDecodeError:
+                     logger.error(f"[STT CB] JSONDecodeError for: {json_result_str}")
+                     stt_results_list.append({ # Fallback if JSON parsing fails
+                        "speaker_id": evt.result.speaker_id if hasattr(evt.result, 'speaker_id') else "Unknown",
+                        "text": evt.result.text, "offset_ticks": None, "duration_ticks": None,
+                    })
+            elif evt.result.reason == ResultReason.NoMatch:
+                logger.debug(f"[STT CB] NoMatch for input.")
+
+        def session_stopped_cb(evt: SessionEventArgs): 
+            logger.info(f"[STT CB] Session stopped. SessionId: {evt.session_id}")
+            stt_completed_event.signal()
+
+        def canceled_cb(evt: SpeechRecognitionCanceledEventArgs):
+            nonlocal stt_cancellation_details # Ensure this variable is from the outer scope
+            logger.warning(f"[STT CB CANCELED] Reason={evt.reason}, SessionId: {evt.session_id}")
+            if evt.reason == CancellationReason.Error:
+                stt_cancellation_details = f"STT Error ({evt.error_code}): {evt.error_details}"
+                logger.error(f"[STT CB CANCELED] ErrorDetails: {evt.error_details}")
+            stt_completed_event.signal()
+
+        transcriber.transcribed.connect(recognized_cb)
+        transcriber.session_stopped.connect(session_stopped_cb)
+        transcriber.canceled.connect(canceled_cb)
+
+        transcriber.start_transcribing_async().get() # Wait for start
+        logger.info(f"[STT TASK {self.request.id}] Transcription session started, waiting for completion signal...")
+        
+        if not stt_completed_event.wait_for_signaled(timeout_seconds=config.SPEECH_STT_TIMEOUT_SECONDS or 600): # Use config or default
+            logger.warning(f"[STT TASK {self.request.id}] STT process timed out for {processing_id}. Attempting to stop.")
+            transcriber.stop_transcribing_async().get() # Wait for stop
+            raise TimeoutError(f"STT process timed out for {processing_id}.")
+        
+        transcriber.stop_transcribing_async().get() # Ensure it's stopped if signaled normally
+        logger.info(f"[STT TASK {self.request.id}] Transcription session stopped for {processing_id}.")
+        
+        if stt_cancellation_details: 
+            logger.error(f"[STT TASK {self.request.id}] STT failed due to cancellation: {stt_cancellation_details} for {processing_id}")
+            raise Exception(stt_cancellation_details)
+        
+        if not stt_results_list:
+             logger.warning(f"[STT TASK {self.request.id}] STT completed but produced no transcript segments for {processing_id}. Check audio quality or speech content.")
+             # Potentially raise an error or handle as an empty transcript
+
+        logger.info(f"[STT TASK {self.request.id}] STT completed. Received {len(stt_results_list)} segments for {processing_id}.")
+
+        # Process STT results (speaker mapping, api_transcript_for_db, etc.)
+        speaker_role_map = {}
+        distinct_speaker_ids = sorted(list(set(res["speaker_id"] for res in stt_results_list if res["speaker_id"] and res["speaker_id"] != "Unknown")))
+        
+        # More robust speaker mapping might be needed. This is a simple heuristic.
+        if len(distinct_speaker_ids) > 0: speaker_role_map[distinct_speaker_ids[0]] = "Therapist" # Or speaker1
+        if len(distinct_speaker_ids) > 1: speaker_role_map[distinct_speaker_ids[1]] = "Patient"   # Or speaker2
+        # Any other speaker_ids will default to "Unknown" or their original ID if not mapped.
+
+        api_transcript_for_db = []
+        full_therapist_speech_list = []
+        full_patient_speech_list = []
+        for res_idx, res in enumerate(stt_results_list):
+            role = speaker_role_map.get(res["speaker_id"], f"Speaker {res['speaker_id']}" if res["speaker_id"] != "Unknown" else f"UnknownSpeaker_{res_idx+1}")
+            text = res["text"]
+            timestamp_str = format_timestamp_from_ticks(res["offset_ticks"])
+            api_transcript_for_db.append({"speaker": role, "text": text, "timestamp": timestamp_str})
+            if role == "Therapist": full_therapist_speech_list.append(text)
+            elif role == "Patient": full_patient_speech_list.append(text)
+
+        # 4. Update Database
+        processing_item_db_update = session_processing_data_container.read_item(item=processing_id, partition_key=processing_id) # Re-read to avoid optimistic concurrency issues if any
+        processing_item_db_update["transcript_processed"] = api_transcript_for_db
+        processing_item_db_update["therapist_speech_stt"] = " ".join(full_therapist_speech_list).strip()
+        processing_item_db_update["patient_speech_stt"] = " ".join(full_patient_speech_list).strip()
+        processing_item_db_update["status"] = "COMPLETED_PENDING_REVIEW"
+        processing_item_db_update["stt_processed_at"] = datetime.now(timezone.utc).isoformat()
+        session_processing_data_container.replace_item(item=processing_item_db_update["id"], body=processing_item_db_update)
+
+        header_item_final_update = session_headers_container.read_item(item=processing_id, partition_key=therapist_id_for_header_pk)
+        header_item_final_update["status"] = "COMPLETED_PENDING_REVIEW"
+        header_item_final_update["last_updated_at"] = processing_item_db_update["stt_processed_at"]
+        session_headers_container.replace_item(item=header_item_final_update["id"], body=header_item_final_update)
+
+        # 5. Send FCM Notification (if therapist device is registered)
+        fcm_title = "Session Ready for Review"
+        fcm_body = f"Transcript for session with {processing_item_db_update.get('patient_name', 'patient')} on {processing_item_db_update.get('session_date', 'unknown date')} is ready."
+        fcm_data_payload = {"notification_type": "SESSION_READY", "dataId": processing_id} # Changed type for consistency
+        try:
+            # PK for devices_container is user_id (therapist_id_for_header_pk)
+            therapist_device = devices_container.read_item(item=therapist_id_for_header_pk, partition_key=therapist_id_for_header_pk)
+            if therapist_device and therapist_device.get("fcm_token"):
+                from notifications.fcm import send_fcm_notification # Assuming you rename your new fcm function
+                send_fcm_notification( # Using the corrected v1 style call
+                    project_id=config.FIREBASE_PROJECT_ID,
+                    service_account_file=config.GOOGLE_APPLICATION_CREDENTIALS,
+                    device_token=therapist_device["fcm_token"],
+                    title=fcm_title,
+                    body=fcm_body,
+                    data_payload=fcm_data_payload
+                )
+                logger.info(f"[STT TASK {self.request.id}] FCM notification sent to therapist {therapist_id_for_header_pk} for session {processing_id}.")
+            else:
+                logger.info(f"[STT TASK {self.request.id}] No FCM token for therapist {therapist_id_for_header_pk}, notification not sent for session {processing_id}.")
+        except cosmos_exceptions.CosmosResourceNotFoundError:
+            logger.warning(f"[STT TASK {self.request.id}] No device registered for therapist {therapist_id_for_header_pk} for FCM (session {processing_id}).")
+        except Exception as e_fcm: 
+            logger.error(f"[STT TASK {self.request.id}] Error sending FCM for session {processing_id}: {e_fcm}", exc_info=True)
+        
+        logger.info(f"[STT TASK {self.request.id}] Successfully processed STT for {processing_id}")
+        return {"status": "SUCCESS", "processing_id": processing_id, "message": "STT complete, ready for review."}
+
+    except Exception as e: # Broader exception handling
+        task_id = self.request.id or "UNKNOWN_TASK_ID"
+        logger.error(f"[STT TASK {task_id} ERROR] Main processing failed for {processing_id}: {e}", exc_info=True)
+        try: 
+            # Read processing_item, PK is processing_id
+            proc_item_fail = session_processing_data_container.read_item(item=processing_id, partition_key=processing_id)
+            proc_item_fail["status"] = "FAILED_STT_PROCESSING"
+            proc_item_fail["error_message_stt"] = str(e)[:1000] # Store error
+            proc_item_fail["task_stt_id"] = task_id
+            session_processing_data_container.replace_item(item=proc_item_fail["id"], body=proc_item_fail)
+            
+            therapist_id_for_header_pk_err = proc_item_fail.get("therapist_id")
+            if therapist_id_for_header_pk_err:
+                try:
+                    head_item_fail = session_headers_container.read_item(item=processing_id, partition_key=therapist_id_for_header_pk_err)
+                    head_item_fail["status"] = "FAILED_STT_PROCESSING"
+                    head_item_fail["last_updated_at"] = datetime.now(timezone.utc).isoformat()
+                    session_headers_container.replace_item(item=head_item_fail["id"], body=head_item_fail)
+                except cosmos_exceptions.CosmosResourceNotFoundError:
+                     logger.error(f"[STT TASK {task_id} DB_ERROR] Header item {processing_id} with PK {therapist_id_for_header_pk_err} not found for FAILED_STT update.")
+                except Exception as db_e_h_final:
+                    logger.error(f"[STT TASK {task_id} DB_ERROR] Could not update FAILED_STT status for header {processing_id}: {db_e_h_final}", exc_info=True)
+            else:
+                logger.error(f"[STT TASK {task_id} DB_ERROR] Therapist ID missing in failed processing_item {processing_id}. Cannot update header.")
+
+        except cosmos_exceptions.CosmosResourceNotFoundError:
+            logger.error(f"[STT TASK {task_id} DB_ERROR] Processing item {processing_id} not found during error handling.")
+        except Exception as db_e_final:
+            logger.error(f"[STT TASK {task_id} DB_ERROR] Could not update FAILED_STT status for processing_item {processing_id}: {db_e_final}", exc_info=True)
+        
+        # Celery will retry based on max_retries if not a soft timeout or specific non-retryable error
+        raise # Re-raise the original exception to trigger Celery's retry mechanism or mark as failed
+    finally:
+        # Ensure temporary files are cleaned up
+        for path_to_clean in [downloaded_raw_audio_path, converted_wav_path]:
+            if path_to_clean and os.path.exists(path_to_clean):
+                try: 
+                    os.remove(path_to_clean)
+                    logger.info(f"[STT TASK {self.request.id if self.request else 'N/A'}] Cleaned up temp file: {path_to_clean}")
+                except Exception as e_clean: 
+                    logger.error(f"[STT TASK {self.request.id if self.request else 'N/A'}] Error cleaning up {path_to_clean}: {e_clean}")
+        logger.info(f"[STT TASK {self.request.id if self.request else 'N/A'}] Cleanup for {processing_id} finished.")
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=60, acks_late=True, time_limit=300)
+def finalize_session_task(self, processing_id: str):
+    logger.info(f"[FINALIZE TASK {self.request.id}] Starting for Processing ID: {processing_id}")
+    try:
+        processing_item = session_processing_data_container.read_item(item=processing_id, partition_key=processing_id)
+        therapist_id_pk = processing_item["therapist_id"]
+
+        if processing_item.get("status") != "PENDING_FINAL_SENTIMENT_ANALYSIS":
+            logger.warning(f"[FINALIZE TASK] Item {processing_id} not PENDING_FINAL_SENTIMENT_ANALYSIS. Status: {processing_item.get('status')}. Skipping.")
+            return {"status": "SKIPPED", "message": "Not in correct state for finalization."}
+
+        final_edited_transcript_segments = processing_item.get("final_transcript_edited_payload", [])
+        if not isinstance(final_edited_transcript_segments, list):
+            raise ValueError("Final transcript payload is malformed.")
+
+        patient_speech_texts_for_sentiment = [
+            seg.get("text","") for seg in final_edited_transcript_segments 
+            if seg.get("speaker","").upper() == "PATIENT" and seg.get("text","").strip()
+        ]
+        sdk_sentiment_results = analyze_sentiment(patient_speech_texts_for_sentiment) if patient_speech_texts_for_sentiment else []
+        
+        android_sentiment_scores_list = []
+        patient_sentiment_idx = 0
+        i = 0
+        while i < len(final_edited_transcript_segments):
+            entry = {"therapist_sentence": None, "therapist_sentence_time": None,
+                     "patient_sentence": None, "patient_sentence_time": None,
+                     "positive": 0.0, "neutral": 0.0, "negative": 0.0}
+            current_seg = final_edited_transcript_segments[i]
+            is_therapist = current_seg["speaker"].upper() == "THERAPIST"
+            is_patient = current_seg["speaker"].upper() == "PATIENT"
+
+            if is_therapist:
+                entry["therapist_sentence"] = current_seg["text"]
+                entry["therapist_sentence_time"] = current_seg["timestamp"]
+                i += 1
+                if i < len(final_edited_transcript_segments) and final_edited_transcript_segments[i]["speaker"].upper() == "PATIENT":
+                    patient_seg = final_edited_transcript_segments[i]
+                    entry["patient_sentence"] = patient_seg["text"]
+                    entry["patient_sentence_time"] = patient_seg["timestamp"]
+                    if patient_seg["text"].strip() and patient_sentiment_idx < len(sdk_sentiment_results):
+                        score = sdk_sentiment_results[patient_sentiment_idx]
+                        entry["positive"], entry["neutral"], entry["negative"] = round(score.positive,3), round(score.neutral,3), round(score.negative,3)
+                        patient_sentiment_idx += 1
+                    i += 1
+            elif is_patient:
+                entry["patient_sentence"] = current_seg["text"]
+                entry["patient_sentence_time"] = current_seg["timestamp"]
+                if current_seg["text"].strip() and patient_sentiment_idx < len(sdk_sentiment_results):
+                    score = sdk_sentiment_results[patient_sentiment_idx]
+                    entry["positive"], entry["neutral"], entry["negative"] = round(score.positive,3), round(score.neutral,3), round(score.negative,3)
+                    patient_sentiment_idx += 1
+                i += 1
+            else: i += 1; continue 
+            
+            if entry["therapist_sentence"] or entry["patient_sentence"]:
+                android_sentiment_scores_list.append(entry)
+
+        overall_pos, overall_neu, overall_neg = 0.0, 1.0, 0.0
+        if sdk_sentiment_results:
+            num_analyzed = len(sdk_sentiment_results)
+            overall_pos = round(sum(s.positive for s in sdk_sentiment_results) / num_analyzed, 3)
+            overall_neu = round(sum(s.neutral for s in sdk_sentiment_results) / num_analyzed, 3)
+            overall_neg = round(sum(s.negative for s in sdk_sentiment_results) / num_analyzed, 3)
+            total_sent = overall_pos + overall_neu + overall_neg
+            if total_sent > 0 and abs(total_sent - 1.0) > 0.01:
+                overall_pos = round(overall_pos / total_sent, 3)
+                overall_neu = round(overall_neu / total_sent, 3)
+                overall_neg = round(1.0 - overall_pos - overall_neu, 3)
+        
+        patient_full_doc = users_container.read_item(item=processing_item["patient_id"], partition_key=processing_item["patient_id"])
+        therapist_full_doc = users_container.read_item(item=therapist_id_pk, partition_key=therapist_id_pk)
+
+        final_details_doc = {
+            "id": processing_id, "sessionId": processing_id,
+            "therapist_id": therapist_id_pk, "therapist_name": therapist_full_doc.get("userFullName"), "therapist_email": therapist_full_doc.get("email"),
+            "patient_id": processing_item["patient_id"], "patient_name": patient_full_doc.get("userFullName"), "patient_email": patient_full_doc.get("email"),
+            "patient_date_of_birth": patient_full_doc.get("dateOfBirth"), "treatment_date": processing_item.get("session_date"),
+            "summary": processing_item.get("summary_final_edit", processing_item.get("summary_initial","")),
+            "timed_notes": processing_item.get("timedNotes_final_edit", processing_item.get("timedNotes_initial", [])),
+            "generalNotes": processing_item.get("generalNotes_final_edit", processing_item.get("generalNotes_initial", [])),
+            "positive": overall_pos, "neutral": overall_neu, "negative": overall_neg,
+            "sentiment_scores": android_sentiment_scores_list,
+            "finalized_at_timestamp": datetime.now(timezone.utc).isoformat()
+        }
+        session_details_container.upsert_item(body=final_details_doc)
+        logger.info(f"[FINALIZE TASK] Final session details stored for {processing_id}")
+
+        header_item = session_headers_container.read_item(item=processing_id, partition_key=therapist_id_pk)
+        header_item["status"] = "FINALIZED"
+        header_item["overall_sentiment_positive"], header_item["overall_sentiment_neutral"], header_item["overall_sentiment_negative"] = overall_pos, overall_neu, overall_neg
+        header_item["summary_preview"] = final_details_doc["summary"][:150] 
+        header_item["last_updated_at"] = final_details_doc["finalized_at_timestamp"]
+        header_item["finalized_session_details_id"] = processing_id
+        session_headers_container.replace_item(item=header_item["id"], body=header_item)
+        logger.info(f"[FINALIZE TASK] Session header updated to FINALIZED for {processing_id}")
+
+        # Archive or delete processing_item
+        processing_item["status"] = "ARCHIVED_FINALIZED"
+        processing_item["archived_at"] = datetime.now(timezone.utc).isoformat()
+        # Remove potentially large/sensitive fields no longer needed in the archived record
+        processing_item.pop("final_transcript_edited_payload", None) 
+        session_processing_data_container.replace_item(item=processing_item["id"], body=processing_item)
+        logger.info(f"[FINALIZE TASK] Processing item {processing_id} archived.")
+        
+        return {"status": "SUCCESS", "processing_id": processing_id, "message": "Session finalized."}
+
+    except Exception as e: # Broader exception handling
+        logger.error(f"[FINALIZE TASK {self.request.id} ERROR] Finalization failed for {processing_id}: {e}", exc_info=True)
+        therapist_id_pk_err_val = processing_id # Default if processing_item couldn't be read
+        if 'therapist_id_pk' in locals() and therapist_id_pk: therapist_id_pk_err_val = therapist_id_pk
+        
+        try: # Try to mark header as failed
+            header_err = session_headers_container.read_item(item=processing_id, partition_key=therapist_id_pk_err_val)
+            if header_err.get("status") != "FINALIZED":
+                header_err["status"] = "FAILED_FINALIZATION"
+                session_headers_container.replace_item(item=header_err["id"], body=header_err)
+        except Exception as db_e_h: logger.error(f"[FINALIZE TASK DB_ERROR] Could not update header to FAILED for {processing_id}: {db_e_h}")
+        
+        try: # Try to mark processing_item as failed if not already archived
+            proc_item_fail = session_processing_data_container.read_item(item=processing_id, partition_key=processing_id)
+            if proc_item_fail.get("status") not in ["ARCHIVED_FINALIZED", "DELETED_AFTER_FINALIZATION"]:
+                proc_item_fail["status"] = "FAILED_FINALIZATION"
+                proc_item_fail["error_message_finalization"] = str(e)[:1000]
+                session_processing_data_container.replace_item(item=proc_item_fail["id"], body=proc_item_fail)
+        except cosmos_exceptions.CosmosResourceNotFoundError: pass # Already archived/deleted
+        except Exception as db_e_p: logger.error(f"[FINALIZE TASK DB_ERROR] Could not update processing_item to FAILED for {processing_id}: {db_e_p}")
+        raise
+
+
+def structure_dialogue_turns_with_initial_sentiment(flat_transcript_segments, initial_patient_sentiments):
+    """
+    Transforms a flat list of transcript segments into dialogue turns.
+    Initial patient sentiments are matched to patient utterances.
+    Output: List of objects similar to SentimentScoreEntry for editing.
+    """
+    dialogue_turns = []
+    patient_sentiment_idx = 0
+    i = 0
+    while i < len(flat_transcript_segments):
+        turn_entry = {
+            "therapist_sentence": None, "therapist_sentence_time": None,
+            "patient_sentence": None, "patient_sentence_time": None,
+            "positive": 0.0, "neutral": 1.0, "negative": 0.0 # Default sentiment
+        }
+        current_segment = flat_transcript_segments[i]
+        is_therapist = current_segment["speaker"].upper() == "THERAPIST"
+        is_patient = current_segment["speaker"].upper() == "PATIENT"
+
+        if is_therapist:
+            turn_entry["therapist_sentence"] = current_segment["text"]
+            turn_entry["therapist_sentence_time"] = current_segment["timestamp"]
+            i += 1
+            # Check if next is patient for the same "turn"
+            if i < len(flat_transcript_segments) and flat_transcript_segments[i]["speaker"].upper() == "PATIENT":
+                patient_segment = flat_transcript_segments[i]
+                turn_entry["patient_sentence"] = patient_segment["text"]
+                turn_entry["patient_sentence_time"] = patient_segment["timestamp"]
+                if patient_segment["text"].strip() and patient_sentiment_idx < len(initial_patient_sentiments):
+                    score = initial_patient_sentiments[patient_sentiment_idx]
+                    turn_entry["positive"] = round(score.positive, 3)
+                    turn_entry["neutral"] = round(score.neutral, 3)
+                    turn_entry["negative"] = round(score.negative, 3)
+                    patient_sentiment_idx += 1
+                i += 1
+        elif is_patient:
+            turn_entry["patient_sentence"] = current_segment["text"]
+            turn_entry["patient_sentence_time"] = current_segment["timestamp"]
+            if current_segment["text"].strip() and patient_sentiment_idx < len(initial_patient_sentiments):
+                score = initial_patient_sentiments[patient_sentiment_idx]
+                turn_entry["positive"] = round(score.positive, 3)
+                turn_entry["neutral"] = round(score.neutral, 3)
+                turn_entry["negative"] = round(score.negative, 3)
+                patient_sentiment_idx += 1
+            i += 1
+        else: # Unknown speaker or structure
+            logger.warning(f"Unknown speaker '{current_segment['speaker']}' in STT output.")
+            i += 1
+            continue 
+        
+        if turn_entry["therapist_sentence"] or turn_entry["patient_sentence"]:
+            dialogue_turns.append(turn_entry)
+            
+    return dialogue_turns
+
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=60, acks_late=True, time_limit=600) # 5 min limit for this task
+def upload_to_blob_and_initiate_processing_task(self, session_id: str, temp_local_audio_path: str, original_filename: str, metadata_json_string: str, therapist_id_for_header_pk: str):
+    task_id = self.request.id or "UPLOAD_TASK_UNKNOWN"
+    logger.info(f"[UPLOAD TASK {task_id}] Starting for session_id: {session_id}, local_path: {temp_local_audio_path}")
+    
+    blob_client_for_upload = None # To ensure it's defined for finally block if blob upload fails early
+    
+    try:
+        metadata = json.loads(metadata_json_string) # Parse metadata again
+
+        # 1. Upload to Azure Blob Storage
+        blob_service_client_task = BlobServiceClient.from_connection_string(config.AZURE_STORAGE_CONNECTION_STRING)
+        blob_folder = session_id
+        blob_name_in_storage = f"{blob_folder}/{original_filename}"
+        
+        blob_client_for_upload = blob_service_client_task.get_blob_client(
+            container=config.AUDIO_UPLOAD_BLOB_CONTAINER_NAME, 
+            blob=blob_name_in_storage
+        )
+        with open(temp_local_audio_path, "rb") as audio_data_stream:
+            blob_client_for_upload.upload_blob(audio_data_stream, overwrite=True)
+        logger.info(f"[UPLOAD TASK {task_id}] Uploaded '{original_filename}' to {blob_client_for_upload.url} for session {session_id}")
+
+        # 2. Create/Update session_processing_data_container document
+        # (Most of this logic was in the original /upload route)
+        therapist_meta = parse_actor_meta(metadata.get("therapist"), "therapist") # Use the helper
+        patient_meta = parse_actor_meta(metadata.get("patient"), "patient")
+
+        session_date_raw = metadata.get("session_date") 
+        session_date_db = session_date_raw
+        if session_date_raw:
+            try: session_date_db = datetime.strptime(session_date_raw, "%d-%m-%Y").strftime("%Y-%m-%d")
+            except ValueError: logger.warning(f"Could not parse session_date '{session_date_raw}' (upload task). Storing as is.")
+        else: session_date_db = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+        general_notes_list = [] # ... (same parsing as in original /upload) ...
+        raw_general_notes = metadata.get("generalNotes", [])
+        if isinstance(raw_general_notes, list):
+            for note_item in raw_general_notes:
+                content = note_item.get("content") if isinstance(note_item, dict) else str(note_item)
+                if content is not None: general_notes_list.append(content)
+        
+        timed_notes_list = [] # ... (same parsing as in original /upload) ...
+        raw_timed_notes = metadata.get("timedNotes", [])
+        if isinstance(raw_timed_notes, list):
+            for tn_item in raw_timed_notes:
+                if isinstance(tn_item, dict) and "timestamp" in tn_item and "content" in tn_item:
+                    timed_notes_list.append({
+                        "timestamp": str(tn_item.get("timestamp","00:00:00")),
+                        "content": str(tn_item.get("content",""))
+                    })
+        
+        current_ts_iso = datetime.now(timezone.utc).isoformat()
+
+        processing_doc = {
+            "id": session_id, "header_id": session_id, # PK
+            "therapist_id": therapist_meta.get("id", therapist_id_for_header_pk), # Ensure therapist_id is consistent 
+            "patient_id": patient_meta.get("id"),
+            "patient_name": patient_meta.get("name"), 
+            "session_date": session_date_db,
+            "original_filename": original_filename, 
+            "blob_storage_path": blob_client_for_upload.url,
+            "blob_container_name": config.AUDIO_UPLOAD_BLOB_CONTAINER_NAME, 
+            "blob_name": blob_name_in_storage,
+            "status": "QUEUED_FOR_CELERY_STT", 
+            "uploaded_at": current_ts_iso, # This is more like "blob_upload_completed_at"
+            "task_upload_id": task_id,
+            "summary_initial": metadata.get("summary", ""),
+            "generalNotes_initial": general_notes_list, 
+            "timedNotes_initial": timed_notes_list,
+            "transcript_processed": [], 
+            "therapist_speech_stt": "", "patient_speech_stt": "",
+        }
+        session_processing_data_container.upsert_item(body=processing_doc)
+        logger.info(f"[UPLOAD TASK {task_id}] Processing data for session {session_id} stored.")
+
+        # 3. Update session_headers_container status
+        try:
+            header_item = session_headers_container.read_item(item=session_id, partition_key=therapist_id_for_header_pk)
+            header_item["status"] = "QUEUED_FOR_CELERY_STT" # Same as processing_doc
+            header_item["last_updated_at"] = current_ts_iso
+            session_headers_container.replace_item(item=header_item["id"], body=header_item)
+            logger.info(f"[UPLOAD TASK {task_id}] Header for session {session_id} updated to QUEUED_FOR_CELERY_STT.")
+        except Exception as e_h_update:
+            logger.error(f"[UPLOAD TASK {task_id}] Error updating header {session_id} (PK {therapist_id_for_header_pk}) after blob upload: {e_h_update}", exc_info=True)
+            # Continue to dispatch STT task, but log this issue.
+
+        # 4. Dispatch the STT task
+        process_audio_stt_task.delay(processing_id=session_id)
+        logger.info(f"[UPLOAD TASK {task_id}] Dispatched STT task for session {session_id}.")
+
+        return {"status": "SUCCESS", "session_id": session_id, "message": "Blob uploaded and STT initiated."}
 
     except Exception as e:
-        logger.error(f"[CELERY SENTIMENT TASK {self.request.id} ERROR] Final sentiment analysis failed for {processing_id}: {e}", exc_info=True)
+        logger.error(f"[UPLOAD TASK {task_id} ERROR] Failed for session {session_id}: {e}", exc_info=True)
+        # Update header to reflect failure if possible
         try:
-            item_err = session_headers_container.read_item(item=processing_id, partition_key=processing_id)
-            item_err["status"] = "FAILED_FINAL_SENTIMENT_ANALYSIS"
-            item_err["error_message_sentiment"] = str(e) # Add specific error field
-            session_processing_data_container.replace_item(item=item_err["id"], body=item_err)
-        except Exception as db_e:
-            logger.error(f"[CELERY SENTIMENT TASK {self.request.id} DB ERROR] Could not update FAILED status for {processing_id}: {db_e}", exc_info=True)
-        raise # Re-raise to mark task as FAILED in Celery
+            header_fail_item = session_headers_container.read_item(item=session_id, partition_key=therapist_id_for_header_pk)
+            header_fail_item["status"] = "UPLOAD_FAILED_BLOB_OR_INIT" # More specific error status
+            header_fail_item["last_updated_at"] = datetime.now(timezone.utc).isoformat()
+            session_headers_container.replace_item(item=header_fail_item["id"], body=header_fail_item)
+        except Exception as e_db_fail:
+            logger.error(f"[UPLOAD TASK {task_id} DB_ERROR] Could not update header to UPLOAD_FAILED for {session_id}: {e_db_fail}")
+        raise # Re-raise for Celery retry
+    finally:
+        # Clean up the temporary local file from the server
+        if temp_local_audio_path and os.path.exists(temp_local_audio_path):
+            try:
+                os.remove(temp_local_audio_path)
+                logger.info(f"[UPLOAD TASK {task_id}] Cleaned up temp server file: {temp_local_audio_path}")
+            except Exception as e_clean:
+                logger.error(f"[UPLOAD TASK {task_id}] Error cleaning up temp server file {temp_local_audio_path}: {e_clean}")
+
+def parse_actor_meta(actor_str_or_dict, actor_type_name): # Helper for task
+    if isinstance(actor_str_or_dict, str):
+        try: return json.loads(actor_str_or_dict)
+        except json.JSONDecodeError: logger.warning(f"Could not parse JSON string for {actor_type_name} metadata in task: {actor_str_or_dict}"); return {}
+    elif isinstance(actor_str_or_dict, dict): return actor_str_or_dict
+    logger.warning(f"Unexpected type for {actor_type_name} metadata in task: {type(actor_str_or_dict)}"); return {}
