@@ -38,7 +38,7 @@ AUDIO_UPLOAD_BLOB_CONTAINER_NAME = os.getenv("AUDIO_UPLOAD_BLOB_CONTAINER_NAME",
 
 REDIS_HOST = os.getenv("REDIS_HOST", "localhost") # e.g., your-cache.redis.cache.windows.net
 REDIS_PORT = int(os.getenv("REDIS_PORT", 6380)) # 6380 for SSL, 6379 for non-SSL
-REDIS_PASSWORD = os.getenv("REDIS_PASSWORD", None)
+REDIS_PASSWORD = os.getenv("REDIS_PASSWORD", "")
 REDIS_USE_SSL = os.getenv("REDIS_USE_SSL", "True").lower() == "true" # Azure Cache for Redis typically uses SSL
 
 if REDIS_USE_SSL:
@@ -69,3 +69,5 @@ GOOGLE_APPLICATION_CREDENTIALS = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
 
 # Feature Flags (Example for password reset)
 FEATURE_ENABLE_PASSWORD_RESET = os.getenv("FEATURE_ENABLE_PASSWORD_RESET", "false").lower() == "true"
+
+TEMP_UPLOAD_DIR="/app/temp_uploads"

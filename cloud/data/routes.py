@@ -33,23 +33,23 @@ def get_pending_data():
     try:
 
         items = list(session_headers_container.query_items(query=query, parameters=params, partition_key=user_id)) # If PK is therapist_id
-        # items = list(session_headers_container.query_items(query=query, parameters=params, enable_cross_partition_query=True)) # If PK is id
         
         results = []
         for item in items:
-            session_date_raw = item.get("session_date") # This is 'treatment_date' from query
-            formatted_date = session_date_raw 
-            if session_date_raw: 
-                try: formatted_date = datetime.strptime(session_date_raw, "%Y-%m-%d").strftime("%d-%m-%Y")
+            session_date_db = item.get("treatment_date") # Expected YYYY-MM-DD from DB
+            session_date_api_fmt = session_date_db 
+            if session_date_db: 
+                try: 
+                    # Convert YYYY-MM-DD from DB to dd-MM-YYYY for API response
+                    session_date_api_fmt = datetime.strptime(session_date_db, "%Y-%m-%d").strftime("%d-%m-%Y")
                 except ValueError: 
-                    logger.warning(f"Could not format date '{session_date_raw}' for /pending for item {item.get('id')}")
-                    pass # Keep raw if format error
+                    logger.warning(f"Could not format treatment_date '{session_date_db}' for /pending for item {item.get('id')}. Sending as is.")
 
             results.append({
                 "id": item.get("id"), 
                 "patientName": item.get("patient_name"),
-                "sessionDate": formatted_date, 
-                "summaryPreview": item.get("summaryPreview", "")[:100]
+                "sessionDate": session_date_api_fmt, 
+                "summaryPreview": item.get("summaryPreview", "")[:20]
             })
         return jsonify(results), 200
     except Exception as e:
@@ -74,10 +74,19 @@ def get_transcript_detail_for_editing(data_id):
         return jsonify({"error": "Forbidden: Not authorized for this transcript data"}), 403
     if item_to_review.get("status") != "COMPLETED_PENDING_REVIEW":
         return jsonify({"error": "Conflict: Transcript not in a reviewable state"}), 409
+    
+    session_date_db = item_to_review.get("session_date") # Expected YYYY-MM-DD from DB
+    session_date_api_fmt = session_date_db
+    if session_date_db:
+        try:
+            # Convert YYYY-MM-DD from DB to dd-MM-YYYY for API response
+            session_date_api_fmt = datetime.strptime(session_date_db, "%Y-%m-%d").strftime("%d-%m-%Y")
+        except ValueError:
+            logger.warning(f"Could not format session_date '{session_date_db}' for /data/transcript GET for item {data_id}. Sending as is.")
 
     response = {
         "patientName": item_to_review.get("patient_name"),
-        "sessionDate": item_to_review.get("session_date"), # Consider formatting if needed
+        "sessionDate": session_date_api_fmt,
         "summary": item_to_review.get("summary_initial", ""), # Initial summary provided by therapist
         "transcript": item_to_review.get("transcript_processed", []) # The STT transcript for editing
     }

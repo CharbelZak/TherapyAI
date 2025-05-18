@@ -7,7 +7,7 @@ from database.cosmos import register_device, unregister_device
 devices_bp = Blueprint("devices", __name__)
 
 
-@devices_bp.route("/devices/register", methods=["POST"])
+@devices_bp.route("/register", methods=["POST"])
 @jwt_required()  # Ensure the user is authenticated using JWT
 def register_device_route():
     try:
@@ -48,7 +48,7 @@ def register_device_route():
 
 
 
-@devices_bp.route("/devices/unregister/<user_id>", methods=["POST"])
+@devices_bp.route("/unregister/<user_id>", methods=["POST"])
 @jwt_required()  # Ensure the user is authenticated using JWT
 def unregister_device_route(user_id):
     try:

@@ -1,116 +1,74 @@
+# docker-compose.yml
 version: '3.8'
 
 services:
-  # Redis Service
   redis:
-    image: "redis:alpine" # Use a lightweight Redis image
+    image: "redis:alpine"
     container_name: therapyapp-redis
     ports:
-      - "6379:6379" # Map host port 6379 to container port 6379
+      - "6379:6379"
     volumes:
-      - redis_data:/data # Optional: Persist Redis data locally across restarts
+      - redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 5s
       retries: 3
+    networks:
+      - therapy_network
 
-  # Application Service (Flask + Celery)
-  app:
-    container_name: therapyapp-main
+  flask_server:
+    container_name: therapyapp-flask-server
     build:
-      context: . # Build the image from the Dockerfile in the current directory
+      context: .
       dockerfile: Dockerfile
     ports:
-      - "8000:8000" # Map host port 8000 to container port 8000 (where Gunicorn listens)
+      - "${APP_PORT:-8000}:8000"
     volumes:
-      - .:/app # Mount current directory to /app in container (for live code reloading during dev)
-               # For production builds, you might remove this volume mount after testing
-               # to use the code baked into the image.
+      - .:/app
+      - ./secrets/therapyai-d137c-faee3122d9ae.json:/app/secrets/firebase_service_account.json:ro
+    env_file:
+      - .env 
     environment:
-      # --- Crucial: Pass environment variables from your .env file or set them here ---
-      # Option 1: Use an .env file (docker-compose automatically loads .env in the same directory)
-      # Ensure your .env file has all necessary variables.
-
-      # Option 2: Define them explicitly (less flexible for secrets)
-      - FLASK_APP=app.py
-      - FLASK_DEBUG=1 # Set to 0 for production-like testing
-      - PORT=8000 # Port Gunicorn will bind to inside the container
-      - FLASK_SECRET_KEY
-
-      # --- Redis Connection (points to the 'redis' service defined above) ---
-      - REDIS_HOST=redis # Docker Compose networking: 'redis' is the hostname of the redis service
-      - REDIS_PORT=6379
-      - REDIS_PASSWORD= # Empty if your Docker Redis has no password
-      - REDIS_USE_SSL=False # Docker Redis is not using SSL by default
-
-      # --- Cosmos DB Connection (if applicable) ---
-      - COSMOS_URI
-      - COSMOS_KEY
-      - COSMOS_DATABASE
-      - COSMOS_CONTAINER_NAME
-      # --- Azure Speech Service (if applicable) ---
-      - SPEECH_KEY
-      - SPEECH_REGION
-      - SPEECH_RECOGNITION_LANGUAGE            
-      - SPEECH_DIARIZATION_ENABLED             
-      - SPEECH_AUDIO_CHANNEL_COUNT             
-      - SPEECH_SEPARATE_RECOGNITION_PER_CHANNEL
-      # --- Azure Text Analytics (if applicable) ---
-      - TEXT_ANALYTICS_KEY             
-      - TEXT_ANALYTICS_ENDPOINT        
-      - TEXT_ANALYTICS_DEFAULT_LANGUAGE
-
-      - AZURE_STORAGE_CONNECTION_STRING  
-      - AUDIO_UPLOAD_BLOB_CONTAINER_NAME 
-
-      - FIREBASE_PROJECT_ID           
-      - GOOGLE_APPLICATION_CREDENTIALS = "/app/therapyai-d137c-faee3122d9ae.json"
-
-      # --- Other environment variables as needed ---
-      - JWT_SECRET_KEY                  
-      - JWT_TOKEN_LOCATION              
-      - JWT_ACCESS_TOKEN_EXPIRES_MINUTES
-      - JWT_REFRESH_TOKEN_EXPIRES_DAYS  
-
-
-
+      FLASK_APP: ${FLASK_APP:-app.py}
+      FLASK_DEBUG: ${FLASK_DEBUG:-1}
+      PORT: 8000 
+      PYTHONUNBUFFERED: 1
+      GOOGLE_APPLICATION_CREDENTIALS: /app/secrets/firebase_service_account.json
     depends_on:
       redis:
-        condition: service_healthy # Wait for Redis to be healthy before starting the app
-    
-    # Command to run both Gunicorn and Celery worker using your Procfile with a tool like honcho
-    # If you don't have honcho/foreman, you might run them as separate services or use a startup script.
-    # For simplicity with docker-compose, we can define multiple commands or use a simple startup script.
-    # Let's define them as separate commands for now to illustrate.
-    # This means 'app' service will only run Gunicorn by default using the CMD.
-    # We'll create another service for the Celery worker.
-    command: gunicorn --bind 0.0.0.0:8000 --workers=2 --threads=2 --timeout=120 app:app
+        condition: service_healthy
+    command: gunicorn --bind 0.0.0.0:${PORT:-8000} --workers=2 --threads=2 --timeout=300 --access-logfile - --error-logfile - app:app
+    networks:
+      - therapy_network
 
-  celeryworker:
+  celery_worker:
     container_name: therapyapp-celeryworker
     build:
       context: .
       dockerfile: Dockerfile
     volumes:
-      - .:/app # Mount for live code changes during dev
+      - .:/app
+      - ./secrets/therapyai-d137c-faee3122d9ae.json:/app/secrets/firebase_service_account.json:ro
+    env_file:
+      - .env # This should load REDIS_USE_SSL=False from your .env
     environment:
-      # Inherit or redefine environment variables needed by Celery
-      - FLASK_APP=app.py # Celery might need this for app context
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      - REDIS_PASSWORD=
-      - REDIS_USE_SSL=False
-      - JWT_SECRET_KEY
-      - COSMOS_URI
-      # Add all other ENV VARS from your .env file that Celery tasks need
-      # (COSMOS_URI, COSMOS_KEY, SPEECH_KEY, SPEECH_REGION, TEXT_KEY, TEXT_ENDPOINT, etc.)
+      PYTHONUNBUFFERED: 1
+      GOOGLE_APPLICATION_CREDENTIALS: /app/secrets/firebase_service_account.json
+      # Explicitly set REDIS_USE_SSL for the worker if there's any doubt
+      # This will override the value from .env if both are present for this specific variable.
+      # However, if .env has REDIS_USE_SSL=False, this explicit setting is redundant but harmless for debugging.
+      # REDIS_USE_SSL: 'False' # Environment variables are strings, config.py handles conversion
     depends_on:
       redis:
         condition: service_healthy
-      app: # Optional: wait for app to be somewhat up, though not strictly necessary if Celery connects to DB/Redis directly
-        condition: service_started 
-    command: celery -A celery_app.celery worker -l info --concurrency=2 -E # Use prefork (default on Linux)
+    command: celery -A celery_app.celery worker -l info --concurrency=2 -E --pool=prefork
+    networks:
+      - therapy_network
 
 volumes:
-  redis_data: # Defines the named volume for Redis persistence
+  redis_data:
+
+networks:
+  therapy_network:
+    driver: bridge

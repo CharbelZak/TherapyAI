@@ -49,7 +49,7 @@ def login():
             # Assuming refresh token ID in user_tokens_container is user_id for one-active-token
             # Or, if token_id is the token string itself, adjust store_token call.
             # Let's assume token_id for refresh is user_id to allow easy lookup/replacement.
-            refresh_expires_at = datetime.now(timezone.utc) + app_config.JWT_REFRESH_TOKEN_EXPIRES_DAYS # Using timedelta from config
+            refresh_expires_at = datetime.now(timezone.utc) + timedelta(days=app_config.JWT_REFRESH_TOKEN_EXPIRES_DAYS) # Using timedelta from config
             store_token(
                 token_id=user_id, # PK for refresh token record
                 user_id=user_id,
@@ -58,13 +58,22 @@ def login():
                 expires_at_iso=refresh_expires_at.isoformat()
             )
 
+            date_of_birth_db = user.get("dateOfBirth", "") # Stored as YYYY-MM-DD
+            date_of_birth_api_fmt = date_of_birth_db
+            if date_of_birth_db:
+                try:
+                    # Convert YYYY-MM-DD from DB to dd-MM-YYYY for API response
+                    date_of_birth_api_fmt = datetime.strptime(date_of_birth_db, "%Y-%m-%d").strftime("%d-%m-%Y")
+                except ValueError:
+                    current_app.logger.warning(f"Could not parse dateOfBirth '{date_of_birth_db}' for user {user_id} during login. Sending as is.")
+
             return jsonify({
                 "token": access_token, # API Spec: "token"
                 "refreshToken": refresh_token_str, # API Spec: "refreshToken"
                 "userId": user_id,
                 "userFullName": user.get("userFullName", user.get("fullName", "")),
                 "userType": user.get("type", "PATIENT"), # Default type, ensure this is correct
-                "dateOfBirth": user.get("dateOfBirth", "")
+                "dateOfBirth": date_of_birth_api_fmt
             }), 200
         else:
             return jsonify({"error": "Invalid credentials"}), 401
@@ -86,7 +95,7 @@ def refresh_access_token():
         
         # Optionally issue a new refresh token (good for refresh token rotation)
         new_refresh_token_str = create_refresh_token(identity=current_user_id, additional_claims={"user_id": current_user_id, "type": "refresh"})
-        refresh_expires_at = datetime.now(timezone.utc) + app_config.JWT_REFRESH_TOKEN_EXPIRES_DAYS
+        refresh_expires_at = datetime.now(timezone.utc) + timedelta(days=app_config.JWT_REFRESH_TOKEN_EXPIRES_DAYS)
         store_token(token_id=current_user_id, user_id=current_user_id, token_type="refresh", token_string=new_refresh_token_str, expires_at_iso=refresh_expires_at.isoformat())
 
         return jsonify({

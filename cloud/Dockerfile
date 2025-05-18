@@ -5,43 +5,39 @@ FROM python:3.9-slim
 ENV PYTHONDONTWRITEBYTECODE 1
 ENV PYTHONUNBUFFERED 1
 
+# --- Create a non-root user ---
+ARG APP_USER=appuser
+ARG APP_UID=1000
+ARG APP_GID=1000
+RUN groupadd -g ${APP_GID} ${APP_USER} && \
+    useradd -u ${APP_UID} -g ${APP_GID} -m -s /bin/bash ${APP_USER}
+
 # Set the working directory in the container
 WORKDIR /app
 
-# Install system dependencies (if any)
-# For pydub, you might need ffmpeg.
-# For Speech SDK, you might need libssl-dev, libasound2 for ALSA (though for server-side file processing, ALSA might not be strictly needed)
-# For matplotlib, you might need font packages or other dependencies if generating complex charts with specific fonts.
-# For now, let's add ffmpeg as it's a common one for pydub.
+# Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
-    # libasound2-plugins \ # Example if Speech SDK needed ALSA runtime, usually not for file processing
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy the requirements file into the container at /app
-COPY requirements.txt .
+# Copy the requirements file
+COPY --chown=${APP_USER}:${APP_USER} requirements.txt . 
 
-# Install any needed packages specified in requirements.txt
-# Using --no-cache-dir to reduce image size
+# Install Python packages
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy the rest of the application code into the container at /app
-COPY . .
+# Copy the rest of the application code
+COPY --chown=${APP_USER}:${APP_USER} . . 
+# Create directories and set ownership
+RUN mkdir -p /app/temp_uploads && chown -R ${APP_USER}:${APP_USER} /app/temp_uploads
+RUN mkdir -p /app/secrets && chown -R ${APP_USER}:${APP_USER} /app/secrets
+# Ensure the /app directory itself is owned by appuser for Gunicorn/Celery to write .pid files if needed
+RUN chown -R ${APP_USER}:${APP_USER} /app
 
-# Expose the port Gunicorn will run on (this is for documentation, actual port mapping is done in docker run or docker-compose)
-# This should match the port Gunicorn binds to. If Gunicorn binds to 0.0.0.0:$PORT, 
-# and $PORT is, for example, 8000 by default in your Procfile or gunicorn command.
-EXPOSE 8000 
 
-# The Procfile will handle running Gunicorn and Celery.
-# However, Azure App Service uses the Procfile directly.
-# For local Docker runs, you might want a default command or use docker-compose.
-# If you have a Procfile and want to simulate how App Service might use it,
-# you could use a tool like 'honcho' or 'foreman' or just define a startup script.
-# For now, let's assume you'll run Gunicorn directly for the web service if not using docker-compose with Procfile.
-# CMD ["gunicorn", "--bind", "0.0.0.0:8000", "app:app"]
-# Since you have a Procfile, we will use that with docker-compose or a custom entrypoint later.
-# For Azure App Service, the Procfile is the primary way to define processes.
-# For now, this Dockerfile is focused on building the image with code and dependencies.
-# The CMD can be overridden when you run the container.
+# Switch to the non-root user
+USER ${APP_USER}
+
+# Expose the port Gunicorn will run on
+EXPOSE 8000

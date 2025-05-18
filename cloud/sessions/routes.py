@@ -65,9 +65,17 @@ def get_final_session_details(session_id):
     treatment_date_api = treatment_date_db 
     if treatment_date_db:
         try:
-            treatment_date_api = datetime.strptime(treatment_date_db, "%d-%m-%Y")
+            treatment_date_api_fmt = datetime.strptime(treatment_date_db, "%Y-%m-%d").strftime("%d-%m-%Y")
         except ValueError:
             logger.warning(f"Could not parse treatment_date '{treatment_date_db}' for session {session_id} (details).")
+
+    patient_dob_db = session_doc.get("patient_date_of_birth") # Expected YYYY-MM-DD from DB
+    patient_dob_api_fmt = patient_dob_db
+    if patient_dob_db:
+        try:
+            patient_dob_api_fmt = datetime.strptime(patient_dob_db, "%Y-%m-%d").strftime("%d-%m-%Y")
+        except ValueError:
+            logger.warning(f"Could not parse patient_date_of_birth '{patient_dob_db}' (YYYY-MM-DD expected) for session {session_id} (details). Sending as is.")
 
     response = {
         "sessionId": session_doc.get("sessionId", session_doc.get("id")), 
@@ -76,8 +84,8 @@ def get_final_session_details(session_id):
         "patient_id": session_doc.get("patient_id"),
         "patient_name": session_doc.get("patient_name"),
         "patient_email": session_doc.get("patient_email"),
-        "patient_date_of_birth": session_doc.get("patient_date_of_birth"), 
-        "treatment_date": treatment_date_api,
+        "patient_date_of_birth": patient_dob_api_fmt, 
+        "treatment_date": treatment_date_api_fmt,
         "summary": session_doc.get("summary"), 
         "timed_notes": session_doc.get("timed_notes", []), 
         "generalNotes": session_doc.get("generalNotes", []), 
@@ -191,12 +199,13 @@ def upload_audio_session_to_celery():
             if os.path.exists(temp_file_path): os.remove(temp_file_path)
             return jsonify({"error": "Patient ID and Name are required in metadata"}), 400
 
-        session_date_raw = metadata.get("session_date") 
-        session_date_db = session_date_raw
-        if session_date_raw:
-            try: session_date_db = datetime.strptime(session_date_raw, "%d-%m-%Y").strftime("%Y-%m-%d")
-            except ValueError: logger.warning(f"Could not parse session_date '{session_date_raw}' for session {session_id_str} (async). Storing as is.")
-        else: session_date_db = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        session_date_raw_from_client = metadata.get("session_date") # Expected dd-MM-YYYY from client
+        session_date_db_fmt = datetime.now(timezone.utc).strftime("%Y-%m-%d") # Default to YYYY-MM-DD
+
+        if session_date_raw_from_client:
+            try: session_date_db = datetime.strptime(session_date_raw_from_client, "%d-%m-%Y")
+            except ValueError: logger.warning(f"Could not parse session_date '{session_date_raw_from_client}' for session {session_id_str} (async). Storing as is.")
+        else: session_date_db = datetime.now(timezone.utc).strftime("%d-%m-%Y")
 
         current_ts_iso = datetime.now(timezone.utc).isoformat()
         header_doc = {
@@ -205,8 +214,8 @@ def upload_audio_session_to_celery():
             "therapist_name": therapist_name_from_meta, 
             "patient_id": patient_id_from_meta, 
             "patient_name": patient_name_from_meta,
-            "treatment_date": session_date_db, 
-            "title": f"Session: {patient_name_from_meta} - {session_date_raw or session_date_db}",
+            "treatment_date": session_date_db_fmt, 
+            "title": f"Session: {patient_name_from_meta} - {session_date_raw_from_client or session_date_db}",
             "status": "UPLOAD_REQUESTED", # New initial status
             "summary_preview": metadata.get("summary", "")[:150], 
             "uploaded_at": current_ts_iso, 

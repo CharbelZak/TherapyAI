@@ -71,6 +71,12 @@ def process_audio_stt_task(self, processing_id: str):
             logger.error(f"[STT TASK {self.request.id}] Therapist ID missing in processing_item for {processing_id}. Cannot update header.")
             raise ValueError(f"Therapist ID missing for processing_id {processing_id}")
 
+        current_status = processing_item.get("status")
+        if current_status != "QUEUED_FOR_CELERY_STT":
+            logger.warning(f"[STT TASK {self.request.id}] Task for {processing_id} received but status is '{current_status}', not 'QUEUED_FOR_CELERY_STT'. Aborting if already processed or failed.")
+            if current_status in ["PROCESSING_STT", "COMPLETED_PENDING_REVIEW", "FAILED_STT_PROCESSING"]: # Avoid reprocessing
+                 return {"status": "SKIPPED_WRONG_STATE", "processing_id": processing_id, "current_status": current_status}
+
         # Update status in processing_item
         processing_item["status"] = "PROCESSING_STT"
         processing_item["task_stt_id"] = self.request.id # Store Celery task ID
@@ -244,7 +250,7 @@ def process_audio_stt_task(self, processing_id: str):
             therapist_device = devices_container.read_item(item=therapist_id_for_header_pk, partition_key=therapist_id_for_header_pk)
             if therapist_device and therapist_device.get("fcm_token"):
                 from notifications.fcm import send_fcm_notification # Assuming you rename your new fcm function
-                send_fcm_notification( # Using the corrected v1 style call
+                send_fcm_notification(
                     project_id=config.FIREBASE_PROJECT_ID,
                     service_account_file=config.GOOGLE_APPLICATION_CREDENTIALS,
                     device_token=therapist_device["fcm_token"],
@@ -260,6 +266,15 @@ def process_audio_stt_task(self, processing_id: str):
         except Exception as e_fcm: 
             logger.error(f"[STT TASK {self.request.id}] Error sending FCM for session {processing_id}: {e_fcm}", exc_info=True)
         
+        # 6. Clean up temporary files
+        if downloaded_raw_audio_path and os.path.exists(downloaded_raw_audio_path):
+            try: 
+                os.remove(downloaded_raw_audio_path)
+                logger.info(f"[STT TASK {self.request.id}] Cleaned up temp file: {downloaded_raw_audio_path}")
+            except Exception as e_clean: 
+                logger.error(f"[STT TASK {self.request.id}] Error cleaning up {downloaded_raw_audio_path}: {e_clean}")
+
+
         logger.info(f"[STT TASK {self.request.id}] Successfully processed STT for {processing_id}")
         return {"status": "SUCCESS", "processing_id": processing_id, "message": "STT complete, ready for review."}
 
@@ -522,12 +537,15 @@ def upload_to_blob_and_initiate_processing_task(self, session_id: str, temp_loca
         therapist_meta = parse_actor_meta(metadata.get("therapist"), "therapist") # Use the helper
         patient_meta = parse_actor_meta(metadata.get("patient"), "patient")
 
-        session_date_raw = metadata.get("session_date") 
-        session_date_db = session_date_raw
-        if session_date_raw:
-            try: session_date_db = datetime.strptime(session_date_raw, "%d-%m-%Y").strftime("%Y-%m-%d")
-            except ValueError: logger.warning(f"Could not parse session_date '{session_date_raw}' (upload task). Storing as is.")
-        else: session_date_db = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        session_date_raw_from_client = metadata.get("session_date") # dd-MM-YYYY from client
+        session_date_db_fmt = datetime.now(timezone.utc).strftime("%Y-%m-%d") # Default
+        
+        if session_date_raw_from_client:
+            try: 
+                # Parse dd-MM-YYYY and format to YYYY-MM-DD for DB
+                session_date_db_fmt = datetime.strptime(session_date_raw_from_client, "%d-%m-%Y").strftime("%Y-%m-%d")
+            except ValueError: 
+                logger.warning(f"[UPLOAD TASK {task_id}] Could not parse session_date '{session_date_raw_from_client}' from metadata. Using current date for DB for session {session_id}.")
 
         general_notes_list = [] # ... (same parsing as in original /upload) ...
         raw_general_notes = metadata.get("generalNotes", [])
@@ -553,7 +571,7 @@ def upload_to_blob_and_initiate_processing_task(self, session_id: str, temp_loca
             "therapist_id": therapist_meta.get("id", therapist_id_for_header_pk), # Ensure therapist_id is consistent 
             "patient_id": patient_meta.get("id"),
             "patient_name": patient_meta.get("name"), 
-            "session_date": session_date_db,
+            "session_date": session_date_db_fmt,
             "original_filename": original_filename, 
             "blob_storage_path": blob_client_for_upload.url,
             "blob_container_name": config.AUDIO_UPLOAD_BLOB_CONTAINER_NAME, 

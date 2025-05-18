@@ -1,6 +1,6 @@
 # database/cosmos.py
 from azure.cosmos import CosmosClient, PartitionKey, exceptions as cosmos_exceptions # Renamed for clarity
-from datetime import datetime
+from datetime import datetime, timezone
 import os
 from dotenv import load_dotenv
 import logging # Use standard logging
@@ -99,7 +99,7 @@ def store_token(token_id: str, user_id: str, token_type: str, token_string: str,
         "token_string": token_string, # The actual token value if id is a separate UUID
         "issued_at": datetime.utcnow().isoformat(),
         "expires_at": expires_at_iso,
-        "ttl": int((datetime.fromisoformat(expires_at_iso) - datetime.utcnow()).total_seconds()) + 60 # TTL a bit longer
+        "ttl": int((datetime.fromisoformat(expires_at_iso) - datetime.now(timezone.utc)).total_seconds()) + 60 # TTL a bit longer
     }
     if email and token_type == "password_reset":
         token_doc["email"] = email
@@ -138,7 +138,7 @@ def get_refresh_token_by_user_id_and_token(user_id: str, refresh_token_string: s
     try:
         token_doc = user_tokens_container.read_item(item=user_id, partition_key=user_id)
         if token_doc and token_doc.get("type") == "refresh" and token_doc.get("token_string") == refresh_token_string:
-            if datetime.utcnow() < datetime.fromisoformat(token_doc["expires_at"]):
+            if datetime.now(timezone.utc) < datetime.fromisoformat(token_doc["expires_at"]):
                 return token_doc
         return None
     except cosmos_exceptions.CosmosResourceNotFoundError:
@@ -218,11 +218,8 @@ def search_patients_by_query(query_term: str):
         return []
 
 # --- Session Data Access (New structure) ---
-# Functions to interact with session_headers_container, session_processing_data_container, session_details_container
-# will mostly be called directly from routes/tasks or via more specific helper functions if complexity grows.
 
-# Example: Get session header (used by various routes)
-def get_session_header_by_id(session_id: str, partition_key_value: str): # PK might be therapist_id or patient_id
+def get_session_header_by_id(session_id: str, partition_key_value: str): # PK be therapist_id
     if not session_headers_container: return None
     try:
         return session_headers_container.read_item(item=session_id, partition_key=partition_key_value)
@@ -232,8 +229,7 @@ def get_session_header_by_id(session_id: str, partition_key_value: str): # PK mi
         logger.error(f"Error fetching session header {session_id} with PK {partition_key_value}: {e}", exc_info=True)
         return None
 
-# Example: Get session details (used by /sessions/{id}/details)
-def get_final_session_details_by_id(session_id: str): # Assuming session_id is PK for details
+def get_final_session_details_by_id(session_id: str): # session_id is PK for details
     if not session_details_container: return None
     try:
         return session_details_container.read_item(item=session_id, partition_key=session_id)
