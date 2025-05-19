@@ -26,6 +26,7 @@ services:
       - "${APP_PORT:-8000}:8000"
     volumes:
       - .:/app
+      - app_temp_uploads_volume:/app/temp_uploads
       - ./secrets/therapyai-d137c-faee3122d9ae.json:/app/secrets/firebase_service_account.json:ro
     env_file:
       - .env 
@@ -38,7 +39,7 @@ services:
     depends_on:
       redis:
         condition: service_healthy
-    command: gunicorn --bind 0.0.0.0:${PORT:-8000} --workers=2 --threads=2 --timeout=300 --access-logfile - --error-logfile - app:app
+    command: gunicorn --bind 0.0.0.0:${PORT:-8000} --worker-class=gthread --workers=2 --threads=4 --timeout=300 --access-logfile - --error-logfile - app:app
     networks:
       - therapy_network
 
@@ -49,6 +50,7 @@ services:
       dockerfile: Dockerfile
     volumes:
       - .:/app
+      - app_temp_uploads_volume:/app/temp_uploads
       - ./secrets/therapyai-d137c-faee3122d9ae.json:/app/secrets/firebase_service_account.json:ro
     env_file:
       - .env # This should load REDIS_USE_SSL=False from your .env
@@ -68,6 +70,8 @@ services:
 
 volumes:
   redis_data:
+  app_temp_uploads_volume:
+    driver: local
 
 networks:
   therapy_network:

@@ -193,25 +193,37 @@ def unregister_device(user_id: str): # Assumes user_id is the id of the device d
         logger.error(f"Error unregistering device for user_id {user_id}: {e}", exc_info=True)
         return False
 
-# --- Patient Profile Search (now from users_container) ---
+# --- Patient Profile Search ---
 def search_patients_by_query(query_term: str):
-    if not users_container: return []
+    if not users_container:
+        logger.warning("users_container is not initialized in search_patients_by_query.")
+        return []
     try:
-        # Search users_container where type is 'patient'
+        lower_query_term = query_term.lower() # query_term is already lowercase from your test
+
+        # Make the type comparison case-insensitive as well
         query = """
             SELECT c.id, c.userFullName, c.email, c.dateOfBirth, c.pictureUrl
             FROM c
-            WHERE c.type = 'patient' AND (CONTAINS(c.userFullName, @query_term) OR CONTAINS(c.email, @query_term))
-        """ # Removed CONTAINS(c.id, @query_term) as ID is usually not human-readable for search
-        params = [{"name": "@query_term", "value": query_term}]
+            WHERE LOWER(c.type) = 'patient' AND
+                  (CONTAINS(LOWER(c.userFullName), @lower_query_term) OR
+                   CONTAINS(LOWER(c.email), @lower_query_term))
+        """
+        params = [{"name": "@lower_query_term", "value": lower_query_term}]
+
+        logger.debug(f"Executing patient search with query: '{query}' and params: {params}")
         items = list(users_container.query_items(query=query, parameters=params, enable_cross_partition_query=True))
-        # API spec expects "fullName", so ensure mapping if needed, but query already aliases it.
-        # Let's ensure the key is "fullName" in the output
-        results = [
-            {"id": item.get("id"), "fullName": item.get("userFullName"), "email": item.get("email"),
-             "dateOfBirth": item.get("dateOfBirth"), "pictureUrl": item.get("pictureUrl")}
-            for item in items
-        ]
+        logger.debug(f"Cosmos DB returned {len(items)} items for query_term '{query_term}' (after type and name/email filter).")
+
+        results = []
+        for item in items:
+            results.append({
+                "id": item.get("id"),
+                "fullName": item.get("userFullName"),
+                "email": item.get("email"),
+                "dateOfBirth": item.get("dateOfBirth"),
+                "pictureUrl": item.get("pictureUrl")
+            })
         return results
     except Exception as e:
         logger.error(f"Error searching patients with query '{query_term}': {e}", exc_info=True)

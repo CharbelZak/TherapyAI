@@ -5,6 +5,7 @@ FROM python:3.9-slim
 ENV PYTHONDONTWRITEBYTECODE 1
 ENV PYTHONUNBUFFERED 1
 
+
 # --- Create a non-root user ---
 ARG APP_USER=appuser
 ARG APP_UID=1000
@@ -16,6 +17,13 @@ RUN groupadd -g ${APP_GID} ${APP_USER} && \
 WORKDIR /app
 
 # Install system dependencies
+# RUN apt-get update && apt-get install -y --no-install-recommends \
+#     redis-tools \
+#     netcat-openbsd \
+#     ffmpeg \
+#     && apt-get clean \
+#     && rm -rf /var/lib/apt/lists/*
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
     && apt-get clean \

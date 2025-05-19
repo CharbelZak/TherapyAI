@@ -15,25 +15,28 @@ def register_device_route():
         data = request.get_json()
 
         # Extract relevant fields
-        token = data.get("token")  # Firebase device token
+        fcm_device_token = data.get("token")  # Firebase device token from request
         platform = data.get("platform")  # Device platform (e.g., "android" or "ios")
-        user_id = data.get("user_id")  # Unique user identifier
+        user_id_from_payload = data.get("user_id")  # Unique user identifier from request
         user_type = data.get("user_type")  # User type (e.g., "PATIENT", "THERAPIST")
-
         # Validate input
-        if not token or not platform or not user_id or not user_type:
-            return jsonify({"error": "token, platform, user_id, and user_type are required"}), 400  # 400 Bad Request
+        if not fcm_device_token or not platform or not user_id_from_payload or not user_type:
+            return jsonify({"error": "token, platform, user_id, and user_type are required"}), 400
 
         # Ensure the token is registered for the correct user
-        current_user = get_jwt_identity()  # Get user ID from JWT token
+        current_user_jwt_id = get_jwt_identity()  # Get user ID from JWT token
 
-        if current_user != user_id:
-            return jsonify({"error": "User ID mismatch"}), 403  # 403 Forbidden: User trying to register a device for another user
-
+        if current_user_jwt_id != user_id_from_payload:
+            return jsonify({"error": "User ID mismatch"}), 403
+        
         # Call the function to register the device in the database
-        device_registered = register_device(user_id=user_id, token=token, platform=platform, user_type=user_type)
-
-        if not device_registered:
+        device_registered_successfully = register_device(
+            user_id=user_id_from_payload,
+            fcm_token=fcm_device_token, # Use fcm_token as the keyword
+            platform=platform,
+            user_type=user_type
+        )
+        if not device_registered_successfully:
             return jsonify({"error": "Database error while registering the device."}), 500  # 500 Internal Server Error
 
         # Return a success response with no content (204)

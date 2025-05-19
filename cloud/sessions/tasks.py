@@ -9,6 +9,7 @@ import logging
 from io import BytesIO
 
 from celery import shared_task
+from celery_app import celery
 from azure.storage.blob import BlobServiceClient
 from azure.cognitiveservices.speech import (
     SpeechConfig, AudioConfig, ServicePropertyChannel, OutputFormat, ResultReason, CancellationReason,
@@ -54,8 +55,13 @@ def get_speech_service_config_for_task(): # Keep this helper
     speech_cfg.request_word_level_timestamps()
     return speech_cfg
 
+@celery.task(bind=True)
+def simple_test_task(self, x, y):
+    logger.info(f"[SIMPLE TEST TASK {self.request.id}] Received: x={x}, y={y}. Returning sum.")
+    return x + y
 
-@shared_task(bind=True, max_retries=3, default_retry_delay=120, acks_late=True, time_limit=1200)
+
+@celery.task(bind=True, max_retries=3, default_retry_delay=120, acks_late=True, time_limit=1200)
 def process_audio_stt_task(self, processing_id: str):
     logger.info(f"[STT TASK {self.request.id}] Starting for Processing ID: {processing_id}")
     downloaded_raw_audio_path = None
@@ -147,7 +153,7 @@ def process_audio_stt_task(self, processing_id: str):
         transcriber = speechsdk.transcription.ConversationTranscriber(speech_config=speech_sdk_config_for_task, audio_config=audio_input_config)
 
         stt_results_list = [] 
-        stt_completed_event = speechsdk.common.EventSignal()
+        stt_completed_event = speechsdk.EventSignal()
         stt_cancellation_details = None # Variable to store cancellation details
 
         def recognized_cb(evt: SpeechRecognitionEventArgs):
@@ -322,7 +328,7 @@ def process_audio_stt_task(self, processing_id: str):
         logger.info(f"[STT TASK {self.request.id if self.request else 'N/A'}] Cleanup for {processing_id} finished.")
 
 
-@shared_task(bind=True, max_retries=3, default_retry_delay=60, acks_late=True, time_limit=300)
+@celery.task(bind=True, max_retries=3, default_retry_delay=60, acks_late=True, time_limit=300)
 def finalize_session_task(self, processing_id: str):
     logger.info(f"[FINALIZE TASK {self.request.id}] Starting for Processing ID: {processing_id}")
     try:
@@ -509,7 +515,7 @@ def structure_dialogue_turns_with_initial_sentiment(flat_transcript_segments, in
 
 
 
-@shared_task(bind=True, max_retries=3, default_retry_delay=60, acks_late=True, time_limit=600) # 5 min limit for this task
+@celery.task(bind=True, max_retries=3, default_retry_delay=60, acks_late=True, time_limit=600)
 def upload_to_blob_and_initiate_processing_task(self, session_id: str, temp_local_audio_path: str, original_filename: str, metadata_json_string: str, therapist_id_for_header_pk: str):
     task_id = self.request.id or "UPLOAD_TASK_UNKNOWN"
     logger.info(f"[UPLOAD TASK {task_id}] Starting for session_id: {session_id}, local_path: {temp_local_audio_path}")

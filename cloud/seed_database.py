@@ -148,10 +148,19 @@ def create_user_item(number, user_type="patient", password_plain="6!'DA;ozi5j2")
     first_names_t = ["Dr. Evelyn", "Dr. Samuel", "Dr. Olivia", "Dr. Benjamin", "Dr. Sophia", "Dr. Liam", "Dr. Ava", "Dr. Noah", "Dr. Isabella", "Dr. Lucas"]
     last_names_t = ["Reed", "Carter", "Hayes", "Price", "Bennett", "Wood", "Barnes", "Ross", "Henderson", "Coleman"]
 
-    if user_type == "patient":
-        fn, ln = random.choice(first_names_p), random.choice(last_names_p)
-    else: # therapist
-        fn, ln = random.choice(first_names_t), random.choice(last_names_t)
+    if user_type == "therapist" and number == 1: # Test therapist
+        fn, ln = "Dr. Olivia", "Hayes" # This will generate olivia.hayes1@example.health
+    if user_type == "therapist" and number == 2: # Test therapist
+        fn, ln = "Dr. Alex", "Lebed" # This will generate Alex.Lebed2@example.health
+    elif user_type == "patient" and number == 1: # Test patient 1 (for upload metadata if needed, or general use)
+        fn, ln = "Jordan", "White"   # This will generate jordan.white1@example.health
+    elif user_type == "patient" and number == 2: # Test patient 2 (for patient login)
+        fn, ln = "Jamie", "Davis"    # This will generate jamie.davis2@example.health
+    else: # Random for the rest
+        if user_type == "patient":
+            fn, ln = random.choice(first_names_p), random.choice(last_names_p)
+        else: # therapist
+            fn, ln = random.choice(first_names_t), random.choice(last_names_t)
 
     full_name_val = f"{fn} {ln}"
     email_val = f"{fn.lower().replace('dr. ', '')}.{ln.lower()}{number}@example.health"

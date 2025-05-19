@@ -5,9 +5,12 @@ from flask import Flask # Will be provided by the main app context later
 # Import config to use Redis URLs
 import config
 
-# It's common to name the celery app 'celery' or related to the project
-# The first argument is typically the name of the current module.
-# The broker and backend are taken from the config.
+
+import logging
+logger = logging.getLogger(__name__)
+logger.info(f"Celery App importing config. CELERY_BROKER_URL: {config.CELERY_BROKER_URL}") # Add this log
+print(f"DEBUG PRINT: Celery App importing config. CELERY_BROKER_URL: {config.CELERY_BROKER_URL}", flush=True) # Add flush=True
+
 celery = Celery(
     __name__, # Or your main app module name e.g., 'app.celery'
     broker=config.CELERY_BROKER_URL,
@@ -22,6 +25,8 @@ celery.conf.update(
     accept_content=config.CELERY_ACCEPT_CONTENT,
     timezone=config.CELERY_TIMEZONE,
     enable_utc=config.CELERY_ENABLE_UTC,
+    broker_connection_retry=True, # Default is True
+    broker_connection_max_retries=10, # Default is 100, maybe reduce for faster feedback if it's a persistent issue
     broker_connection_retry_on_startup=True, # Good for robust startup
     task_track_started=config.CELERY_TASK_TRACK_STARTED,
 )

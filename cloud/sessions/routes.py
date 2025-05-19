@@ -5,7 +5,7 @@ import os
 import logging
 import json
 from datetime import datetime, timezone
-
+import socket
 
 
 from flask_jwt_extended import jwt_required, get_jwt_identity
@@ -18,7 +18,7 @@ from .tasks import upload_to_blob_and_initiate_processing_task
 import config 
 
 from azure.storage.blob import BlobServiceClient
-from .tasks import process_audio_stt_task 
+from .tasks import simple_test_task  
 
 sessions_bp = Blueprint("sessions_bp", __name__)
 logger = logging.getLogger(__name__)
@@ -36,10 +36,66 @@ except Exception as e:
 
 import tempfile 
 
-TEMP_UPLOAD_DIR = os.getenv("TEMP_UPLOAD_DIR", tempfile.gettempdir())
+TEMP_UPLOAD_DIR = config.TEMP_UPLOAD_DIR
+logger.info(f"Using TEMP_UPLOAD_DIR from config: {TEMP_UPLOAD_DIR}")
 if not os.path.exists(TEMP_UPLOAD_DIR):
-    os.makedirs(TEMP_UPLOAD_DIR, exist_ok=True)
+    try:
+        os.makedirs(TEMP_UPLOAD_DIR, exist_ok=True)
+        logger.info(f"Created TEMP_UPLOAD_DIR: {TEMP_UPLOAD_DIR}")
+    except Exception as e_mkdir:
+        # Log an error if directory creation fails. This could be a permissions issue.
+        logger.error(f"CRITICAL: Could not create TEMP_UPLOAD_DIR {TEMP_UPLOAD_DIR}: {e_mkdir}", exc_info=True)
 
+
+@sessions_bp.route('/test-socket-to-redis', methods=['GET'])
+def test_socket_to_redis():
+    host = "redis"
+    port = 6379
+    connection_message = ""
+    try:
+        logger.info(f"Attempting Python socket connection to {host}:{port}")
+        sock = socket.create_connection((host, port), timeout=5)
+        connection_message = f"Successfully connected to {host}:{port} via Python socket."
+        logger.info(connection_message)
+
+        # Optional: Try sending a PING command (raw Redis protocol)
+        sock.sendall(b"*1\r\n$4\r\nPING\r\n")
+        response = sock.recv(1024)
+        logger.info(f"Redis PING response: {response}")
+        if b"+PONG" in response:
+            connection_message += " PING successful."
+        else:
+            connection_message += f" PING got unexpected response: {response!r}"
+        sock.close()
+        return jsonify({"status": "success", "message": connection_message}), 200
+    except socket.timeout:
+        error_message = f"Python socket connection to {host}:{port} timed out."
+        logger.error(error_message)
+        return jsonify({"status": "error", "message": error_message}), 500
+    except ConnectionRefusedError:
+        error_message = f"Python socket connection to {host}:{port} was refused."
+        logger.error(error_message)
+        return jsonify({"status": "error", "message": error_message}), 500
+    except socket.gaierror as e: # Address info error (e.g., name not known)
+        error_message = f"Python socket GAIError for {host}:{port}: {e}"
+        logger.error(error_message)
+        return jsonify({"status": "error", "message": error_message}), 500
+    except Exception as e:
+        error_message = f"Python socket connection to {host}:{port} failed with other error: {e}"
+        logger.error(error_message, exc_info=True)
+        return jsonify({"status": "error", "message": error_message}), 500
+
+# Your existing /test-celery route (keep it for comparison)
+@sessions_bp.route('/test-celery', methods=['GET'])
+def test_celery_dispatch():
+    try:
+        logger.info("Attempting to dispatch simple_test_task...")
+        task_result_async = simple_test_task.delay(5, 10)
+        logger.info(f"Dispatched simple_test_task. Task ID: {task_result_async.id}")
+        return jsonify({"message": "Simple test task dispatched!", "task_id": task_result_async.id}), 200
+    except Exception as e:
+        logger.error(f"Error dispatching simple_test_task: {e}", exc_info=True)
+        return jsonify({"error": "Failed to dispatch simple test task", "details": str(e)}), 500
 
 @sessions_bp.route("/<string:session_id>/details", methods=["GET"])
 @jwt_required()
@@ -167,11 +223,18 @@ def upload_audio_session_to_celery():
     
     # --- Save to temporary local file on server ---
     temp_file_path = os.path.join(TEMP_UPLOAD_DIR, f"{session_id_str}_{original_filename}")
+    logger.info(f"Attempting to save uploaded file to: {temp_file_path}") # Add this log
+
     try:
-        audio_file_part.save(temp_file_path) # Saves the stream to this path
-        logger.info(f"Temporarily saved incoming audio to {temp_file_path} for session {session_id_str}")
+        audio_file_part.save(temp_file_path)
+        logger.info(f"Successfully saved incoming audio to {temp_file_path} for session {session_id_str}")
+        if os.path.exists(temp_file_path):
+            logger.info(f"CONFIRMED from Flask: File {temp_file_path} exists. Size: {os.path.getsize(temp_file_path)}")
+        else:
+            logger.error(f"CRITICAL from Flask: File {temp_file_path} DOES NOT EXIST after save attempt.")
+            return jsonify({"error": "Server error: Failed to save uploaded file persistently."}), 500
     except Exception as e_save:
-        logger.error(f"Error saving incoming audio temporarily for session {session_id_str}: {e_save}", exc_info=True)
+        logger.error(f"Error saving incoming audio temporarily for session {session_id_str} to {temp_file_path}: {e_save}", exc_info=True)
         return jsonify({"error": "Server error saving uploaded file."}), 500
 
     # --- Create a minimal session header immediately ---
