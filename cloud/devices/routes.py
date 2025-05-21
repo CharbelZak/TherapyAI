@@ -16,7 +16,7 @@ def register_device_route():
 
         # Extract relevant fields
         fcm_device_token = data.get("token")  # Firebase device token from request
-        platform = data.get("platform")  # Device platform (e.g., "android" or "ios")
+        platform = data.get("platform")  # Device platform (e.g., "android" or "ios"), might be useful later.
         user_id_from_payload = data.get("user_id")  # Unique user identifier from request
         user_type = data.get("user_type")  # User type (e.g., "PATIENT", "THERAPIST")
         # Validate input
@@ -37,15 +37,14 @@ def register_device_route():
             user_type=user_type
         )
         if not device_registered_successfully:
-            return jsonify({"error": "Database error while registering the device."}), 500  # 500 Internal Server Error
+            return jsonify({"error": "Database error while registering the device."}), 500  
 
         # Return a success response with no content (204)
         return '', 204  # 204 No Content
 
     except Exception as e:
-        # General error handling, log the error if needed
         print(f"Error: {str(e)}")
-        return jsonify({"error": "Internal server error."}), 500  # 500 Internal Server Error
+        return jsonify({"error": "Internal server error."}), 500  
 
 
 

@@ -6,14 +6,15 @@ import uuid
 from datetime import datetime, timezone
 
 # --- Configuration ---
-BASE_URL = "http://localhost:8000" 
+# BASE_URL = "http://localhost:8000" #local
+BASE_URL = "https://therapyai-cvbah9c0fua0dvb3.israelcentral-01.azurewebsites.net" #azure
 SAMPLE_AUDIO_FILENAME = "converted_audio.wav"  # Use a small M4A or WAV for testing
 SAMPLE_AUDIO_FILE_PATH = os.path.join(os.path.dirname(__file__), SAMPLE_AUDIO_FILENAME)
 AUDIO_CONTENT_TYPE = "audio/wav" # Or "audio/wav" if using a WAV file
 
 # Assumes seed_database.py is modified to create these users with number=1 or number=2 etc.
 # Password for all seeded users is "6!'DA;ozi5j2"
-THERAPIST_EMAIL = "olivia.hayes1@example.health"
+THERAPIST_EMAIL = "alex.lebed2@example.health"
 PATIENT_EMAIL_FOR_UPLOAD_METADATA = "jordan.white1@example.health" # Patient whose session is being uploaded
 PATIENT_EMAIL_FOR_LOGIN = "jamie.davis2@example.health"     # Patient who logs in to view their sessions
 SHARED_PASSWORD = "6!'DA;ozi5j2"
@@ -420,30 +421,44 @@ def test_11_therapist_submit_edited_transcript(original_transcript):
 
 def test_12_therapist_get_finalized_session_details():
     print("\n>>> TEST 12: Therapist Get Finalized Session Details...")
-    session_id_to_check = session_context.get("pending_review_session_id") # This is the one we edited
+    session_id_to_check = session_context.get("pending_review_session_id") 
     if not therapist_context.get("token") or not session_id_to_check:
         print("Skipping: Therapist not logged in or no session ID from previous test.")
         return
 
-    # Polling should have ensured it's ready, but we can call again to get the data
-    # Or use data returned by poll_for_session_finalization
-    finalized, data = poll_for_session_finalization(session_id_to_check, therapist_context["token"], max_wait_sec=10, interval_sec=2) # Quick check
+    finalized, data = poll_for_session_finalization(session_id_to_check, therapist_context["token"], max_wait_sec=10, interval_sec=2) 
     assert finalized, f"Session {session_id_to_check} not found or not finalized."
 
     print_json(data, f"Finalized Session Details (ID: {session_id_to_check})")
     assert data.get("sessionId") == session_id_to_check, "Session ID mismatch in finalized details."
-    assert data.get("sentiment_scores") is not None, "Sentiment scores missing."
     
-    edited_found = False
-    for turn in data.get("sentiment_scores", []):
-        therapist_sentence = turn.get("therapist_sentence", "")
-        patient_sentence = turn.get("patient_sentence", "")
-        if "(TestScriptEdit" in therapist_sentence or "(TestScriptEdit" in patient_sentence:
-            edited_found = True
-            break
-    assert edited_found, "Submitted edits '(TestScriptEdit)' not found in finalized session details."
-    print("Therapist Get Finalized Session Details Successful, edits confirmed.")
+    sentiment_scores = data.get("sentiment_scores")
+    assert sentiment_scores is not None, "Sentiment scores array missing."
+    assert isinstance(sentiment_scores, list), "Sentiment scores is not a list."
 
+    if not sentiment_scores:
+        print("Warning: Sentiment scores list is empty. This might happen if the transcript was empty.")
+    
+    edited_found_in_text = False
+    for entry in sentiment_scores:
+        assert "speaker" in entry, f"Speaker missing in sentiment entry: {entry}"
+        assert "text" in entry, f"Text missing in sentiment entry: {entry}"
+        assert "timestamp" in entry, f"Timestamp missing in sentiment entry: {entry}"
+        assert "positive" in entry, f"Positive score missing in sentiment entry: {entry}"
+        assert "neutral" in entry, f"Neutral score missing in sentiment entry: {entry}"
+        assert "negative" in entry, f"Negative score missing in sentiment entry: {entry}"
+
+        if entry.get("text") is not None and "(TestScriptEdit" in entry.get("text"):
+            edited_found_in_text = True
+            # For patient lines, sentiment should be there. For therapist, it might be default.
+            if entry.get("speaker", "").upper() == "PATIENT":
+                # Check that scores sum to 1 (approx) if not all zero
+                sum_s = entry["positive"] + entry["neutral"] + entry["negative"]
+                assert abs(sum_s - 1.0) < 0.01 or (entry["positive"] == 0 and entry["neutral"] == 0 and entry["negative"] == 0) or (entry["positive"] == 0 and entry["neutral"] == 1 and entry["negative"] == 0) , \
+                    f"Patient sentiment scores do not sum to 1 for entry: {entry}"
+            
+    assert edited_found_in_text, "Submitted edits '(TestScriptEdit)' not found in any text within finalized sentiment_scores."
+    print("Therapist Get Finalized Session Details Successful, new structure and edits confirmed.")
 
 def test_13_patient_get_own_sessions():
     print("\n>>> TEST 13: Patient Get Own Sessions...")
@@ -570,8 +585,8 @@ def run_all_tests():
         if session_context.get("pending_review_session_id"):
             original_transcript = test_10_therapist_get_transcript_for_editing()
             if original_transcript is not None: # Ensure transcript was fetched
-                 test_11_therapist_submit_edited_transcript(original_transcript) # Polls for finalization
-                 test_12_therapist_get_finalized_session_details()
+                test_11_therapist_submit_edited_transcript(original_transcript) # Polls for finalization
+                test_12_therapist_get_finalized_session_details()
             else:
                 print("\nSKIPPING transcript editing and finalization tests due to no transcript fetched.")
         else:

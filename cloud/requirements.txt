@@ -23,3 +23,5 @@ celery
 redis
 gunicorn
 pycryptodome
+azure-identity
+azure-keyvault-secrets

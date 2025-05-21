@@ -22,6 +22,8 @@ COSMOS_URI = config.COSMOS_URI
 COSMOS_KEY = config.COSMOS_KEY
 COSMOS_DATABASE_NAME = config.COSMOS_DATABASE_NAME
 
+PLAIN_PASSWORD = "6!'DA;ozi5j2" # Default password for seeded users
+
 if not all([COSMOS_URI, COSMOS_KEY]):
     logger.critical("FATAL: COSMOS_URI and COSMOS_KEY environment variables must be set.")
     exit(1)
@@ -99,49 +101,87 @@ def generate_mock_transcript_sentences(num_turns=random.randint(8, 15)):
         current_time_ticks += random.randint(10, 35) * 10_000_000 # 10-35s for patient
     return segments
 
-def generate_mock_sentiment_score_entries(transcript_sentences):
-    sentiment_score_entries = []
-    i = 0
-    while i < len(transcript_sentences):
-        therapist_sentence, therapist_time = None, None
-        patient_sentence, patient_time = None, None
-        sentiment = {"positive": 0.333, "neutral": 0.334, "negative": 0.333} 
 
-        current_seg = transcript_sentences[i]
-        if current_seg["speaker"].upper() == "THERAPIST":
-            therapist_sentence = current_seg["text"]
-            therapist_time = current_seg["timestamp"]
-            i += 1
-            if i < len(transcript_sentences) and transcript_sentences[i]["speaker"].upper() == "PATIENT":
-                patient_seg_next = transcript_sentences[i]
-                patient_sentence = patient_seg_next["text"]
-                patient_time = patient_seg_next["timestamp"]
-                pos, neu, neg = random.uniform(0,1), random.uniform(0,1), random.uniform(0,1)
-                total = pos + neu + neg
-                if total > 0: sentiment = {"positive":round(pos/total,3), "neutral":round(neu/total,3), "negative":round(1.0-round(pos/total,3)-round(neu/total,3),3)}
-                i += 1
-        elif current_seg["speaker"].upper() == "PATIENT":
-            patient_sentence = current_seg["text"]
-            patient_time = current_seg["timestamp"]
+# def generate_mock_sentiment_score_entries(transcript_sentences):
+#     sentiment_score_entries = []
+#     i = 0
+#     while i < len(transcript_sentences):
+#         therapist_sentence, therapist_time = None, None
+#         patient_sentence, patient_time = None, None
+#         sentiment = {"positive": 0.333, "neutral": 0.334, "negative": 0.333} 
+
+#         current_seg = transcript_sentences[i]
+#         if current_seg["speaker"].upper() == "THERAPIST":
+#             therapist_sentence = current_seg["text"]
+#             therapist_time = current_seg["timestamp"]
+#             i += 1
+#             if i < len(transcript_sentences) and transcript_sentences[i]["speaker"].upper() == "PATIENT":
+#                 patient_seg_next = transcript_sentences[i]
+#                 patient_sentence = patient_seg_next["text"]
+#                 patient_time = patient_seg_next["timestamp"]
+#                 pos, neu, neg = random.uniform(0,1), random.uniform(0,1), random.uniform(0,1)
+#                 total = pos + neu + neg
+#                 if total > 0: sentiment = {"positive":round(pos/total,3), "neutral":round(neu/total,3), "negative":round(1.0-round(pos/total,3)-round(neu/total,3),3)}
+#                 i += 1
+#         elif current_seg["speaker"].upper() == "PATIENT":
+#             patient_sentence = current_seg["text"]
+#             patient_time = current_seg["timestamp"]
+#             pos, neu, neg = random.uniform(0,1), random.uniform(0,1), random.uniform(0,1)
+#             total = pos + neu + neg
+#             if total > 0: sentiment = {"positive":round(pos/total,3), "neutral":round(neu/total,3), "negative":round(1.0-round(pos/total,3)-round(neu/total,3),3)}
+#             i += 1
+#         else: # Unknown speaker or unexpected structure
+#             logger.warning(f"Skipping segment with unknown speaker: {current_seg.get('speaker')}")
+#             i += 1
+#             continue
+
+#         if therapist_sentence or patient_sentence:
+#             sentiment_score_entries.append({
+#                 "therapist_sentence": therapist_sentence, "therapist_sentence_time": therapist_time,
+#                 "patient_sentence": patient_sentence, "patient_sentence_time": patient_time,
+#                 **sentiment
+#             })
+#     return sentiment_score_entries
+
+def generate_mock_final_sentiment_scores(transcript_sentences):
+    """
+    Generates a list of sentiment score entries for a finalized session,
+    matching the new structure: one entry per sentence.
+    Sentiment is applied only to patient sentences.
+    """
+    final_sentiment_scores = []
+    for segment in transcript_sentences:
+        speaker = segment.get("speaker", "Unknown")
+        text = segment.get("text", "")
+        timestamp = segment.get("timestamp", "00:00:00.000")
+
+        entry = {
+            "speaker": speaker,
+            "text": text,
+            "timestamp": timestamp,
+            "positive": 0.0,
+            "neutral": 1.0, # Default for therapist or if sentiment fails
+            "negative": 0.0
+        }
+
+        if speaker.upper() == "PATIENT" and text.strip():
             pos, neu, neg = random.uniform(0,1), random.uniform(0,1), random.uniform(0,1)
             total = pos + neu + neg
-            if total > 0: sentiment = {"positive":round(pos/total,3), "neutral":round(neu/total,3), "negative":round(1.0-round(pos/total,3)-round(neu/total,3),3)}
-            i += 1
-        else: # Unknown speaker or unexpected structure
-            logger.warning(f"Skipping segment with unknown speaker: {current_seg.get('speaker')}")
-            i += 1
-            continue
+            if total > 0:
+                entry["positive"] = round(pos/total, 3)
+                entry["neutral"] = round(neu/total, 3)
+                entry["negative"] = round(1.0 - entry["positive"] - entry["neutral"], 3) # Ensure sum is 1
+            else: # Fallback if all randoms are 0
+                entry["neutral"] = 1.0 
+                entry["positive"] = 0.0
+                entry["negative"] = 0.0
+        
+        final_sentiment_scores.append(entry)
+    return final_sentiment_scores
 
-        if therapist_sentence or patient_sentence:
-            sentiment_score_entries.append({
-                "therapist_sentence": therapist_sentence, "therapist_sentence_time": therapist_time,
-                "patient_sentence": patient_sentence, "patient_sentence_time": patient_time,
-                **sentiment
-            })
-    return sentiment_score_entries
 
 # --- Data Creation Functions ---
-def create_user_item(number, user_type="patient", password_plain="6!'DA;ozi5j2"):
+def create_user_item(number, user_type="patient", password_plain=PLAIN_PASSWORD):
     uid = f"{user_type}-user-{str(uuid.uuid4())[:8]}" # More readable ID
     first_names_p = ["Alex", "Jamie", "Chris", "Pat", "Taylor", "Jordan", "Morgan", "Riley", "Casey", "Drew"]
     last_names_p = ["Miller", "Davis", "Garcia", "Wilson", "Martinez", "Anderson", "Thomas", "Jackson", "White", "Harris"]
@@ -189,7 +229,7 @@ def seed_users(num_patients=5, num_therapists=5):
             try:
                 users_container.upsert_item(user_data)
                 created_users[f"{utype}s"].append(user_data)
-                logger.info(f"  Upserted {utype}: {user_data['email']} (ID: {user_data['id']}) (Password: 1234)")
+                logger.info(f"  Upserted {utype}: {user_data['email']} (ID: {user_data['id']}) (Password: {PLAIN_PASSWORD})")
             except cosmos_exceptions.CosmosHttpResponseError as e:
                 logger.error(f"  Error upserting {utype} {user_data['email']}: {e}")
     return created_users["patients"], created_users["therapists"]
@@ -260,7 +300,7 @@ def seed_sessions(therapists, patients, num_sessions_total=15, num_pending_revie
             "therapist_id": therapist["id"], # This is the PK for session_headers_container
             "therapist_name": therapist["userFullName"], 
             "patient_id": patient["id"], "patient_name": patient["userFullName"],
-            "treatment_date": session_date_db_fmt, "title": title, "summary_preview": summary_preview,
+            "session_date": session_date_db_fmt, "title": title, "summary_preview": summary_preview,
             "overall_sentiment_positive": 0.0, "overall_sentiment_neutral": 1.0, "overall_sentiment_negative": 0.0,
             "uploaded_at": uploaded_at_iso, "last_updated_at": uploaded_at_iso
         }
@@ -306,53 +346,69 @@ def seed_sessions(therapists, patients, num_sessions_total=15, num_pending_revie
             finalized_timestamp = (datetime.fromisoformat(uploaded_at_iso) + timedelta(days=random.randint(1,3), hours=random.randint(1,10))).isoformat()
             header_doc["last_updated_at"] = finalized_timestamp
 
-            # For finalized sessions, create content for session_details_container
-            mock_stt_transcript = generate_mock_transcript_sentences()
-            final_edited_transcript = mock_stt_transcript # Simulate edits are same as STT for seed
-            sentiment_score_entries = generate_mock_sentiment_score_entries(final_edited_transcript)
+            mock_stt_transcript = generate_mock_transcript_sentences() # This is List<{"speaker": ..., "text":..., "timestamp":...}>
+            final_edited_transcript_for_seed = mock_stt_transcript # Simulate edits are same as STT for seed data
+
+            # Generate sentiment scores based on the new structure
+            final_sentiment_scores_list = generate_mock_final_sentiment_scores(final_edited_transcript_for_seed)
             
-            patient_sentiments = [s for s in sentiment_score_entries if s["patient_sentence"]]
-            if patient_sentiments:
-                avg_pos = sum(s['positive'] for s in patient_sentiments) / len(patient_sentiments)
-                avg_neu = sum(s['neutral'] for s in patient_sentiments) / len(patient_sentiments)
-                # avg_neg = sum(s['negative'] for s in patient_sentiments) / len(patient_sentiments) # Redundant if normalized
-                total_avg_sent = avg_pos + avg_neu + (sum(s['negative'] for s in patient_sentiments) / len(patient_sentiments))
-                if total_avg_sent > 0:
+            # Calculate overall sentiment from patient lines in the new structure
+            patient_sentiments_from_final_list = [
+                s for s in final_sentiment_scores_list 
+                if s["speaker"].upper() == "PATIENT"
+            ]
+
+            if patient_sentiments_from_final_list:
+                num_analyzed = len(patient_sentiments_from_final_list)
+                avg_pos = sum(s['positive'] for s in patient_sentiments_from_final_list) / num_analyzed
+                avg_neu = sum(s['neutral'] for s in patient_sentiments_from_final_list) / num_analyzed
+                avg_neg = sum(s['negative'] for s in patient_sentiments_from_final_list) / num_analyzed
+                
+                total_avg_sent = avg_pos + avg_neu + avg_neg
+                if total_avg_sent > 0 and abs(total_avg_sent - 1.0) > 0.01:
                     header_doc["overall_sentiment_positive"] = round(avg_pos / total_avg_sent, 3)
                     header_doc["overall_sentiment_neutral"] = round(avg_neu / total_avg_sent, 3)
                     header_doc["overall_sentiment_negative"] = round(1.0 - header_doc["overall_sentiment_positive"] - header_doc["overall_sentiment_neutral"], 3)
-            
+                else: # Already normalized or all zero
+                    header_doc["overall_sentiment_positive"] = round(avg_pos, 3)
+                    header_doc["overall_sentiment_neutral"] = round(avg_neu, 3)
+                    header_doc["overall_sentiment_negative"] = round(avg_neg, 3)
+            else: # No patient sentences, default overall sentiment
+                header_doc["overall_sentiment_positive"] = 0.0
+                header_doc["overall_sentiment_neutral"] = 1.0
+                header_doc["overall_sentiment_negative"] = 0.0
+
             details_doc = {
-                "id": session_id, "sessionId": session_id, # PK for this container
+                "id": session_id, "sessionId": session_id, 
                 "therapist_id": therapist["id"], "therapist_name": therapist["userFullName"], "therapist_email": therapist["email"],
                 "patient_id": patient["id"], "patient_name": patient["userFullName"], "patient_email": patient["email"],
-                "patient_date_of_birth": patient.get("dateOfBirth"), # YYYY-MM-DD
-                "treatment_date": session_date_db_fmt, # YYYY-MM-DD
+                "patient_date_of_birth": patient.get("dateOfBirth"), 
+                "session_date": session_date_db_fmt, 
                 "summary": processing_doc_base["summary_initial"] + f" Final thoughts: Patient to work on {random.choice(['thought records', 'exposure exercises'])}.",
                 "timed_notes": processing_doc_base["timedNotes_initial"],
                 "generalNotes": processing_doc_base["generalNotes_initial"],
                 "positive": header_doc["overall_sentiment_positive"], 
                 "neutral": header_doc["overall_sentiment_neutral"],
                 "negative": header_doc["overall_sentiment_negative"],
-                "sentiment_scores": sentiment_score_entries,
+                "sentiment_scores": final_sentiment_scores_list, # Use new structure
                 "finalized_at_timestamp": finalized_timestamp,
             }
             
             archived_processing_doc = {
                 **processing_doc_base, "status": "ARCHIVED_FINALIZED",
-                "transcript_processed": mock_stt_transcript,
-                "therapist_speech_stt": " ".join([s["text"] for s in mock_stt_transcript if s["speaker"]=="Therapist"]),
-                "patient_speech_stt": " ".join([s["text"] for s in mock_stt_transcript if s["speaker"]=="Patient"]),
+                "transcript_processed": mock_stt_transcript, # Original STT
+                # "therapist_speech_stt": " ".join([s["text"] for s in mock_stt_transcript if s["speaker"]=="Therapist"]), # Optional
+                # "patient_speech_stt": " ".join([s["text"] for s in mock_stt_transcript if s["speaker"]=="Patient"]),   # Optional
                 "stt_processed_at": (datetime.fromisoformat(uploaded_at_iso) + timedelta(minutes=random.randint(5,25))).isoformat(),
-                "final_transcript_edited_payload": final_edited_transcript, 
-                "therapist_final_edit_at": finalized_timestamp,
+                "final_transcript_edited_payload": final_edited_transcript_for_seed, # What therapist submitted
+                "therapist_final_edit_at": finalized_timestamp, # When therapist submitted edits
                 "archived_at": datetime.now(timezone.utc).isoformat()
             }
             try:
                 session_headers_container.upsert_item(header_doc)
                 session_details_container.upsert_item(details_doc)
                 session_processing_data_container.upsert_item(archived_processing_doc)
-                logger.info(f"  Created FINALIZED session: {session_id} (T: {therapist['email']}, P: {patient['email']})")
+                logger.info(f"  Created FINALIZED session: {session_id} (T: {therapist['email']}, P: {patient['email']}) with new sentiment_scores structure.")
             except Exception as e: logger.error(f"  Error creating FINALIZED session {session_id}: {e}", exc_info=True)
 
 def main():

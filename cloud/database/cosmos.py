@@ -4,18 +4,17 @@ from datetime import datetime, timezone
 import os
 from dotenv import load_dotenv
 import logging # Use standard logging
+import config
 
 load_dotenv()
 logger = logging.getLogger(__name__)
 
-COSMOS_URI = os.getenv("COSMOS_URI")
-COSMOS_KEY = os.getenv("COSMOS_KEY")
-COSMOS_DATABASE_NAME = os.getenv("COSMOS_DATABASE_NAME", "therapydb")
+COSMOS_URI = config.COSMOS_URI
+COSMOS_KEY = config.COSMOS_KEY
+COSMOS_DATABASE_NAME = config.COSMOS_DATABASE_NAME
 
 if not all([COSMOS_URI, COSMOS_KEY]):
     logger.critical("Cosmos DB URI or Key not configured. Application will not function correctly.")
-    # Depending on execution context, this might need to raise an error or exit
-    # For now, client initialization will fail later if these are None
 
 # Cosmos client setup
 try:
@@ -47,7 +46,6 @@ except Exception as e:
 def get_user_by_id(user_id: str):
     if not users_container: return None
     try:
-        # Assuming 'id' is the partition key for users_container
         user_doc = users_container.read_item(item=user_id, partition_key=user_id)
         return user_doc
     except cosmos_exceptions.CosmosResourceNotFoundError:
@@ -62,8 +60,6 @@ def get_user_by_email(email: str):
     try:
         query = "SELECT * FROM c WHERE c.email = @email"
         params = [{"name": "@email", "value": email}]
-        # If email is not unique or not a partition key, cross-partition query might be needed
-        # Or, ensure email is indexed for efficient lookups.
         items = list(users_container.query_items(query=query, parameters=params, enable_cross_partition_query=True))
         if items:
             logger.debug(f"User found with email: {email}")
@@ -96,8 +92,8 @@ def store_token(token_id: str, user_id: str, token_type: str, token_string: str,
         "id": token_id,  # PK: the token string itself or a UUID for the token record
         "user_id": user_id,
         "type": token_type, # "refresh" or "password_reset"
-        "token_string": token_string, # The actual token value if id is a separate UUID
-        "issued_at": datetime.utcnow().isoformat(),
+        "token_string": token_string, 
+        "issued_at": datetime.now(timezone.utc).isoformat(),
         "expires_at": expires_at_iso,
         "ttl": int((datetime.fromisoformat(expires_at_iso) - datetime.now(timezone.utc)).total_seconds()) + 60 # TTL a bit longer
     }
@@ -117,7 +113,7 @@ def get_token_by_id(token_id: str, token_type: str):
         token_doc = user_tokens_container.read_item(item=token_id, partition_key=token_id)
         if token_doc and token_doc.get("type") == token_type:
             # Check expiry (though TTL should handle it, belt and braces)
-            if datetime.utcnow() < datetime.fromisoformat(token_doc["expires_at"]):
+            if datetime.now(timezone.utc) < datetime.fromisoformat(token_doc["expires_at"]):
                 return token_doc
             else:
                 logger.info(f"{token_type} token {token_id} found but expired.")
@@ -170,7 +166,7 @@ def register_device(user_id: str, fcm_token: str, platform: str, user_type: str)
         "fcm_token": fcm_token,
         "platform": platform,
         "user_type": user_type, # From the user document
-        "last_registered_at": datetime.utcnow().isoformat()
+        "last_registered_at": datetime.now(timezone.utc).isoformat()
     }
     try:
         devices_container.upsert_item(device_doc)
@@ -255,7 +251,7 @@ def get_final_session_details_by_id(session_id: str): # session_id is PK for det
 # will now query `session_headers_container`.
 def get_session_summaries_for_user(user_id: str, user_type: str):
     if not session_headers_container: return []
-    query = f"SELECT * FROM c WHERE c.patient_id = @user_id AND c.status = 'FINALIZED' ORDER BY c.treatment_date DESC"
+    query = f"SELECT * FROM c WHERE c.patient_id = @user_id AND c.status = 'FINALIZED' ORDER BY c.session_date DESC"
     params = [{"name": "@user_id", "value": user_id}]
     try:
         items = list(session_headers_container.query_items(query=query, parameters=params, enable_cross_partition_query=True)) # Check PK
@@ -268,8 +264,8 @@ def get_session_summaries_for_user(user_id: str, user_type: str):
                 "patientName": s_header.get("patient_name"),
                 "therapistId": s_header.get("therapist_id"),
                 "therapistName": s_header.get("therapist_name"),
-                "title": s_header.get("title", f"Session on {s_header.get('treatment_date')}"),
-                "date": s_header.get("treatment_date"), # Consider formatting if needed
+                "title": s_header.get("title", f"Session on {s_header.get('session_date')}"),
+                "date": s_header.get("session_date"), # Consider formatting if needed
                 "descriptionPreview": s_header.get("summary_preview", "")[:100],
                 "positive": s_header.get("overall_sentiment_positive", 0.0),
                 "neutral": s_header.get("overall_sentiment_neutral", 0.0),
@@ -284,8 +280,8 @@ def search_session_summaries_by_query(therapist_id: str, query_term: str):
     if not session_headers_container: return []
     query = """
     SELECT * FROM c WHERE c.therapist_id = @therapist_id AND c.status = 'FINALIZED' AND 
-    (CONTAINS(c.patient_name, @query_term) OR CONTAINS(c.treatment_date, @query_term) OR CONTAINS(c.summary_preview, @query_term))
-    ORDER BY c.treatment_date DESC
+    (CONTAINS(c.patient_name, @query_term) OR CONTAINS(c.session_date, @query_term) OR CONTAINS(c.summary_preview, @query_term))
+    ORDER BY c.session_date DESC
     """
     params = [
         {"name": "@therapist_id", "value": therapist_id},
@@ -298,8 +294,8 @@ def search_session_summaries_by_query(therapist_id: str, query_term: str):
              summaries.append({
                 "id": s_header.get("id"), "patientId": s_header.get("patient_id"), "patientName": s_header.get("patient_name"),
                 "therapistId": s_header.get("therapist_id"), "therapistName": s_header.get("therapist_name"),
-                "title": s_header.get("title", f"Session on {s_header.get('treatment_date')}"),
-                "date": s_header.get("treatment_date"), "descriptionPreview": s_header.get("summary_preview", "")[:100],
+                "title": s_header.get("title", f"Session on {s_header.get('session_date')}"),
+                "date": s_header.get("session_date"), "descriptionPreview": s_header.get("summary_preview", "")[:100],
                 "positive": s_header.get("overall_sentiment_positive", 0.0),
                 "neutral": s_header.get("overall_sentiment_neutral", 0.0),
                 "negative": s_header.get("overall_sentiment_negative", 0.0)

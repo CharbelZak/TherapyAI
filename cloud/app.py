@@ -11,10 +11,31 @@ from devices.routes import devices_bp
 from data.routes import data_bp
 import os
 from celery_app import celery, init_celery
+import json
 
 
 # Import centralized config
 import config
+
+
+firebase_secret_path = '/app/secrets/firebase_service_account.json'
+if not os.path.exists(firebase_secret_path):
+    firebase_json_content_str = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON_CONTENT")
+    if firebase_json_content_str:
+        try:
+            # Ensure the directory exists
+            os.makedirs(os.path.dirname(firebase_secret_path), exist_ok=True)
+            # Attempt to parse to validate JSON and then write
+            parsed_json = json.loads(firebase_json_content_str)
+            with open(firebase_secret_path, 'w') as f:
+                json.dump(parsed_json, f)
+            print(f"Successfully wrote FIREBASE_SERVICE_ACCOUNT_JSON_CONTENT to {firebase_secret_path}")
+        except json.JSONDecodeError:
+            print(f"ERROR: FIREBASE_SERVICE_ACCOUNT_JSON_CONTENT is not valid JSON.")
+        except Exception as e:
+            print(f"ERROR: Could not write FIREBASE_SERVICE_ACCOUNT_JSON_CONTENT: {e}")
+    else:
+        print("Warning: FIREBASE_SERVICE_ACCOUNT_JSON_CONTENT environment variable not set.")
 
 # Initialize Flask App
 app = Flask(__name__)
@@ -46,4 +67,4 @@ app.register_blueprint(devices_bp, url_prefix="/devices")
 
 if __name__ == '__main__':
     # For local development, Gunicorn is preferred for production
-    app.run(debug=os.getenv("FLASK_DEBUG", "false").lower() == "true", host="0.0.0.0", port=int(os.getenv("PORT", 5000)))
+    app.run(debug=config.FLASK_DEBUG.lower() == "true", host="0.0.0.0", port=config.FLASK_PORT)

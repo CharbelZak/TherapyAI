@@ -13,11 +13,10 @@ from database.cosmos import (
     get_user_by_id, get_session_summaries_for_user, search_session_summaries_by_query,
     session_headers_container, session_processing_data_container, session_details_container
 )
-from azure.cosmos import exceptions as cosmos_exceptions # Import for CosmosResourceNotFoundError
-from .tasks import upload_to_blob_and_initiate_processing_task
+from azure.cosmos import exceptions as cosmos_exceptions
 import config 
 
-from azure.storage.blob import BlobServiceClient
+from azure.storage.blob import BlobServiceClient, ContentSettings 
 from .tasks import simple_test_task  
 
 sessions_bp = Blueprint("sessions_bp", __name__)
@@ -26,25 +25,15 @@ logger = logging.getLogger(__name__)
 # Initialize Blob Service Client
 try:
     if config.AZURE_STORAGE_CONNECTION_STRING:
-        blob_service_client = BlobServiceClient.from_connection_string(config.AZURE_STORAGE_CONNECTION_STRING)
+        # This client is initialized when the blueprint is loaded.
+        flask_blob_service_client = BlobServiceClient.from_connection_string(config.AZURE_STORAGE_CONNECTION_STRING)
     else:
-        blob_service_client = None
-        logger.error("Azure Blob Storage connection string not configured. Uploads will fail.")
+        flask_blob_service_client = None
+        logger.error("Azure Blob Storage connection string not configured in Flask. Direct uploads will fail.")
 except Exception as e:
-    logger.error(f"FATAL: Could not initialize Azure Blob Storage client: {e}", exc_info=True)
-    blob_service_client = None
+    logger.error(f"FATAL: Could not initialize Azure Blob Storage client in Flask routes: {e}", exc_info=True)
+    flask_blob_service_client = None
 
-import tempfile 
-
-TEMP_UPLOAD_DIR = config.TEMP_UPLOAD_DIR
-logger.info(f"Using TEMP_UPLOAD_DIR from config: {TEMP_UPLOAD_DIR}")
-if not os.path.exists(TEMP_UPLOAD_DIR):
-    try:
-        os.makedirs(TEMP_UPLOAD_DIR, exist_ok=True)
-        logger.info(f"Created TEMP_UPLOAD_DIR: {TEMP_UPLOAD_DIR}")
-    except Exception as e_mkdir:
-        # Log an error if directory creation fails. This could be a permissions issue.
-        logger.error(f"CRITICAL: Could not create TEMP_UPLOAD_DIR {TEMP_UPLOAD_DIR}: {e_mkdir}", exc_info=True)
 
 
 @sessions_bp.route('/test-socket-to-redis', methods=['GET'])
@@ -117,13 +106,13 @@ def get_final_session_details(session_id):
     if user_id not in [session_doc.get("patient_id"), session_doc.get("therapist_id")]:
         return jsonify({"error": "Forbidden"}), 403
 
-    treatment_date_db = session_doc.get("treatment_date")
-    treatment_date_api = treatment_date_db 
-    if treatment_date_db:
+    session_date_db = session_doc.get("session_date")
+    session_date_api = session_date_db 
+    if session_date_db:
         try:
-            treatment_date_api_fmt = datetime.strptime(treatment_date_db, "%Y-%m-%d").strftime("%d-%m-%Y")
+            session_date_api_fmt = datetime.strptime(session_date_db, "%Y-%m-%d").strftime("%d-%m-%Y")
         except ValueError:
-            logger.warning(f"Could not parse treatment_date '{treatment_date_db}' for session {session_id} (details).")
+            logger.warning(f"Could not parse session_date '{session_date_db}' for session {session_id} (details).")
 
     patient_dob_db = session_doc.get("patient_date_of_birth") # Expected YYYY-MM-DD from DB
     patient_dob_api_fmt = patient_dob_db
@@ -141,7 +130,7 @@ def get_final_session_details(session_id):
         "patient_name": session_doc.get("patient_name"),
         "patient_email": session_doc.get("patient_email"),
         "patient_date_of_birth": patient_dob_api_fmt, 
-        "treatment_date": treatment_date_api_fmt,
+        "session_date": session_date_api_fmt,
         "summary": session_doc.get("summary"), 
         "timed_notes": session_doc.get("timed_notes", []), 
         "generalNotes": session_doc.get("generalNotes", []), 
@@ -195,59 +184,71 @@ def search_final_sessions():
 
 @sessions_bp.route('/upload', methods=['POST'])
 @jwt_required()
-def upload_audio_session_to_celery():
+def upload_audio_session_direct_to_blob(): # Renamed for clarity
     current_user_id = get_jwt_identity()
-    user = get_user_by_id(current_user_id) 
+    user = get_user_by_id(current_user_id)
 
     if not user:
         return jsonify({"error": "User not found or unauthorized"}), 401
 
-    audio_file_part = request.files.get("audio_file") 
+    if not flask_blob_service_client:
+        logger.error(f"User {current_user_id} attempted upload but Blob Service Client is not initialized.")
+        return jsonify({"error": "File storage service not available."}), 503 # Service Unavailable
+
+    audio_file_part = request.files.get("audio_file")
     if not audio_file_part or not audio_file_part.filename:
-        logger.warning("Missing 'audio_file' part or filename in async upload from user %s.", current_user_id)
+        logger.warning(f"Missing 'audio_file' part or filename in upload from user {current_user_id}.")
         return jsonify({"error": "Missing 'audio_file' part or filename in request"}), 400
 
     metadata_json_string = request.form.get("metadata")
     if not metadata_json_string:
-        logger.warning("Missing 'metadata' part in async upload from user %s for file %s.", current_user_id, audio_file_part.filename)
+        logger.warning(f"Missing 'metadata' part in upload from user {current_user_id} for file {audio_file_part.filename}.")
         return jsonify({"error": "Missing 'metadata' part in request"}), 400
 
     try:
         metadata = json.loads(metadata_json_string)
     except json.JSONDecodeError as e:
-        logger.warning("Invalid JSON in metadata from user %s for file %s (async). Error: %s", current_user_id, audio_file_part.filename, e)
+        logger.warning(f"Invalid JSON in metadata from user {current_user_id} for file {audio_file_part.filename}. Error: {e}")
         return jsonify({"error": "Invalid JSON in metadata"}), 400
-    
+
     session_id_str = str(uuid.uuid4())
     original_filename = audio_file_part.filename
-    
-    # --- Save to temporary local file on server ---
-    temp_file_path = os.path.join(TEMP_UPLOAD_DIR, f"{session_id_str}_{original_filename}")
-    logger.info(f"Attempting to save uploaded file to: {temp_file_path}") # Add this log
+    file_content_type = audio_file_part.content_type # Get content type from uploaded file
+
+    # --- Upload directly to Azure Blob Storage ---
+    blob_folder = session_id_str
+    blob_name_in_storage = f"{blob_folder}/{original_filename}"
+    blob_url = None
 
     try:
-        audio_file_part.save(temp_file_path)
-        logger.info(f"Successfully saved incoming audio to {temp_file_path} for session {session_id_str}")
-        if os.path.exists(temp_file_path):
-            logger.info(f"CONFIRMED from Flask: File {temp_file_path} exists. Size: {os.path.getsize(temp_file_path)}")
-        else:
-            logger.error(f"CRITICAL from Flask: File {temp_file_path} DOES NOT EXIST after save attempt.")
-            return jsonify({"error": "Server error: Failed to save uploaded file persistently."}), 500
-    except Exception as e_save:
-        logger.error(f"Error saving incoming audio temporarily for session {session_id_str} to {temp_file_path}: {e_save}", exc_info=True)
-        return jsonify({"error": "Server error saving uploaded file."}), 500
+        blob_client = flask_blob_service_client.get_blob_client(
+            container=config.AUDIO_UPLOAD_BLOB_CONTAINER_NAME,
+            blob=blob_name_in_storage
+        )
+        # Get the stream from the file part
+        audio_stream = audio_file_part.stream
+        # Set content type for the blob for easier consumption later
+        content_settings = ContentSettings(content_type=file_content_type)
+        blob_client.upload_blob(audio_stream, overwrite=True, content_settings=content_settings)
+        blob_url = blob_client.url
+        logger.info(f"User {current_user_id} uploaded '{original_filename}' directly to {blob_url} for session {session_id_str}.")
+    except Exception as e_blob_flask:
+        logger.error(f"Error user {current_user_id} uploading audio directly to blob for session {session_id_str}: {e_blob_flask}", exc_info=True)
+        return jsonify({"error": "Server error during file storage."}), 500
 
-    # --- Create a minimal session header immediately ---
-    # This gives the client an ID and an initial status.
-    # The Celery task will update it further.
+    # --- Helper to parse actor metadata ---
+    def parse_actor_meta(actor_str_or_dict, actor_type_name):
+        if isinstance(actor_str_or_dict, str):
+            try: return json.loads(actor_str_or_dict)
+            except json.JSONDecodeError:
+                logger.warning(f"Could not parse JSON string for {actor_type_name} metadata: {actor_str_or_dict}"); return {}
+        elif isinstance(actor_str_or_dict, dict): return actor_str_or_dict
+        logger.warning(f"Unexpected type for {actor_type_name} metadata: {type(actor_str_or_dict)}"); return {}
+        return {}
+
+
+    # --- Create session_header_document and session_processing_data document ---
     try:
-        def parse_actor_meta(actor_str_or_dict, actor_type_name): # Helper from previous version
-            if isinstance(actor_str_or_dict, str):
-                try: return json.loads(actor_str_or_dict)
-                except json.JSONDecodeError: logger.warning(f"Could not parse JSON string for {actor_type_name} metadata: {actor_str_or_dict}"); return {}
-            elif isinstance(actor_str_or_dict, dict): return actor_str_or_dict
-            logger.warning(f"Unexpected type for {actor_type_name} metadata: {type(actor_str_or_dict)}"); return {}
-
         therapist_details_dict = parse_actor_meta(metadata.get("therapist"), "therapist")
         patient_details_dict = parse_actor_meta(metadata.get("patient"), "patient")
 
@@ -257,72 +258,109 @@ def upload_audio_session_to_celery():
         patient_name_from_meta = patient_details_dict.get("name")
 
         if not patient_id_from_meta or not patient_name_from_meta:
-            logger.error(f"Missing patient ID or name in metadata for session {session_id_str} by user {current_user_id} (async). Metadata: {metadata}")
-            # Clean up temp file before returning error
-            if os.path.exists(temp_file_path): os.remove(temp_file_path)
+            logger.error(f"Missing patient ID or name in metadata for session {session_id_str} by user {current_user_id}. Metadata: {metadata}")
+            # Consider deleting the uploaded blob if this critical info is missing
+            try: blob_client.delete_blob()
+            except: pass
             return jsonify({"error": "Patient ID and Name are required in metadata"}), 400
 
-        session_date_raw_from_client = metadata.get("session_date") # Expected dd-MM-YYYY from client
-        session_date_db_fmt = datetime.now(timezone.utc).strftime("%Y-%m-%d") # Default to YYYY-MM-DD
-
+        session_date_raw_from_client = metadata.get("session_date") # Expected dd-MM-YYYY
+        session_date_for_db = datetime.now(timezone.utc).strftime("%Y-%m-%d") # Default
         if session_date_raw_from_client:
-            try: session_date_db = datetime.strptime(session_date_raw_from_client, "%d-%m-%Y")
-            except ValueError: logger.warning(f"Could not parse session_date '{session_date_raw_from_client}' for session {session_id_str} (async). Storing as is.")
-        else: session_date_db = datetime.now(timezone.utc).strftime("%d-%m-%Y")
+            try:
+                session_date_for_db = datetime.strptime(session_date_raw_from_client, "%d-%m-%Y").strftime("%Y-%m-%d")
+            except ValueError:
+                logger.warning(f"Could not parse session_date '{session_date_raw_from_client}' for session {session_id_str}. Using current date for DB.")
 
         current_ts_iso = datetime.now(timezone.utc).isoformat()
+
         header_doc = {
-            "id": session_id_str, "sessionId": session_id_str,
-            "therapist_id": therapist_id_from_meta, 
-            "therapist_name": therapist_name_from_meta, 
-            "patient_id": patient_id_from_meta, 
+            "id": session_id_str, "sessionId": session_id_str, # PK for headers is therapist_id, id is session_id
+            "therapist_id": therapist_id_from_meta,
+            "therapist_name": therapist_name_from_meta,
+            "patient_id": patient_id_from_meta,
             "patient_name": patient_name_from_meta,
-            "treatment_date": session_date_db_fmt, 
-            "title": f"Session: {patient_name_from_meta} - {session_date_raw_from_client or session_date_db}",
-            "status": "UPLOAD_REQUESTED", # New initial status
-            "summary_preview": metadata.get("summary", "")[:150], 
-            "uploaded_at": current_ts_iso, 
+            "session_date": session_date_for_db, # YYYY-MM-DD
+            "title": f"Session: {patient_name_from_meta} - {session_date_raw_from_client or session_date_for_db}",
+            "status": "QUEUED_FOR_CELERY_STT", # Initial status after successful upload and DB entries
+            "summary_preview": metadata.get("summary", "")[:150],
+            "uploaded_at": current_ts_iso,
             "last_updated_at": current_ts_iso,
-            "processing_id_link": session_id_str, # Will be same as id
-             # Initialize sentiment to avoid issues if task fails before setting them
-            "overall_sentiment_positive": 0.0, 
-            "overall_sentiment_neutral": 1.0, 
-            "overall_sentiment_negative": 0.0,
+            "processing_id_link": session_id_str,
+            "blob_url": blob_url, # Store the direct blob URL
+            "overall_sentiment_positive": 0.0, "overall_sentiment_neutral": 1.0, "overall_sentiment_negative": 0.0,
         }
-        # PK for session_headers_container is therapist_id
+        # Partition key for session_headers_container is therapist_id
         session_headers_container.upsert_item(body=header_doc)
-        logger.info(f"Initial header created for session {session_id_str} by user {current_user_id}. Status: UPLOAD_REQUESTED.")
+        logger.info(f"Initial header created for session {session_id_str} by user {current_user_id}.")
+
+        general_notes_list = []
+        raw_general_notes = metadata.get("generalNotes", [])
+        if isinstance(raw_general_notes, list):
+            for note_item in raw_general_notes:
+                content = note_item.get("content") if isinstance(note_item, dict) else str(note_item)
+                if content is not None: general_notes_list.append(content)
+        
+        timed_notes_list = []
+        raw_timed_notes = metadata.get("timedNotes", [])
+        if isinstance(raw_timed_notes, list):
+            for tn_item in raw_timed_notes:
+                if isinstance(tn_item, dict) and "timestamp" in tn_item and "content" in tn_item:
+                    timed_notes_list.append({
+                        "timestamp": str(tn_item.get("timestamp","00:00:00")),
+                        "content": str(tn_item.get("content",""))
+                    })
+
+        processing_doc = {
+            "id": session_id_str, # PK for this container is session_id
+            "header_id": session_id_str,
+            "therapist_id": therapist_id_from_meta,
+            "patient_id": patient_id_from_meta,
+            "patient_name": patient_name_from_meta,
+            "session_date": session_date_for_db, # YYYY-MM-DD
+            "original_filename": original_filename,
+            "blob_container_name": config.AUDIO_UPLOAD_BLOB_CONTAINER_NAME,
+            "blob_name": blob_name_in_storage, # Path within container
+            "status": "QUEUED_FOR_CELERY_STT",
+            "uploaded_at": current_ts_iso, # More like "metadata_created_at"
+            "summary_initial": metadata.get("summary", ""),
+            "generalNotes_initial": general_notes_list,
+            "timedNotes_initial": timed_notes_list,
+            "transcript_processed": [],
+        }
+        session_processing_data_container.upsert_item(body=processing_doc)
+        logger.info(f"Processing data document created for session {session_id_str}.")
 
     except Exception as e_db:
-        logger.error(f"Error creating initial session header for {session_id_str} (async): {e_db}", exc_info=True)
-        if os.path.exists(temp_file_path): os.remove(temp_file_path) # Cleanup temp file
-        return jsonify({"error": "Server error during initial processing."}), 500
-
-    # --- Dispatch Celery task to handle blob upload and further processing ---
-    try:
-        upload_to_blob_and_initiate_processing_task.delay(
-            session_id=session_id_str,
-            temp_local_audio_path=temp_file_path,
-            original_filename=original_filename,
-            metadata_json_string=metadata_json_string, # Pass full metadata string
-            therapist_id_for_header_pk=therapist_id_from_meta # For header updates
-        )
-        logger.info(f"Dispatched 'upload_to_blob_and_initiate_processing_task' for session {session_id_str}")
-    except Exception as e_celery:
-        logger.error(f"Error dispatching Celery task for session {session_id_str} (async): {e_celery}", exc_info=True)
-        # Critical error. Status in header is UPLOAD_REQUESTED but task not dispatched.
-        # Might need a cleanup job or manual intervention for such cases.
-        # For now, try to update header to reflect failure.
+        logger.error(f"Error creating DB records for session {session_id_str} after blob upload: {e_db}", exc_info=True)
+        # Attempt to delete the orphaned blob
         try:
-            header_doc["status"] = "UPLOAD_FAILED_TASK_DISPATCH"
+            if blob_client: blob_client.delete_blob()
+            logger.info(f"Orphaned blob {blob_name_in_storage} deleted for session {session_id_str} due to DB error.")
+        except Exception as e_blob_delete:
+            logger.error(f"Failed to delete orphaned blob {blob_name_in_storage} for session {session_id_str}: {e_blob_delete}")
+        return jsonify({"error": "Server error during data recording."}), 500
+
+    # --- Dispatch Celery task for STT processing ---
+    try:
+        from .tasks import process_audio_stt_task # Ensure direct import if not already
+        process_audio_stt_task.delay(processing_id=session_id_str)
+        logger.info(f"Dispatched 'process_audio_stt_task' for session {session_id_str}")
+    except Exception as e_celery:
+        logger.error(f"Error dispatching STT Celery task for session {session_id_str}: {e_celery}", exc_info=True)
+        try:
+            header_doc["status"] = "UPLOAD_FAILED_STT_DISPATCH"
             header_doc["last_updated_at"] = datetime.now(timezone.utc).isoformat()
-            session_headers_container.replace_item(item=header_doc["id"], body=header_doc)
-        except Exception: pass # Best effort
-        if os.path.exists(temp_file_path): os.remove(temp_file_path)
-        return jsonify({"error": "Server error queueing file for processing."}), 500
+            session_headers_container.replace_item(item=header_doc["id"], body=header_doc) # PK is therapist_id
+
+            processing_doc["status"] = "UPLOAD_FAILED_STT_DISPATCH"
+            session_processing_data_container.replace_item(item=processing_doc["id"], body=processing_doc) # PK is id
+        except Exception as e_status_update:
+            logger.error(f"Failed to update status to UPLOAD_FAILED_STT_DISPATCH for session {session_id_str}: {e_status_update}")
+        return jsonify({"error": "Server error queueing file for STT processing."}), 500
 
     return jsonify({
-        "session_id": session_id_str, 
-        "status": "UPLOAD_ACCEPTED_FOR_PROCESSING", 
-        "message": "Audio received and queued for background processing."
-    }), 202 # HTTP 202 Accepted
+        "session_id": session_id_str,
+        "status": "UPLOAD_COMPLETE_STT_QUEUED",
+        "message": "Audio received and queued for speech-to-text processing."
+    }), 202

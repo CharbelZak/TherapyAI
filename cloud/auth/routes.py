@@ -1,19 +1,14 @@
 # auth/routes.py
 from flask import Blueprint, request, jsonify, current_app
-# from werkzeug.security import check_password_hash, generate_password_hash # Not used if only bcrypt
-from flask_jwt_extended import create_access_token, create_refresh_token, jwt_required, get_jwt_identity, decode_token # Use Flask-JWT functions
-# import jwt # Can remove if using Flask-JWT-Extended for encoding
-from datetime import datetime, timedelta, timezone # For token expiry and date handling
-# import os # Not directly needed here
-from database.cosmos import ( # Updated functions will be used
+from flask_jwt_extended import create_access_token, create_refresh_token, jwt_required, get_jwt_identity
+from datetime import datetime, timedelta, timezone 
+from database.cosmos import ( 
     get_user_by_email, 
-    store_token, get_token_by_id, delete_token, get_refresh_token_by_user_id_and_token, # Updated token functions
+    store_token, get_token_by_id, delete_token,
     get_user_by_id, update_user_password,
-    # users_container # Direct container access not preferred from routes
 )
 from auth.utils import verify_password, hash_password, generate_reset_token, get_token_expiry
-import config as app_config # Use app_config.JWT_SECRET_KEY
-# import bcrypt # Used via auth.utils
+import config as app_config 
 
 auth_bp = Blueprint('auth', __name__)
 refresh_bp = Blueprint('refresh_bp', __name__) # Keep separate for clarity if different prefix in app.py
@@ -45,10 +40,6 @@ def login():
             refresh_token_identity = {"user_id": user_id, "type": "refresh"}
             refresh_token_str = create_refresh_token(identity=user_id, additional_claims=refresh_token_identity)
             
-            # Store refresh token using new consolidated function
-            # Assuming refresh token ID in user_tokens_container is user_id for one-active-token
-            # Or, if token_id is the token string itself, adjust store_token call.
-            # Let's assume token_id for refresh is user_id to allow easy lookup/replacement.
             refresh_expires_at = datetime.now(timezone.utc) + timedelta(days=app_config.JWT_REFRESH_TOKEN_EXPIRES_DAYS) # Using timedelta from config
             store_token(
                 token_id=user_id, # PK for refresh token record

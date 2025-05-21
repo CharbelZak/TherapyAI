@@ -50,10 +50,7 @@ def search_profiles():
 @jwt_required()
 def get_own_profile():
     try:
-        # Get user ID from JWT token
         user_id = get_jwt_identity()
-
-        # Fetch the user profile from Cosmos DB
         user = get_user_by_id(user_id)
 
         if not user:
