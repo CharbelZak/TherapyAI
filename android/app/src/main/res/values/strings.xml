@@ -339,7 +339,14 @@
     <string name="session_timeout_title">Session About to Expire</string>
     <string name="session_timeout_message">You will be logged out in 1 minute due to inactivity. Touch the screen to remain logged in.</string>
     <string name="stay_logged_in">Stay Logged In</string>
-
+    <string name="toast_key_auth_required">re - authentication is needed</string>
+    <string name="auth_dialog_title">Unlock to continue</string>
+    <string name="auth_dialog_description">TherapyAI needs you to confirm your screen lock to secure this session.</string>
+    <string name="error_launching_auth">Auth couldnt launch.</string>
+    <string name="error_auth_not_configurable">Auth is not configurable.</string>
+    <string name="error_device_not_secure">Auth not set.</string>
+    <string name="toast_auth_success_try_again">Retry previous action.</string>
+    <string name="toast_auth_failed">Device credentials confirmation failed or was cancelled.</string>
 
 
 </resources>

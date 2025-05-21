@@ -1,0 +1,29 @@
+# .dockerignore
+
+# Python virtual environment
+.venv/
+venv/
+ENV/
+env/
+*/__pycache__/
+*.py[cod]
+*$py.class
+
+# Git
+.git/
+.gitignore
+
+# Docker
+Dockerfile
+.dockerignore
+
+# IDE / OS specific
+.vscode/
+.idea/
+*.DS_Store
+
+# Local .env file (should use environment variables in the container)
+.env 
+
+# Any local upload folders not meant for the image
+uploads/

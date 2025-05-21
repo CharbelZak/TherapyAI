@@ -38,11 +38,11 @@ public interface TherapyApiService {
             @Body LoginRequest request
     );
 
-    @POST("auth/forgot-password")
+    @POST("auth/forgot-password") //NOTE: not used, needs to be adjusted based on the facility final DB and auth settings!
     Call<PasswordResetResponse> forgotPassword(
             @Query("email") String email);
 
-    @POST("auth/change-password")
+    @POST("auth/change-password") //NOTE: not used, needs to be adjusted based on the facility final DB and auth settings!
     Call<PasswordResetResponse> changePassword(
             @Header("Authorization") String token,
             @Body PasswordChangeRequest request

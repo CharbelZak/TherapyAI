@@ -9,6 +9,7 @@ import java.io.FileOutputStream;
 import java.security.SecureRandom;
 import java.security.spec.KeySpec;
 import java.util.Arrays;
+import java.io.InputStream;
 
 import javax.crypto.Cipher;
 import javax.crypto.CipherInputStream;
@@ -22,7 +23,7 @@ import javax.crypto.spec.SecretKeySpec;
 
 public class AESUtil {
     private static final String TAG = "EncryptionUtils";
-    private static final int GCM_IV_LENGTH = 12; // 96 bits
+    public static final int GCM_IV_LENGTH = 12; // 96 bits
     private static final int GCM_TAG_LENGTH = 128; // 128 bits
     private static final int SALT_LENGTH = 16;        // 16 bytes
     private static final int IV_LENGTH = 16;          // 16 bytes (AES block size)
@@ -151,6 +152,20 @@ public class AESUtil {
         }
         // Finally delete
         file.delete();
+    }
+
+    public static CipherInputStream createDecryptingInputStream(InputStream encryptedInputStream, SecretKey secretKey) throws Exception {
+        byte[] iv = new byte[GCM_IV_LENGTH];
+        int bytesRead = encryptedInputStream.read(iv);
+        if (bytesRead != GCM_IV_LENGTH) {
+            throw new IllegalArgumentException("Invalid encrypted file format: IV is missing or incomplete.");
+        }
+
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        GCMParameterSpec spec = new GCMParameterSpec(GCM_TAG_LENGTH, iv);
+        cipher.init(Cipher.DECRYPT_MODE, secretKey, spec);
+
+        return new CipherInputStream(encryptedInputStream, cipher);
     }
 
 

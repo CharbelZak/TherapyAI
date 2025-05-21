@@ -2,19 +2,22 @@ package com.example.therapyai.data.repository;
 
 import android.util.Log;
 
-import com.example.therapyai.TherapyAIApp;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
 import com.example.therapyai.data.local.EphemeralPrefs;
 import com.example.therapyai.data.local.models.NoteCard;
 import com.example.therapyai.data.remote.TherapyApiImpl;
 import com.example.therapyai.data.remote.models.SessionSubmissionResponse;
 import com.example.therapyai.util.AESUtil;
 import com.example.therapyai.util.HIPAAKeyManager;
-import com.google.gson.Gson; // For easier JSON creation in metadata
+import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -22,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
+import javax.crypto.CipherInputStream;
 import javax.crypto.SecretKey;
 
 import okhttp3.MediaType;
@@ -62,108 +66,124 @@ public class RecordingRepository {
     }
 
     /**
-     * Encrypts and uploads a recording session with notes.
-     * Handles cleanup of temporary files.
+     * Uploads an already encrypted recording session to the server.
      *
-     * @param rawAudioFilePath Path to the original unencrypted audio file.
-     * @param noteCards        List of notes (including potential summary).
-     * @param callback         Callback for success/failure.
+     * @param encryptedAudioFilePath Path to the already encrypted audio file.
+     * @param patientInfo           Patient information (e.g., name, ID).
+     * @param therapistInfo         Therapist information (e.g., name, ID).
+     * @param noteCards             List of note cards associated with the session.
+     * @param callback              Callback for success or failure.
      */
-    public void uploadRecordingSession(String rawAudioFilePath,
+    public void uploadRecordingSession(String encryptedAudioFilePath, // Path to the ALREADY ENCRYPTED file
                                        String patientInfo,
                                        String therapistInfo,
                                        List<NoteCard> noteCards,
                                        RecordingSubmissionCallback callback) {
 
-        File originalFile = new File(rawAudioFilePath);
-        File encryptedFile = null; // Keep track of the encrypted file for cleanup
-        String encryptedFilePath = null;
+        File encryptedFile = new File(encryptedAudioFilePath);
 
         try {
-            if (!originalFile.exists() || originalFile.length() == 0) {
-                Log.e(TAG, "Original audio file is missing or empty: " + rawAudioFilePath);
-                callback.onFailure("Audio file not found or is empty.");
-                logAuditEvent("SESSION_UPLOAD_ERROR", "Original file missing/empty: " + rawAudioFilePath);
+            if (!encryptedFile.exists() || encryptedFile.length() <= AESUtil.GCM_IV_LENGTH) {
+                Log.e(TAG, "Encrypted audio file is missing or too small: " + encryptedAudioFilePath);
+                callback.onFailure("Encrypted audio file not found or is invalid.");
+                logAuditEvent("SESSION_UPLOAD_ERROR_PRE_UPLOAD", "Encrypted file missing/invalid: " + encryptedAudioFilePath);
                 return;
             }
-            Log.d(TAG, "Original file size: " + originalFile.length());
+            Log.d(TAG, "Encrypted file for upload. Path: " + encryptedFile.getAbsolutePath() + ", Size: " + encryptedFile.length());
 
-            encryptedFilePath = TherapyAIApp.getInstance().getCacheDir().getAbsolutePath() + "/enc_" + UUID.randomUUID().toString() + ".aes";
-            encryptedFile = new File(encryptedFilePath);
-            Log.d(TAG, "Encrypting to: " + encryptedFilePath);
+            final SecretKey sessionKey = HIPAAKeyManager.getOrCreateKey(); // For decryption
 
+            RequestBody requestFile = new RequestBody() {
+                @Nullable
+                @Override
+                public MediaType contentType() {
+                    return MediaType.parse("application/octet-stream"); // Type of the DECRYPTED data
+                }
 
-            SecretKey sessionKey = HIPAAKeyManager.getOrCreateKey();
+                @Override
+                public long contentLength() {
+                    // Ai bot suggestion below if we cant send chunks:
+                    // Returning -1 enables chunked transfer if the server supports it.
+                    // To get the exact decrypted length, you'd have to either:
+                    // 1. Decrypt to a temp file first (less ideal for streaming).
+                    // 2. Read the original file size before encryption and store it.
+                    // 3. Perform a "dry run" decryption to count bytes.
+                    // For AES/GCM, decrypted_size = encrypted_size - IV_length - GCM_tag_length (if tag is part of file, not common for stream)
+                    // Since our IV is prepended, and GCM tag is handled by Cipher, it's tricky.
+                    // Best to return -1 or decrypt to temp file if server requires Content-Length.
+                    return -1;
+                }
 
-            AESUtil.encryptFile(originalFile, encryptedFile, sessionKey);
-            Log.d(TAG, "File encrypted successfully. Encrypted size: " + encryptedFile.length());
+                @Override
+                public void writeTo(@NonNull okio.BufferedSink sink) throws IOException {
+                    try (FileInputStream fis = new FileInputStream(encryptedFile);
+                         CipherInputStream cis = AESUtil.createDecryptingInputStream(fis, sessionKey)) {
 
-            if (!encryptedFile.exists() || encryptedFile.length() == 0) {
-                throw new IOException("Encrypted file was not created or is empty.");
-            }
+                        byte[] buffer = new byte[8192]; // Larger buffer for I/O
+                        int read;
+                        while ((read = cis.read(buffer)) != -1) {
+                            sink.write(buffer, 0, read);
+                        }
+                        // sink.flush(); // Not typically needed here, Retrofit/OkHttp handles it.
+                    } catch (Exception e) { // Catch crypto and IO exceptions during streaming
+                        Log.e(TAG, "Error during streaming decryption for upload", e);
+                        throw new IOException("Decryption stream failed: " + e.getMessage(), e);
+                    }
+                }
+            };
 
-            // Prepare Multipart Request Parts
-            RequestBody requestFile = RequestBody.create(MediaType.parse("application/octet-stream"), encryptedFile);
-            MultipartBody.Part filePart = MultipartBody.Part.createFormData("audio_file", encryptedFile.getName(), requestFile);
+            String originalFileName = "session_audio_" + UUID.randomUUID().toString() + ".m4a"; // Or more meaningful name
+            MultipartBody.Part filePart = MultipartBody.Part.createFormData("audio_file", originalFileName, requestFile);
 
             String metadataJson = prepareMetadata(noteCards, patientInfo, therapistInfo);
             RequestBody metadataBody = RequestBody.create(MediaType.parse("application/json"), metadataJson);
-            Log.d(TAG, "Metadata JSON: " + metadataJson);
-
 
             String token = ephemeralPrefs.getSessionToken();
             if (token == null) {
-                throw new IllegalStateException("User session token is missing. Cannot upload.");
+                callback.onFailure("User session token is missing.");
+                logAuditEvent("SESSION_UPLOAD_ERROR_AUTH", "Missing session token.");
+                return; // Return early
             }
             String authTokenHeader = "Bearer " + token;
 
-
-            Log.d(TAG, "Initiating API call to upload session...");
-            final File finalEncryptedFile = encryptedFile;
+            Log.d(TAG, "Initiating API call to upload DECRYPTED session data (via streaming)...");
             apiImpl.uploadSessionData(
-                    authTokenHeader, // Pass the full header
+                    authTokenHeader,
                     filePart,
                     metadataBody,
                     new TherapyApiImpl.ApiCallback<SessionSubmissionResponse>() {
                         @Override
                         public void onSuccess(SessionSubmissionResponse result) {
-                            Log.i(TAG, "Session upload successful for session ID: " + result.getSessionId());
-                            logAuditEvent("SESSION_UPLOAD_SUCCESS", "session ID: " + result.getSessionId());
+                            Log.i(TAG, "Session upload (decrypted stream) successful for session ID: " + result.getSessionId());
+                            logAuditEvent("SESSION_UPLOAD_SUCCESS", "session ID: " + result.getSessionId() + " (decrypted)");
                             callback.onSuccess(result);
                         }
 
                         @Override
-                        public void onError(String error) {//TODO: add better logging
-                            Log.e(TAG, "Session upload failed for therapist: " + therapistInfo + " - Error: " + error);
-                            logAuditEvent("SESSION_UPLOAD_FAILURE", "therapist: " + therapistInfo + ", Error: " + error);
+                        public void onError(String error) {
+                            Log.e(TAG, "Session upload (decrypted stream) failed - Therapist: " + therapistInfo + " - Error: " + error);
+                            logAuditEvent("SESSION_UPLOAD_FAILURE", "Therapist: " + therapistInfo + ", Error: " + error + " (decrypted stream)");
                             callback.onFailure("Upload failed: " + error);
                         }
                     });
 
+        } catch (SecurityException se) { // Catch key auth issues specifically
+            Log.e(TAG, "SecurityException during upload prep (likely user auth for key decryption)", se);
+            callback.onFailure("Key authentication required: " + se.getMessage()); // Pass specific message
+            logAuditEvent("SESSION_UPLOAD_ERROR_KEY_AUTH", se.getMessage());
         } catch (Exception e) {
-            Log.e(TAG, "Error during upload preparation or execution", e);
+            Log.e(TAG, "Error during upload preparation or execution (decrypted stream)", e);
             callback.onFailure("Error preparing upload: " + e.getMessage());
-            logAuditEvent("SESSION_UPLOAD_PREPARATION_ERROR", e.getMessage());
-
+            logAuditEvent("SESSION_UPLOAD_PREPARATION_ERROR", e.getMessage() + " (decrypted stream)");
         } finally {
-
-            if (originalFile.exists()) {
-                Log.d(TAG, "Cleaning up original file: " + originalFile.getAbsolutePath());
-                AESUtil.secureDelete(originalFile);
-            } else {
-                Log.w(TAG, "Original file cleanup skipped, file did not exist: " + originalFile.getAbsolutePath());
-            }
-
-            // Delete temporary encrypted file
+            // Securely delete the encrypted source file from the device after the upload attempt
             if (encryptedFile != null && encryptedFile.exists()) {
-                Log.d(TAG, "Cleaning up encrypted file: " + encryptedFile.getAbsolutePath());
-                if (!encryptedFile.delete()) {
-                    Log.w(TAG, "Failed to delete temporary encrypted file: " + encryptedFile.getAbsolutePath());
-                }
-            } else if (encryptedFilePath != null) {
-                Log.w(TAG, "Encrypted file cleanup skipped, file did not exist: " + encryptedFilePath);
+                Log.d(TAG, "Cleaning up ENCRYPTED source file after upload attempt: " + encryptedFile.getAbsolutePath());
+                AESUtil.secureDelete(encryptedFile);
+            } else if (encryptedAudioFilePath != null) { // Log if path was provided but file not found
+                Log.w(TAG, "Encrypted source file for cleanup not found (already deleted or never existed): " + encryptedAudioFilePath);
             }
-            Log.d(TAG,"File cleanup finished.");
+            Log.d(TAG,"File cleanup finished for upload process.");
         }
     }
 

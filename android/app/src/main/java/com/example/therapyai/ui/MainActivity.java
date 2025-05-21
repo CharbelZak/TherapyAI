@@ -19,11 +19,13 @@ import com.example.therapyai.data.local.SessionManager;
 import com.example.therapyai.data.repository.ProcessedDataRepository;
 import com.example.therapyai.ui.browse.InboxActivity;
 
+import com.example.therapyai.ui.browse.ProcessedDataDetailActivity;
 import com.example.therapyai.ui.welcome.WelcomeActivity;
 import com.google.android.material.badge.BadgeDrawable;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 public class MainActivity extends BaseSignedActivity {
+    private static final String TAG = "MainActivity";
 
     private SessionManager.UserType currentType;
     private BottomNavigationView bottomNavigation;
@@ -243,12 +245,26 @@ public class MainActivity extends BaseSignedActivity {
         String dataId = getIntent().getStringExtra("data_id");
         String source = getIntent().getStringExtra("notification_source");
 
-        if (dataId != null && "PROCESSED_DATA".equals(source)) {
-            // Open the inbox activity directly
-            Intent intent = new Intent(this, InboxActivity.class);
-            intent.putExtra("data_id", dataId);
-            intent.putExtra("notification_source", source);
+        // Assuming "PROCESSED_DATA" and "SESSION_READY" with a dataId should go to detail
+        if (dataId != null && ("PROCESSED_DATA".equals(source) || "SESSION_READY".equals(source))) {
+            Log.d(TAG, "Handling notification intent for " + source + " with dataId: " + dataId + ", navigating to detail.");
+            Intent intent = new Intent(this, ProcessedDataDetailActivity.class);
+            intent.putExtra(ProcessedDataDetailActivity.EXTRA_DATA_ID, dataId);
+            // intent.putExtra("notification_source", source); // Optional if detail activity needs it
+            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP); // Good for navigation
             startActivity(intent);
+
+            // Clear extras to prevent re-processing on e.g. orientation change
+            getIntent().removeExtra("data_id");
+            getIntent().removeExtra("notification_source");
+        } else if (source != null && "SESSION_READY".equals(source) && dataId == null) {
+            // SESSION_READY without a specific dataId, go to Inbox
+            Log.d(TAG, "Handling notification intent for generic " + source + ", navigating to inbox.");
+            Intent intent = new Intent(this, InboxActivity.class);
+            intent.putExtra("notification_source", source);
+            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(intent);
+            getIntent().removeExtra("notification_source"); // Clear this too
         }
     }
 

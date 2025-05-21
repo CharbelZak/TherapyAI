@@ -9,7 +9,6 @@ import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.graphics.Color;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
@@ -42,7 +41,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.therapyai.R;
 import com.example.therapyai.data.local.models.NoteCard;
 import com.example.therapyai.ui.adapters.NoteCardAdapter;
-import com.example.therapyai.ui.viewmodels.AudioVisualizerView;
+import com.example.therapyai.ui.views.AudioVisualizerView;
 import com.example.therapyai.ui.viewmodels.SessionViewModel; // Use SessionViewModel
 import com.example.therapyai.util.AESUtil;
 // Remove HIPAAKeyManager import if key generation is handled elsewhere (e.g., Activity/ViewModel init)
@@ -51,7 +50,6 @@ import com.google.android.material.button.MaterialButton;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -322,7 +320,8 @@ public class AudioRecordFragment extends Fragment {
 
             // --- Graceful handling of disconnection ---
             // Attempt to retrieve the file path if available and possible
-            String lastKnownPath = (recordingService != null) ? recordingService.getRawRecordingFile().getAbsolutePath() : null;
+            String lastKnownPath = (recordingService != null && recordingService.getEncryptedRecordingFile() != null) ?
+                    recordingService.getEncryptedRecordingFile().getAbsolutePath() : null;
 
             isBound = false;
             recordingService = null;
@@ -331,14 +330,12 @@ public class AudioRecordFragment extends Fragment {
 
             // If a file path was obtained, try to proceed to summary/review
             if (lastKnownPath != null && new File(lastKnownPath).exists()) {
-                Log.w(TAG, "Service disconnected, but found a recording file. Proceeding to next step.");
-                viewModel.setRawAudioFilePath(lastKnownPath); // Save path to ViewModel
-                navigateToNextStep(); // Navigate to summary
+                Log.w(TAG, "Service disconnected, but found an encrypted recording file. Proceeding.");
+                viewModel.setEncryptedAudioFilePath(lastKnownPath);
+                navigateToNextStep();
             } else {
                 Log.e(TAG, "Service disconnected, no valid recording file found. Cannot proceed.");
                 showErrorDialog(getString(R.string.dialog_title_error), getString(R.string.error_recording_interrupted));
-                // Consider navigating back or disabling further actions
-                // navController.popBackStack(R.id.formFragment, false); // Go back to form
             }
         }
     };
@@ -475,23 +472,26 @@ public class AudioRecordFragment extends Fragment {
     }
 
     private void startActualRecording() {
-        // Reuse logic from Activity
         if (!isBound || recordingService == null) {
             Log.e(TAG, "Cannot start recording, service not bound.");
             Toast.makeText(requireContext(), R.string.toast_recording_start_failed, Toast.LENGTH_SHORT).show();
             return;
         }
         try {
-            // Reset notes in ViewModel *before* starting a new recording?
-            // viewModel.clearOtherNotes(); // If needed
-            recordingService.startRecording();
-            sessionFinishedOrCancelled = false; // Reset flag
+            // viewModel.clearOtherNotes(); // Consider if this is desired
+            recordingService.startRecording(); // This can now throw IOException or SecurityException
+            sessionFinishedOrCancelled = false;
             updateUiBasedOnServiceState();
-            startUiUpdates(); // Restart timer/polling
+            startUiUpdates();
             Log.i(TAG, "Start recording command sent to service.");
+        } catch (SecurityException se) { // Catch key auth issues specifically
+            Log.e(TAG, "Security error starting recording (likely user auth needed for key)", se);
+            viewModel.requestUserAuthentication(SessionViewModel.AuthReason.START_RECORDING);
+            updateUiBasedOnServiceState(); // Reflect that recording didn't start
         } catch (IOException e) {
             Log.e(TAG, "Error starting recording via service", e);
-            Toast.makeText(requireContext(), R.string.toast_recording_start_failed + ": " + e.getMessage(), Toast.LENGTH_LONG).show();
+             Toast.makeText(requireContext(), getString(R.string.toast_recording_start_failed) + ": " + e.getMessage(), Toast.LENGTH_LONG).show();
+            viewModel.postErrorMessage(getString(R.string.toast_recording_start_failed) + ": " + e.getMessage());
             updateUiBasedOnServiceState();
         }
     }
@@ -518,32 +518,32 @@ public class AudioRecordFragment extends Fragment {
     private void stopActualRecordingAndProceed() {
         if (!isBound || recordingService == null) {
             Log.e(TAG,"Cannot stop recording, service not bound.");
-            showErrorDialog(getString(R.string.dialog_title_error), getString(R.string.error_service_unavailable_stop));
-            startUiUpdates();
+            viewModel.postErrorMessage(getString(R.string.error_service_unavailable_stop));
+            startUiUpdates(); // Or reset UI more thoroughly
             return;
         }
 
-        File rawFile = recordingService.getRawRecordingFile();
+        File encFile = (recordingService != null) ? recordingService.getEncryptedRecordingFile() : null;
         long finalElapsedTime = recordingService.getElapsedTimeMillis();
 
-        recordingService.stopRecordingAndForeground();
+        recordingService.stopRecordingAndForeground(); // This should be safe
         sessionFinishedOrCancelled = true;
 
         if (timerTextView != null) timerTextView.setText(formatElapsedTime(finalElapsedTime));
-        updateUiBasedOnServiceState(); // Reflect stopped state in UI
+        updateUiBasedOnServiceState();
 
-        if (rawFile != null && rawFile.exists() && rawFile.length() > 100) {
-            Log.i(TAG,"Recording stopped. Saving path to ViewModel and navigating.");
-            viewModel.setRawAudioFilePath(rawFile.getAbsolutePath());
+        if (encFile != null && encFile.exists() && encFile.length() > (AESUtil.GCM_IV_LENGTH + 100)) {
+            Log.i(TAG,"Recording stopped. Encrypted file available. Saving path to ViewModel and navigating.");
+            viewModel.setEncryptedAudioFilePath(encFile.getAbsolutePath());
             navigateToNextStep();
         } else {
-            Log.e(TAG, "Stop recording: No valid audio file found or file too small. Path: " + (rawFile != null ? rawFile.getAbsolutePath() : "null"));
-            showErrorDialog(getString(R.string.dialog_title_error), getString(R.string.error_no_audio_file));
-            // Clear notes in ViewModel?
-            // viewModel.clearOtherNotes();
-            // updateUiBasedOnServiceState(); // Reset UI (already called above)
+            Log.e(TAG, "Stop recording: No valid ENCRYPTED audio file or file too small. Path: " + (encFile != null ? encFile.getAbsolutePath() : "null"));
+            viewModel.postErrorMessage(getString(R.string.error_no_audio_file));
+            // Consider what state the UI should be in. If we are here, recording likely failed.
+            // ViewModel might need a "resetSessionState" method.
         }
     }
+
 
     // --- Permissions ---
 
@@ -618,7 +618,7 @@ public class AudioRecordFragment extends Fragment {
     private void showAddNoteDialog() {
         // Reuse logic from Activity, but save to ViewModel
         if (!isBound || recordingService == null || !recordingService.isRecording()) {
-            Toast.makeText(requireContext(), "Cannot add note - no active session.", Toast.LENGTH_SHORT).show();
+            viewModel.postErrorMessage("Cannot add note - no active recording session.");
             return;
         }
 
@@ -701,16 +701,16 @@ public class AudioRecordFragment extends Fragment {
         Log.d(TAG, "User confirmed cancellation. Cleaning up...");
         sessionFinishedOrCancelled = true; // Mark as explicitly cancelled
         if (isBound && recordingService != null) {
-            File rawFile = recordingService.getRawRecordingFile();
+            File encFileToCancel = (recordingService != null) ? recordingService.getEncryptedRecordingFile() : null;
             recordingService.stopRecordingAndForeground(); // Stop service
 
             // Secure delete in background
-            if (rawFile != null && rawFile.exists()) {
-                Log.d(TAG, "Securely deleting raw file on cancel: " + rawFile.getAbsolutePath());
+            if (encFileToCancel != null && encFileToCancel.exists()) { // NEW
+                Log.d(TAG, "Securely deleting ENCRYPTED file on cancel: " + encFileToCancel.getAbsolutePath());
                 if (!executorService.isShutdown()) {
                     executorService.submit(() -> {
-                        AESUtil.secureDelete(rawFile);
-                        Log.d(TAG, "Background secure delete finished for cancelled file.");
+                        AESUtil.secureDelete(encFileToCancel);
+                        Log.d(TAG, "Background secure delete finished for cancelled ENCRYPTED file.");
                     });
                 } else {
                     Log.w(TAG,"Executor service shutdown, cannot delete file in background.");

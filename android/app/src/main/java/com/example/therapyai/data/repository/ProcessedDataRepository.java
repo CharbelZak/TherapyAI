@@ -10,7 +10,7 @@ import com.example.therapyai.data.local.models.TranscriptDetail;
 import com.example.therapyai.data.local.models.TranscriptItem;
 import com.example.therapyai.data.remote.TherapyApiImpl;
 import com.example.therapyai.data.remote.models.ProcessedDataEntryResponse;
-import com.example.therapyai.data.remote.models.SessionTranscriptResponse;
+import com.example.therapyai.data.remote.models.TranscriptSentenceResponse;
 import com.example.therapyai.data.remote.models.TranscriptDetailResponse;
 import com.google.gson.Gson;
 
@@ -156,9 +156,9 @@ public class ProcessedDataRepository {
         isLoading.postValue(true);
         errorState.postValue(null);
 
-        List<SessionTranscriptResponse> submissionList = editedItems.stream()
+        List<TranscriptSentenceResponse> submissionList = editedItems.stream()
                 .map(item -> {
-                    SessionTranscriptResponse resp = new SessionTranscriptResponse();
+                    TranscriptSentenceResponse resp = new TranscriptSentenceResponse();
                     resp.setSpeaker(item.getSpeaker());
                     resp.setText(item.getText());
                     resp.setTimestamp(item.getTimestamp());
@@ -196,7 +196,7 @@ public class ProcessedDataRepository {
         );
     }
 
-    private static TranscriptItem toTranscriptItem(SessionTranscriptResponse response) {
+    private static TranscriptItem toTranscriptItem(TranscriptSentenceResponse response) {
         if (response == null) return null;
         return new TranscriptItem(
                 response.getSpeaker(),

@@ -18,13 +18,12 @@ import com.example.therapyai.data.remote.models.PasswordChangeRequest;
 import com.example.therapyai.data.remote.models.PasswordResetResponse;
 import com.example.therapyai.data.remote.models.ProcessedDataEntryResponse;
 import com.example.therapyai.data.remote.models.SessionSubmissionResponse;
-import com.example.therapyai.data.remote.models.SessionTranscriptResponse;
+import com.example.therapyai.data.remote.models.TranscriptSentenceResponse;
 import com.example.therapyai.data.remote.models.TranscriptDetailResponse;
 import com.google.gson.Gson; // Keep if used for metadata/mocking
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date; // Keep if used for mocking
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -583,7 +582,7 @@ public class TherapyApiImpl {
 
     private TranscriptDetailResponse getMockTranscriptDetailResponse(String dataId) {
         TranscriptDetailResponse response = new TranscriptDetailResponse();
-        List<SessionTranscriptResponse> transcriptList = new ArrayList<>();
+        List<TranscriptSentenceResponse> transcriptList = new ArrayList<>();
 
         switch (dataId) {
             case "mock_transcript_id_001":
@@ -630,8 +629,8 @@ public class TherapyApiImpl {
     }
 
     // Helper for creating mock transcript lines
-    private SessionTranscriptResponse createTranscriptLine(String speaker, String text, String timestamp) {
-        SessionTranscriptResponse line = new SessionTranscriptResponse();
+    private TranscriptSentenceResponse createTranscriptLine(String speaker, String text, String timestamp) {
+        TranscriptSentenceResponse line = new TranscriptSentenceResponse();
         line.setSpeaker(speaker);
         line.setText(text);
         line.setTimestamp(timestamp);
