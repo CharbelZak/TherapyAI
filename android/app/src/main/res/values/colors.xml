@@ -84,6 +84,17 @@
     <color name="custom_resume_green">#4CAF50</color> <!-- Standard Material Green 500 -->
     <color name="on_custom_resume_green">#FFFFFF</color> <!-- White for contrast -->
 
+    <color name="sentiment_positive">#4CAF50</color>
+    <color name="sentiment_neutral">#9E9E9E</color>
+    <color name="sentiment_negative">#F44336</color>
+    <color name="sentiment_mixed">#FFC107</color>
+    <color name="therapist_indicator_color">#2196F3</color>
+
+
+
+
+
+
 
 </resources>
 

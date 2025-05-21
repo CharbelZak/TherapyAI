@@ -90,7 +90,7 @@ public class FormFragment extends Fragment {
         setupListeners();
         updateStartSessionButtonState();
 
-        selectedCard = viewModel.getSelectedCard();
+        selectedCard = viewModel.selectedCard.getValue();
         if (selectedCard == null) {
             Log.e(TAG, "Error: Selected CardItem is null in arguments.");
             Toast.makeText(getContext(), "Error: Session data missing.", Toast.LENGTH_LONG).show();

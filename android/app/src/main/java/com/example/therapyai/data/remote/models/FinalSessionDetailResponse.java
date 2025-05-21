@@ -38,23 +38,19 @@ public class FinalSessionDetailResponse {
 
     // Nested class for Sentiment Score Entries (Transcript)
     public static class SentimentScoreEntry {
-        // Naming matches the JSON keys exactly
-        private String therapist_sentence;
-        private String therapist_sentence_time;
-        private String patient_sentence;
-        private String patient_sentence_time;
+        private String speaker;
+        private String text;
+        private String timestamp;
         private double positive;
         private double neutral;
         private double negative;
 
-        public String getTherapist_sentence() { return therapist_sentence; }
-        public void setTherapist_sentence(String therapist_sentence) { this.therapist_sentence = therapist_sentence; }
-        public String getTherapist_sentence_time() { return therapist_sentence_time; }
-        public void setTherapist_sentence_time(String therapist_sentence_time) { this.therapist_sentence_time = therapist_sentence_time; }
-        public String getPatient_sentence() { return patient_sentence; }
-        public void setPatient_sentence(String patient_sentence) { this.patient_sentence = patient_sentence; }
-        public String getPatient_sentence_time() { return patient_sentence_time; }
-        public void setPatient_sentence_time(String patient_sentence_time) { this.patient_sentence_time = patient_sentence_time; }
+        public String getSpeaker() { return speaker; }
+        public void setSpeaker(String speaker) { this.speaker = speaker; }
+        public String getText() { return text; }
+        public void setText(String text) { this.text = text; }
+        public String getTimestamp() { return timestamp; }
+        public void setTimestamp(String timestamp) { this.timestamp = timestamp; }
         public double getPositive() { return positive; }
         public void setPositive(double positive) { this.positive = positive; }
         public double getNeutral() { return neutral; }

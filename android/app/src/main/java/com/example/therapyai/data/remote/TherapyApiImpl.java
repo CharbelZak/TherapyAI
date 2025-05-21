@@ -518,13 +518,21 @@ public class TherapyApiImpl {
         String[] patientLines = {"Okay, I guess. A bit anxious about the presentation next week.", "It's just... overwhelming. I keep thinking I'll mess up completely.", "Like, 'Everyone will think I'm incompetent', 'I'll forget everything'.", "Yeah... I guess I do jump to the worst conclusion.", "Well... I have prepared a lot. And I've given okay presentations before.", "Maybe... 'It's normal to be nervous, but I'm prepared and can handle it.'", "Okay, I guess. A bit anxious about the presentation next week.", "It's just... overwhelming. I keep thinking I'll mess up completely.", "Like, 'Everyone will think I'm incompetent', 'I'll forget everything'.", "Yeah... I guess I do jump to the worst conclusion.", "Well... I have prepared a lot. And I've given okay presentations before.", "Maybe... 'It's normal to be nervous, but I'm prepared and can handle it.'" };
         float baseTime = 0;
         for (int i = 0; i < Math.min(therapistLines.length, patientLines.length); i++) {
-            FinalSessionDetailResponse.SentimentScoreEntry entry = new FinalSessionDetailResponse.SentimentScoreEntry();
-            entry.setTherapist_sentence(therapistLines[i]);
-            entry.setTherapist_sentence_time(String.format("%.1f", baseTime)); // Time in seconds
+            FinalSessionDetailResponse.SentimentScoreEntry entryTherapist = new FinalSessionDetailResponse.SentimentScoreEntry();
+            entryTherapist.setText(therapistLines[i]);
+            entryTherapist.setTimestamp(String.format("%.1f", baseTime)); // Time in seconds
             baseTime += 5.0 + Math.random() * 15.0; // Add 5-20 sec
-            entry.setPatient_sentence(patientLines[i]);
-            entry.setPatient_sentence_time(String.format("%.1f", baseTime));
+            entryTherapist.setSpeaker("Therapist");
+            entryTherapist.setPositive(0.0);
+            entryTherapist.setNeutral(1.0);
+            entryTherapist.setNegative(0.0);
+            transcript.add(entryTherapist);
+
+            FinalSessionDetailResponse.SentimentScoreEntry entryPatient = new FinalSessionDetailResponse.SentimentScoreEntry();
+            entryPatient.setText(patientLines[i]);
+            entryPatient.setTimestamp(String.format("%.1f", baseTime));
             baseTime += 10.0 + Math.random() * 40.0; // Add 10-50 sec
+            entryPatient.setSpeaker("Patient");
 
             // Assign mock sentiments (make them vary a bit)
             double neg = Math.random() * 0.4; // More likely neutral/positive
@@ -540,10 +548,10 @@ public class TherapyApiImpl {
                 neu = 0;
             }
 
-            entry.setNegative(neg);
-            entry.setNeutral(neu);
-            entry.setPositive(pos);
-            transcript.add(entry);
+            entryPatient.setNegative(neg);
+            entryPatient.setNeutral(neu);
+            entryPatient.setPositive(pos);
+            transcript.add(entryPatient);
         }
         detail.setSentiment_scores(transcript);
 

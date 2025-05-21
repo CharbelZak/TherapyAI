@@ -241,10 +241,10 @@ public class SearchRepository {
             throw new IllegalArgumentException("Cannot convert null SessionDetailResponse");
         }
 
-        // Convert Notes
         List<String> generalNotes = new ArrayList<>();
         List<TimedNote> timedNotes = new ArrayList<>();
         String summary = response.getSummary() != null ? response.getSummary() : "";
+
         if (response.getGeneralNotes() != null) {
             generalNotes.addAll(response.getGeneralNotes());
         }
@@ -254,28 +254,31 @@ public class SearchRepository {
                     .collect(Collectors.toList());
         }
 
-        // Convert Transcript/Sentiment Entries
         List<FinalTranscriptEntry> transcriptEntries = new ArrayList<>();
         if (response.getSentiment_scores() != null) {
             transcriptEntries = response.getSentiment_scores().stream()
-                    .map(se -> new FinalTranscriptEntry(
-                            se.getTherapist_sentence(),
-                            se.getTherapist_sentence_time(),
-                            se.getPatient_sentence(),
-                            se.getPatient_sentence_time(),
-                            new SentimentScore(
-                                    (float) se.getPositive(), // Cast from double
-                                    (float) se.getNeutral(),
-                                    (float) se.getNegative()
-                            )
-                    ))
+                    .map(apiEntry -> {
+                        SentimentScore score = null;
+                        if ("Patient".equalsIgnoreCase(apiEntry.getSpeaker())) {
+                            score = new SentimentScore(
+                                    (float) apiEntry.getPositive(),
+                                    (float) apiEntry.getNeutral(),
+                                    (float) apiEntry.getNegative()
+                            );
+                        }
+                        return new FinalTranscriptEntry(
+                                apiEntry.getSpeaker(),
+                                apiEntry.getText(),
+                                apiEntry.getTimestamp(),
+                                score // This can be null if speaker is Therapist
+                        );
+                    })
                     .collect(Collectors.toList());
         }
 
-        // Create the final SessionDetail object
         return new FinalSessionDetail(
                 response.getSessionId(),
-                null,
+                null, // Assuming patientDateOfBirth is not directly in FinalSessionDetail but fetched if needed
                 response.getTherapist_name(),
                 response.getTherapist_email(),
                 response.getPatient_id(),
@@ -285,9 +288,9 @@ public class SearchRepository {
                 generalNotes,
                 timedNotes,
                 summary,
-                response.getPositive(),
-                response.getNeutral(),
-                response.getNegative(),
+                response.getPositive(), // Overall session positive
+                response.getNeutral(),  // Overall session neutral
+                response.getNegative(), // Overall session negative
                 transcriptEntries
         );
     }

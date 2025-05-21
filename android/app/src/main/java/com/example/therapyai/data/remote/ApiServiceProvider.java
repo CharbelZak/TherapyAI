@@ -15,7 +15,7 @@ import retrofit2.converter.gson.GsonConverterFactory;
 public class ApiServiceProvider {
     private static TherapyApiService instance;       // Main service (with TokenAuthenticator)
     private static TherapyApiService authlessService; // For refresh calls only
-    private static final String BASE_URL = "https://therapyai-flask-fyg6dvamhcgbcxc3.israelcentral-01.azurewebsites.net";
+    private static final String BASE_URL = "https://therapyai-cvbah9c0fua0dvb3.israelcentral-01.azurewebsites.net";
 
     public static synchronized TherapyApiService getInstance() {
         if (instance == null) {

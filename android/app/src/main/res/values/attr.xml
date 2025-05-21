@@ -9,6 +9,18 @@
     <attr name="colorSelectedCategoryBtn" format="reference|color" />
     <attr name="colorOnCategoryBtnText" format="reference|color" />
 
+    <attr name="colorOnSurfaceVariant" format="reference|color" />
+    <attr name="colorOnSurface" format="reference|color" />
+    <attr name="colorOnPrimary" format="reference|color" />
+
+
+    <attr name="positiveSentimentColor" format="color" />
+    <attr name="neutralSentimentColor" format="color" />
+    <attr name="negativeSentimentColor" format="color" />
+    <attr name="mixedSentimentColor" format="color" />
+    <attr name="therapistIndicatorColor" format="color" />
+
+
     <attr name="materialCardViewOutlineStyle" format="reference"/>
 
 </resources>

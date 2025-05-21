@@ -41,8 +41,6 @@ try:
     user_tokens_container = database.create_container_if_not_exists(
         id="user_tokens_container", partition_key=PartitionKey(path="/id"), default_ttl=-1 # Use TTL for tokens
     )
-    # IMPORTANT: Assuming /therapist_id is the PK for session_headers_container
-    # If it's /id (session_id), then many queries in routes.py need enable_cross_partition_query=True
     session_headers_container = database.create_container_if_not_exists(
         id="session_headers_container", partition_key=PartitionKey(path="/therapist_id")
     )
@@ -101,48 +99,6 @@ def generate_mock_transcript_sentences(num_turns=random.randint(8, 15)):
         current_time_ticks += random.randint(10, 35) * 10_000_000 # 10-35s for patient
     return segments
 
-
-# def generate_mock_sentiment_score_entries(transcript_sentences):
-#     sentiment_score_entries = []
-#     i = 0
-#     while i < len(transcript_sentences):
-#         therapist_sentence, therapist_time = None, None
-#         patient_sentence, patient_time = None, None
-#         sentiment = {"positive": 0.333, "neutral": 0.334, "negative": 0.333} 
-
-#         current_seg = transcript_sentences[i]
-#         if current_seg["speaker"].upper() == "THERAPIST":
-#             therapist_sentence = current_seg["text"]
-#             therapist_time = current_seg["timestamp"]
-#             i += 1
-#             if i < len(transcript_sentences) and transcript_sentences[i]["speaker"].upper() == "PATIENT":
-#                 patient_seg_next = transcript_sentences[i]
-#                 patient_sentence = patient_seg_next["text"]
-#                 patient_time = patient_seg_next["timestamp"]
-#                 pos, neu, neg = random.uniform(0,1), random.uniform(0,1), random.uniform(0,1)
-#                 total = pos + neu + neg
-#                 if total > 0: sentiment = {"positive":round(pos/total,3), "neutral":round(neu/total,3), "negative":round(1.0-round(pos/total,3)-round(neu/total,3),3)}
-#                 i += 1
-#         elif current_seg["speaker"].upper() == "PATIENT":
-#             patient_sentence = current_seg["text"]
-#             patient_time = current_seg["timestamp"]
-#             pos, neu, neg = random.uniform(0,1), random.uniform(0,1), random.uniform(0,1)
-#             total = pos + neu + neg
-#             if total > 0: sentiment = {"positive":round(pos/total,3), "neutral":round(neu/total,3), "negative":round(1.0-round(pos/total,3)-round(neu/total,3),3)}
-#             i += 1
-#         else: # Unknown speaker or unexpected structure
-#             logger.warning(f"Skipping segment with unknown speaker: {current_seg.get('speaker')}")
-#             i += 1
-#             continue
-
-#         if therapist_sentence or patient_sentence:
-#             sentiment_score_entries.append({
-#                 "therapist_sentence": therapist_sentence, "therapist_sentence_time": therapist_time,
-#                 "patient_sentence": patient_sentence, "patient_sentence_time": patient_time,
-#                 **sentiment
-#             })
-#     return sentiment_score_entries
-
 def generate_mock_final_sentiment_scores(transcript_sentences):
     """
     Generates a list of sentiment score entries for a finalized session,
@@ -190,7 +146,7 @@ def create_user_item(number, user_type="patient", password_plain=PLAIN_PASSWORD)
 
     if user_type == "therapist" and number == 1: # Test therapist
         fn, ln = "Dr. Olivia", "Hayes" # This will generate olivia.hayes1@example.health
-    if user_type == "therapist" and number == 2: # Test therapist
+    elif user_type == "therapist" and number == 2: # Test therapist
         fn, ln = "Dr. Alex", "Lebed" # This will generate Alex.Lebed2@example.health
     elif user_type == "patient" and number == 1: # Test patient 1 (for upload metadata if needed, or general use)
         fn, ln = "Jordan", "White"   # This will generate jordan.white1@example.health

@@ -68,7 +68,7 @@ public class TherapyAIApp extends Application {
 
         LocalStorageManager.getInstance().applyThemeFromPreferences();
 
-        initRepositories(true); // TODO: change to false when adding api source
+        initRepositories(false); // TODO: change to false when adding api source
 
         db = AppDatabase.getDatabase(this);
 

@@ -10,6 +10,7 @@ import android.view.ViewGroup;
 import androidx.annotation.ColorInt;
 
 import com.example.therapyai.R;
+import com.example.therapyai.data.local.models.SentimentScore;
 import com.example.therapyai.data.local.models.SessionSummary;
 import com.example.therapyai.data.local.models.FinalTranscriptEntry;
 import com.github.mikephil.charting.charts.BarChart;
@@ -132,47 +133,160 @@ public class SentimentChartHelper {
         }
     }
 
-    public static void updateSentimentBarChartData(BarChart chart, List<FinalTranscriptEntry> transcript, Context context) {
-        if (chart == null || context == null) return;
-        if (transcript == null || transcript.isEmpty()) {
+//    public static void updateSentimentBarChartData(BarChart chart, List<FinalTranscriptEntry> transcript, Context context) {
+//        if (chart == null || context == null) return;
+//        if (transcript == null || transcript.isEmpty()) {
+//            chart.clear();
+//            chart.setNoDataText("No transcript data available.");
+//            chart.getXAxis().setValueFormatter(null); // Clear old formatter
+//            chart.notifyDataSetChanged();
+//            chart.invalidate();
+//            return;
+//        }
+//
+//        Log.d(TAG, "Updating chart data with " + transcript.size() + " transcript entries.");
+//
+//        ArrayList<BarEntry> positiveValues = new ArrayList<>();
+//        ArrayList<BarEntry> neutralValues = new ArrayList<>();
+//        ArrayList<BarEntry> negativeValues = new ArrayList<>();
+//
+//        TypedValue typedValue = new TypedValue();
+//        context.getTheme().resolveAttribute(R.attr.positiveSentimentColor, typedValue, true);
+//        int positiveColor = typedValue.data;
+//        context.getTheme().resolveAttribute(R.attr.neutralSentimentColor, typedValue, true);
+//        int neutralColor = typedValue.data;
+//        context.getTheme().resolveAttribute(R.attr.negativeSentimentColor, typedValue, true);
+//        int negativeColor = typedValue.data;
+//
+//
+//        for (int i = 0; i < transcript.size(); i++) {
+//            FinalTranscriptEntry entry = transcript.get(i);
+//            SentimentScore score = entry.getSentimentScore();
+//
+//            // If therapist or no score, use 0f for all sentiments to make the bar "empty" or non-existent
+//            // This maintains the index for chart selection to map to RecyclerView
+//            if ("Therapist".equalsIgnoreCase(entry.getSpeaker()) || score == null) {
+//                positiveValues.add(new BarEntry(i, 0f));
+//                neutralValues.add(new BarEntry(i, 0f)); // Effectively makes therapist bars invisible if Y min is 0
+//                negativeValues.add(new BarEntry(i, 0f));
+//            } else { // Patient with a score
+//                positiveValues.add(new BarEntry(i, score.getPositive()));
+//                neutralValues.add(new BarEntry(i, score.getNeutral()));
+//                negativeValues.add(new BarEntry(i, score.getNegative()));
+//            }
+//        }
+//
+//        BarDataSet positiveSet = new BarDataSet(positiveValues, "Positive");
+//        positiveSet.setColor(positiveColor);
+//        positiveSet.setDrawValues(false);
+//
+//        BarDataSet neutralSet = new BarDataSet(neutralValues, "Neutral");
+//        neutralSet.setColor(neutralColor);
+//        neutralSet.setDrawValues(false);
+//
+//        BarDataSet negativeSet = new BarDataSet(negativeValues, "Negative");
+//        negativeSet.setColor(negativeColor);
+//        negativeSet.setDrawValues(false);
+//
+//
+//        ArrayList<IBarDataSet> dataSets = new ArrayList<>();
+//        dataSets.add(negativeSet); // Order can matter for stacking, but for grouping it's about labels
+//        dataSets.add(neutralSet);
+//        dataSets.add(positiveSet);
+//
+//        BarData data = new BarData(dataSets);
+//        data.setBarWidth(BAR_WIDTH);
+//        // data.setValueTextColor(Color.BLACK); // If values were shown
+//
+//        chart.setData(data);
+//
+//        int groupCount = transcript.size(); // Number of x-axis positions
+//        if (groupCount > 0) {
+//            // Configure X Axis limits and labels
+//            chart.getXAxis().setAxisMinimum(-0.5f); // Start before the first group
+//            chart.getXAxis().setAxisMaximum(groupCount - 1 + 0.5f); // End after the last group
+//            // Center labels for grouped bars
+//            chart.getXAxis().setCenterAxisLabels(true);
+//
+//            // Custom formatter for X-axis to show time
+//            TimeAxisValueFormatter formatter = new TimeAxisValueFormatter(transcript);
+//            chart.getXAxis().setValueFormatter(formatter);
+//
+//            // Group the bars.
+//            // FromX: the starting X value (usually 0 for the first group)
+//            // groupSpace: space between groups of bars
+//            // barSpace: space between individual bars within a group
+//            chart.groupBars(0f, GROUP_SPACE, BAR_SPACE);
+//
+//            // Adjust label count if needed, though often automatic is fine
+//            int maxLabels = Math.min(groupCount, Math.max(5, groupCount / 4)); // Heuristic for label count
+//            chart.getXAxis().setLabelCount(maxLabels, false);
+//
+//        } else {
+//            chart.getXAxis().setAxisMinimum(0f);
+//            chart.getXAxis().setAxisMaximum(0f);
+//            chart.getXAxis().setValueFormatter(null);
+//        }
+//
+//        chart.notifyDataSetChanged(); // 알림 변경
+//        chart.invalidate(); // Redraw chart
+//    }
+    public static List<FinalTranscriptEntry> updateSentimentBarChartData(BarChart chart, List<FinalTranscriptEntry> fullTranscript, Context context) {
+        if (chart == null || context == null) return new ArrayList<>();
+
+        // Filter for patient entries with scores
+        List<FinalTranscriptEntry> patientEntriesWithScores = new ArrayList<>();
+        if (fullTranscript != null) {
+            for (FinalTranscriptEntry entry : fullTranscript) {
+                if ("Patient".equalsIgnoreCase(entry.getSpeaker()) && entry.getSentimentScore() != null) {
+                    patientEntriesWithScores.add(entry);
+                }
+            }
+        }
+
+        if (patientEntriesWithScores.isEmpty()) {
             chart.clear();
-            chart.setNoDataText("No transcript data available.");
+            chart.setNoDataText("No patient sentiment data available.");
             chart.getXAxis().setValueFormatter(null);
             chart.notifyDataSetChanged();
             chart.invalidate();
-            return;
+            return patientEntriesWithScores; // Return the empty filtered list
         }
 
-        Log.d(TAG, "Updating chart data with " + transcript.size() + " entries.");
+        Log.d(TAG, "Updating chart data with " + patientEntriesWithScores.size() + " patient entries.");
 
         ArrayList<BarEntry> positiveValues = new ArrayList<>();
         ArrayList<BarEntry> neutralValues = new ArrayList<>();
         ArrayList<BarEntry> negativeValues = new ArrayList<>();
 
-        for (int i = 0; i < transcript.size(); i++) {
-            FinalTranscriptEntry entry = transcript.get(i);
-            float negVal = 0f, neuVal = 0f, posVal = 0f;
-            if (entry.getSentimentScore() != null) {
-                negVal = entry.getSentimentScore().getNegative();
-                neuVal = entry.getSentimentScore().getNeutral();
-                posVal = entry.getSentimentScore().getPositive();
-            }
-            negativeValues.add(new BarEntry(i, negVal));
-            neutralValues.add(new BarEntry(i, neuVal));
-            positiveValues.add(new BarEntry(i, posVal));
+        TypedValue typedValue = new TypedValue();
+        context.getTheme().resolveAttribute(R.attr.positiveSentimentColor, typedValue, true);
+        int positiveColor = typedValue.data;
+        context.getTheme().resolveAttribute(R.attr.neutralSentimentColor, typedValue, true);
+        int neutralColor = typedValue.data;
+        context.getTheme().resolveAttribute(R.attr.negativeSentimentColor, typedValue, true);
+        int negativeColor = typedValue.data;
+
+        for (int i = 0; i < patientEntriesWithScores.size(); i++) {
+            FinalTranscriptEntry entry = patientEntriesWithScores.get(i);
+            SentimentScore score = entry.getSentimentScore(); // Already checked for nullness
+            // X value is the index in the patientEntriesWithScores list
+            positiveValues.add(new BarEntry(i, score.getPositive()));
+            neutralValues.add(new BarEntry(i, score.getNeutral()));
+            negativeValues.add(new BarEntry(i, score.getNegative()));
         }
 
-        BarDataSet negativeSet = new BarDataSet(negativeValues, "Negative");
-        negativeSet.setColor(Color.parseColor("#F44336"));
-        negativeSet.setDrawValues(false);
+        BarDataSet positiveSet = new BarDataSet(positiveValues, "Positive");
+        positiveSet.setColor(positiveColor);
+        positiveSet.setDrawValues(false);
 
         BarDataSet neutralSet = new BarDataSet(neutralValues, "Neutral");
-        neutralSet.setColor(Color.parseColor("#9E9E9E"));
+        neutralSet.setColor(neutralColor);
         neutralSet.setDrawValues(false);
 
-        BarDataSet positiveSet = new BarDataSet(positiveValues, "Positive");
-        positiveSet.setColor(Color.parseColor("#4CAF50"));
-        positiveSet.setDrawValues(false);
+        BarDataSet negativeSet = new BarDataSet(negativeValues, "Negative");
+        negativeSet.setColor(negativeColor);
+        negativeSet.setDrawValues(false);
 
         ArrayList<IBarDataSet> dataSets = new ArrayList<>();
         dataSets.add(negativeSet);
@@ -181,29 +295,35 @@ public class SentimentChartHelper {
 
         BarData data = new BarData(dataSets);
         data.setBarWidth(BAR_WIDTH);
-
         chart.setData(data);
 
-        int groupCount = transcript.size();
+        int groupCount = patientEntriesWithScores.size(); // Number of x-axis positions based on patient entries
+
         if (groupCount > 0) {
             chart.getXAxis().setAxisMinimum(-0.5f);
-            chart.getXAxis().setAxisMaximum(groupCount - 0.5f + 0.5f);
-
-            TimeAxisValueFormatter formatter = new TimeAxisValueFormatter(transcript);
-            chart.getXAxis().setValueFormatter(formatter);
-
+            chart.getXAxis().setAxisMaximum(groupCount - 1 + 0.5f);
             chart.getXAxis().setCenterAxisLabels(true);
+
+            // Pass the filtered list to the formatter
+            TimeAxisValueFormatter formatter = new TimeAxisValueFormatter(patientEntriesWithScores);
+            chart.getXAxis().setValueFormatter(formatter);
 
             chart.groupBars(0f, GROUP_SPACE, BAR_SPACE);
 
-            int maxLabels = Math.min(groupCount, Math.max(5, groupCount / 3));
+            int maxLabels = Math.min(groupCount, Math.max(5, groupCount / 4));
             chart.getXAxis().setLabelCount(maxLabels, false);
+        } else {
+            chart.getXAxis().setAxisMinimum(0f);
+            chart.getXAxis().setAxisMaximum(0f);
+            chart.getXAxis().setValueFormatter(null);
         }
-
 
         chart.notifyDataSetChanged();
         chart.invalidate();
+        return patientEntriesWithScores; // Return the filtered list for mapping purposes
     }
+
+
 
     public static void updateProfileSessionSentimentChartData(BarChart chart, List<SessionSummary> sessionSummaries, Context context) {
         if (chart == null || context == null) return;
@@ -341,7 +461,7 @@ public class SentimentChartHelper {
             int index = Math.round(value);
             if (index >= 0 && index < transcript.size()) {
                 FinalTranscriptEntry entry = transcript.get(index);
-                String timeStr = entry.getPatientSentenceTime();
+                String timeStr = entry.getTimestamp();
                 if (timeStr != null && !timeStr.isEmpty()) {
                     float seconds = parseTimeToSeconds(timeStr);
                     if (seconds >= 0) {

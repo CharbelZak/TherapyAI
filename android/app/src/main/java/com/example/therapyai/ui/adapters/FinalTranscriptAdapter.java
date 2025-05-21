@@ -3,11 +3,14 @@ package com.example.therapyai.ui.adapters;
 import android.content.Context;
 import android.graphics.Color;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+
+import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -29,21 +32,47 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
     private List<FinalTranscriptEntry> transcriptEntries = new ArrayList<>();
     private List<TimedNote> timedNotes = new ArrayList<>();
     private final Context context;
-    private OnTranscriptItemClickListener listener;
+    private OnTranscriptItemClickListener listener; // Listener not currently used but kept
 
     private int highlightedPosition = RecyclerView.NO_POSITION;
     private final Handler highlightHandler = new Handler(Looper.getMainLooper());
     private Runnable clearHighlightRunnable = null;
     private static final long HIGHLIGHT_DURATION_MS = 1000;
 
+    @ColorInt private final int therapistColor;
+    @ColorInt private final int patientColor; // Primary color for patient label
+    @ColorInt private final int positiveSentimentColor;
+    @ColorInt private final int neutralSentimentColor;
+    @ColorInt private final int negativeSentimentColor;
+    @ColorInt private final int mixedSentimentColor;
+    @ColorInt private final int defaultSpeakerColor;
+
 
     public interface OnTranscriptItemClickListener {
-        void onSentenceClick(FinalTranscriptEntry entry, boolean isPatientSentence);
+        void onSentenceClick(FinalTranscriptEntry entry, boolean isPatientSentence); // isPatientSentence might be less relevant now
     }
 
     public FinalTranscriptAdapter(Context context, OnTranscriptItemClickListener listener) {
         this.context = context;
         this.listener = listener;
+
+        // Resolve attribute colors
+        TypedValue typedValue = new TypedValue();
+        context.getTheme().resolveAttribute(com.google.android.material.R.attr.colorSecondary, typedValue, true);
+        therapistColor = typedValue.data;
+        context.getTheme().resolveAttribute(com.google.android.material.R.attr.colorPrimary, typedValue, true);
+        patientColor = typedValue.data;
+        context.getTheme().resolveAttribute(R.attr.positiveSentimentColor, typedValue, true);
+        positiveSentimentColor = typedValue.data;
+        context.getTheme().resolveAttribute(R.attr.neutralSentimentColor, typedValue, true);
+        neutralSentimentColor = typedValue.data;
+        context.getTheme().resolveAttribute(R.attr.negativeSentimentColor, typedValue, true);
+        negativeSentimentColor = typedValue.data;
+        context.getTheme().resolveAttribute(R.attr.mixedSentimentColor, typedValue, true);
+        mixedSentimentColor = typedValue.data;
+        context.getTheme().resolveAttribute(com.google.android.material.R.attr.colorOnSurfaceVariant, typedValue, true);
+        defaultSpeakerColor = typedValue.data;
+
     }
 
 
@@ -55,7 +84,7 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
         }
         highlightedPosition = RecyclerView.NO_POSITION;
         if (oldHighlight != RecyclerView.NO_POSITION && oldHighlight < getItemCount()) {
-             notifyItemChanged(oldHighlight, "CLEAR_HIGHLIGHT");
+            notifyItemChanged(oldHighlight, "CLEAR_HIGHLIGHT");
         }
 
         this.transcriptEntries = (entries != null) ? new ArrayList<>(entries) : new ArrayList<>();
@@ -77,7 +106,8 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
         FinalTranscriptEntry entry = transcriptEntries.get(position);
         List<TimedNote> relevantNotes = findNotesForEntry(entry);
         boolean shouldHighlight = (position == highlightedPosition);
-        holder.bind(entry, relevantNotes, listener, shouldHighlight); // Pass current state
+        holder.bind(entry, relevantNotes, listener, shouldHighlight,
+                therapistColor, patientColor, positiveSentimentColor, neutralSentimentColor, negativeSentimentColor, mixedSentimentColor, defaultSpeakerColor);
     }
 
     @Override
@@ -97,6 +127,8 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
                     highlightChanged = true;
                 }
             }
+            // If only highlight changed, we don't need to rebind everything else.
+            // However, if other payloads might exist, or if bind is cheap, full rebind is safer.
             if (!highlightChanged) {
                 onBindViewHolder(holder, position);
             }
@@ -109,29 +141,24 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
         return transcriptEntries.size();
     }
 
+    // MODIFIED to find notes relevant to a single utterance's timestamp
     private List<TimedNote> findNotesForEntry(FinalTranscriptEntry entry) {
-        if (timedNotes.isEmpty()) {
+        if (timedNotes.isEmpty() || entry.getTimestamp() == null || entry.getTimestamp().isEmpty()) {
             return new ArrayList<>();
         }
-        float entryStartTime = parseTimeToSeconds(entry.getTherapistSentenceTime());
-        float entryEndTime = parseTimeToSeconds(entry.getPatientSentenceTime());
+        float entryTimeSeconds = parseTimeToSeconds(entry.getTimestamp());
+        if (entryTimeSeconds < 0) return new ArrayList<>();
 
-        if (entryStartTime == -1f && entryEndTime != -1f) entryStartTime = entryEndTime;
-        if (entryEndTime == -1f && entryStartTime != -1f) entryEndTime = entryStartTime;
-        if (entryStartTime == -1f) return new ArrayList<>();
-
-        if (entryStartTime > entryEndTime && entryEndTime != -1f) {
-            entryStartTime = entryEndTime;
-        }
-
-        final float start = entryStartTime;
-        final float end = entryEndTime;
-        float tolerance = 1.0f;
+        // Define a tolerance window for matching notes (e.g., notes within +/- 2 seconds of the utterance)
+        // Or, if a note is considered part of an utterance if it starts at the same time.
+        // For simplicity, let's match notes that are very close in time.
+        // This tolerance might need adjustment based on how notes are logged.
+        float toleranceSeconds = 1.0f; // Note must be within 1 second of utterance start
 
         return timedNotes.stream()
                 .filter(note -> {
                     float noteTime = note.getTimeInSeconds();
-                    return noteTime >= (start - tolerance) && noteTime <= (end + tolerance);
+                    return Math.abs(noteTime - entryTimeSeconds) <= toleranceSeconds;
                 })
                 .collect(Collectors.toList());
     }
@@ -139,30 +166,39 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
     private float parseTimeToSeconds(String timeStr) {
         try {
             if (timeStr == null || timeStr.isEmpty()) return -1f;
+            // Handle formats: HH:mm:ss.SSS, mm:ss.SSS, ss.SSS
             String[] parts = timeStr.split(":");
-            if (parts.length == 3) { // HH:mm:ss.s
+            if (parts.length == 3) { // HH:mm:ss.SSS or HH:mm:ss
                 return Integer.parseInt(parts[0]) * 3600 + Integer.parseInt(parts[1]) * 60 + Float.parseFloat(parts[2]);
-            } else if (parts.length == 2) { // mm:ss.s
+            } else if (parts.length == 2) { // mm:ss.SSS or mm:ss
                 return Integer.parseInt(parts[0]) * 60 + Float.parseFloat(parts[1]);
+            } else if (parts.length == 1) { // ss.SSS or ss
+                return Float.parseFloat(parts[0]);
             } else {
-                return Float.parseFloat(timeStr);
+                return -1f;
             }
         } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
+            Log.w("FinalTranscriptAdapter", "Failed to parse time: " + timeStr, e);
             return -1f;
         }
     }
 
-    private String formatSecondsToMmSs(float totalSeconds) {
-        if (totalSeconds < 0) return "--:--";
-        int minutes = (int) (totalSeconds / 60);
-        int seconds = (int) (totalSeconds % 60);
-        return String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds);
-    }
 
     public void setHighlightPosition(int position) {
         if (position < 0 || position >= getItemCount()) {
-            position = RecyclerView.NO_POSITION;
+            // If out of bounds, effectively clear highlight.
+            // Only do this if the intention is to clear on invalid input.
+            // Otherwise, just ignore out-of-bounds. For now, let's clear.
+            if (highlightedPosition != RecyclerView.NO_POSITION) {
+                if (clearHighlightRunnable != null) highlightHandler.removeCallbacks(clearHighlightRunnable);
+                int prev = highlightedPosition;
+                highlightedPosition = RecyclerView.NO_POSITION;
+                notifyItemChanged(prev, "CLEAR_HIGHLIGHT");
+                clearHighlightRunnable = null;
+            }
+            return;
         }
+
         if (highlightedPosition == position) return;
 
         if (clearHighlightRunnable != null) {
@@ -173,19 +209,16 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
         int previousHighlight = highlightedPosition;
         highlightedPosition = position;
 
-        // Notify previous item to remove highlight
         if (previousHighlight != RecyclerView.NO_POSITION) {
             notifyItemChanged(previousHighlight, "CLEAR_HIGHLIGHT");
         }
-        // Notify new item to add highlight
         if (highlightedPosition != RecyclerView.NO_POSITION) {
             notifyItemChanged(highlightedPosition, "SET_HIGHLIGHT");
 
-            // Schedule removal of highlight
             clearHighlightRunnable = () -> {
-                int currentHighlight = highlightedPosition;
+                int currentHighlight = highlightedPosition; // capture current state
                 if (currentHighlight != RecyclerView.NO_POSITION) {
-                    highlightedPosition = RecyclerView.NO_POSITION; // Update state *before* notifying
+                    highlightedPosition = RecyclerView.NO_POSITION;
                     notifyItemChanged(currentHighlight, "CLEAR_HIGHLIGHT");
                 }
                 clearHighlightRunnable = null;
@@ -196,72 +229,66 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
 
 
     static class TranscriptViewHolder extends RecyclerView.ViewHolder {
-        TextView tvTherapistTime, tvTherapistSentence;
-        TextView tvPatientTime, tvPatientSentence;
+        TextView tvSpeakerLabel, tvSpeakerTime, tvSpeakerSentence;
         LinearLayout timedNotesContainer;
-        View sentimentIndicator;
-
-        TextView tvTherapistLabel, tvPatientLabel;
-        LinearLayout llTherapistBlock, llPatientBlock;
+        View sentimentIndicatorVertical;
         View rootView;
 
         TranscriptViewHolder(@NonNull View itemView) {
             super(itemView);
             rootView = itemView;
-            llTherapistBlock = itemView.findViewById(R.id.llTherapistBlock);
-            tvTherapistLabel = itemView.findViewById(R.id.tvTranscriptTherapistLabel);
-            tvTherapistTime = itemView.findViewById(R.id.tvTranscriptTherapistTime);
-            tvTherapistSentence = itemView.findViewById(R.id.tvTranscriptTherapistSentence);
-
-            llPatientBlock = itemView.findViewById(R.id.llPatientBlock);
-            tvPatientLabel = itemView.findViewById(R.id.tvTranscriptPatientLabel);
-            tvPatientTime = itemView.findViewById(R.id.tvTranscriptPatientTime);
-            tvPatientSentence = itemView.findViewById(R.id.tvTranscriptPatientSentence);
-
+            sentimentIndicatorVertical = itemView.findViewById(R.id.viewSentimentIndicatorVertical);
+            tvSpeakerLabel = itemView.findViewById(R.id.tvSpeakerLabel);
+            tvSpeakerTime = itemView.findViewById(R.id.tvSpeakerTime);
+            tvSpeakerSentence = itemView.findViewById(R.id.tvSpeakerSentence);
             timedNotesContainer = itemView.findViewById(R.id.llTranscriptTimedNotesContainer);
-            sentimentIndicator = itemView.findViewById(R.id.viewTranscriptSentimentIndicator);
         }
 
         void setHighlightState(boolean highlighted) {
-            Log.d("AdapterHighlight", "Setting highlight state for pos " + getAdapterPosition() + " to " + highlighted);
-            rootView.setActivated(highlighted);
+            Log.d("AdapterHighlight", "Setting highlight state for pos " + getBindingAdapterPosition() + " to " + highlighted);
+            rootView.setActivated(highlighted); // selector_transcript_highlight will handle this
         }
 
-
+        // MODIFIED bind method
         void bind(FinalTranscriptEntry entry, List<TimedNote> notes,
                   OnTranscriptItemClickListener listener,
-                  boolean isHighlighted)
-        {
+                  boolean isHighlighted,
+                  @ColorInt int therapistColor, @ColorInt int patientColor,
+                  @ColorInt int positiveSentimentColor, @ColorInt int neutralSentimentColor,
+                  @ColorInt int negativeSentimentColor, @ColorInt int mixedSentimentColor,
+                  @ColorInt int defaultSpeakerColor) {
+
             setHighlightState(isHighlighted);
 
-            // Therapist part
-            boolean therapistSaidSomething = entry.getTherapistSentence() != null && !entry.getTherapistSentence().isEmpty();
-            llTherapistBlock.setVisibility(therapistSaidSomething ? View.VISIBLE : View.GONE);
-            if (therapistSaidSomething) {
-                tvTherapistTime.setText(formatTime(entry.getTherapistSentenceTime()));
-                tvTherapistSentence.setText(entry.getTherapistSentence());
+            String speaker = entry.getSpeaker();
+            tvSpeakerLabel.setText(speaker);
+            tvSpeakerSentence.setText(entry.getText());
+            tvSpeakerTime.setText(formatTime(entry.getTimestamp()));
+
+            if ("Therapist".equalsIgnoreCase(speaker)) {
+                tvSpeakerLabel.setTextColor(therapistColor);
+                sentimentIndicatorVertical.setBackgroundColor(therapistColor); // Blue for therapist
+                sentimentIndicatorVertical.setVisibility(View.VISIBLE);
+            } else if ("Patient".equalsIgnoreCase(speaker)) {
+                tvSpeakerLabel.setTextColor(patientColor);
+                SentimentScore score = entry.getSentimentScore();
+                if (score != null) {
+                    sentimentIndicatorVertical.setBackgroundColor(getSentimentColor(score, positiveSentimentColor, neutralSentimentColor, negativeSentimentColor, mixedSentimentColor));
+                    sentimentIndicatorVertical.setVisibility(View.VISIBLE);
+                } else {
+                    sentimentIndicatorVertical.setVisibility(View.GONE); // Or a default color
+                }
+            } else { // Other speakers if any
+                tvSpeakerLabel.setTextColor(defaultSpeakerColor);
+                sentimentIndicatorVertical.setVisibility(View.GONE); // Or a default color
             }
 
-            // Patient part
-            boolean patientSaidSomething = entry.getPatientSentence() != null && !entry.getPatientSentence().isEmpty();
-            llPatientBlock.setVisibility(patientSaidSomething ? View.VISIBLE : View.GONE);
-            if (patientSaidSomething) {
-                tvPatientTime.setText(formatTime(entry.getPatientSentenceTime()));
-                tvPatientSentence.setText(entry.getPatientSentence());
-            }
-
-            // Click listeners maybe we can add something in the future
-            if (listener != null) {
-                if (therapistSaidSomething) {
-                    // llTherapistBlock.setOnClickListener(v -> listener.onSentenceClick(entry, false));
-                }
-                if (patientSaidSomething) {
-                    // llPatientBlock.setOnClickListener(v -> listener.onSentenceClick(entry, true));
-                }
-            }
+            // itemView.setOnClickListener(v -> { // example usage of listener
+            //     if(listener != null) listener.onSentenceClick(entry, "Patient".equalsIgnoreCase(speaker));
+            // });
 
             // Populate Timed Notes
-            timedNotesContainer.removeAllViews();
+            timedNotesContainer.removeAllViews(); // Clear previous notes
             if (notes != null && !notes.isEmpty()) {
                 timedNotesContainer.setVisibility(View.VISIBLE);
                 LayoutInflater inflater = LayoutInflater.from(itemView.getContext());
@@ -278,27 +305,20 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
             } else {
                 timedNotesContainer.setVisibility(View.GONE);
             }
-
-            if (sentimentIndicator != null) {
-                if (entry.getSentimentScore() != null) {
-                    sentimentIndicator.setBackgroundColor(getSentimentColor(entry.getSentimentScore()));
-                    sentimentIndicator.setVisibility(View.VISIBLE);
-                } else {
-                    sentimentIndicator.setVisibility(View.GONE);
-                }
-            }
         }
 
-        private float parseTimeToSeconds(String timeStr) {
+        private float parseTimeToSeconds(String timeStr) { // Duplicated from adapter, consider utility class
             try {
                 if (timeStr == null || timeStr.isEmpty()) return -1f;
                 String[] parts = timeStr.split(":");
-                if (parts.length == 3) { // HH:mm:ss.s
+                if (parts.length == 3) {
                     return Integer.parseInt(parts[0]) * 3600 + Integer.parseInt(parts[1]) * 60 + Float.parseFloat(parts[2]);
-                } else if (parts.length == 2) { // mm:ss.s
+                } else if (parts.length == 2) {
                     return Integer.parseInt(parts[0]) * 60 + Float.parseFloat(parts[1]);
-                } else { // Assume seconds as float/int
-                    return Float.parseFloat(timeStr);
+                } else if (parts.length == 1) {
+                    return Float.parseFloat(parts[0]);
+                } else {
+                    return -1f;
                 }
             } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
                 return -1f;
@@ -307,24 +327,29 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
 
         private String formatTime(String timeStr) {
             float seconds = parseTimeToSeconds(timeStr);
-            if (seconds < 0) return "--:--";
+            if (seconds < 0) return (timeStr != null && !timeStr.isEmpty()) ? timeStr : "--:--"; // Show original if parsing failed but not empty
             int minutes = (int) (seconds / 60);
-            int secs = (int) (seconds % 60);
-            return String.format(Locale.getDefault(), "%02d:%02d", minutes, secs);
+            int secsPart = (int) (seconds % 60);
+            // float millisPart = seconds - (minutes * 60) - secsPart; // if we need milliseconds
+            return String.format(Locale.getDefault(), "%02d:%02d", minutes, secsPart);
         }
 
-
-        private int getSentimentColor(SentimentScore score) {
+        private int getSentimentColor(SentimentScore score, @ColorInt int positiveColor, @ColorInt int neutralColor, @ColorInt int negativeColor, @ColorInt int mixedColor) {
             float pos = score.getPositive();
             float neg = score.getNegative();
             float neu = score.getNeutral();
-            // Prioritize Negative > Positive > Neutral
-            if (neg > pos && neg >= neu) return Color.parseColor("#F44336"); // Red
-            if (pos > neg && pos >= neu) return Color.parseColor("#4CAF50"); // Green
-            // If pos==neg and both > neu, maybe orange?
-            if (pos == neg && pos > neu) return Color.parseColor("#FF9800"); // Orange (Mixed/Conflict) - Optional
-            // Otherwise Neutral
-            return Color.parseColor("#9E9E9E"); // Grey
+
+            // Threshold to determine dominance
+            float threshold = 0.05f; // e.g. needs to be at least 5% greater
+
+            if (neg > pos + threshold && neg > neu + threshold) return negativeColor; // Clearly Negative
+            if (pos > neg + threshold && pos > neu + threshold) return positiveColor; // Clearly Positive
+
+            // If pos and neg are close, and both significantly higher than neutral
+            if (Math.abs(pos - neg) < threshold && pos > neu + threshold && neg > neu + threshold) return mixedColor; // Mixed
+
+            // If neutral is dominant or all are close
+            return neutralColor; // Default to Neutral
         }
     }
 }

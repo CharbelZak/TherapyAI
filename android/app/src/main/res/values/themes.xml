@@ -61,6 +61,12 @@
         <item name="materialCardViewOutlineStyle">@style/Widget.App.CardView.Outlined</item>
         <!-- Add other custom component styles here -->
 
+        <item name="positiveSentimentColor">@color/sentiment_positive</item>
+        <item name="neutralSentimentColor">@color/sentiment_neutral</item>
+        <item name="negativeSentimentColor">@color/sentiment_negative</item>
+        <item name="mixedSentimentColor">@color/sentiment_mixed</item>
+        <item name="therapistIndicatorColor">@color/therapist_indicator_color</item>
+
     </style>
 
     <style name="Theme.TherapyAI" parent="Base.Theme.TherapyAI" />

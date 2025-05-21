@@ -70,10 +70,10 @@ dist/
 
 
 /submissions
-.gitignore
 android/app/google-services.json
 android/.idea/deviceManager.xml
 .gitignore
 converted_audio.wav
 docker-compose.yml
 .dockerignore
+/cloud/generate_pass.py
