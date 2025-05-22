@@ -277,14 +277,14 @@ public class SessionHostActivity extends BaseSessionActivity {
     }
 
     private void uploadDataBasedOnSessionType() {
-        CardItem card = viewModel.getSelectedCardValue(); // Use the new getter
+        CardItem card = viewModel.getSelectedCardValue();
         String sessionType = (card != null) ? card.getType() : null;
         List<NoteCard> notesToUpload = viewModel.combinedNotes.getValue();
         String patientInfo = viewModel.patientData.getValue();
         String therapistInfo = SessionManager.getInstance().getTherapistDetails();
 
-        // Path to the ENCRYPTED audio file
         String encryptedAudioPath = viewModel.encryptedAudioFilePath.getValue();
+        String encryptedDekBase64 = viewModel.encryptedDataEncryptionKey.getValue(); // Get DEK
 
         if (sessionType == null || notesToUpload == null || patientInfo == null || therapistInfo == null) {
             showErrorDialog(getString(R.string.dialog_title_error), getString(R.string.error_missing_data_upload));
@@ -292,7 +292,6 @@ public class SessionHostActivity extends BaseSessionActivity {
             return;
         }
 
-        // Ensure summary is present and not empty (ViewModel's requestSubmit should also check this)
         Optional<NoteCard> summaryOpt = notesToUpload.stream().filter(n -> "Summary".equals(n.getTitle())).findFirst();
         if (!summaryOpt.isPresent() || summaryOpt.get().getContent().trim().isEmpty()) {
             showErrorDialog(getString(R.string.dialog_title_error), getString(R.string.error_summary_cannot_be_empty_submit));
@@ -300,9 +299,7 @@ public class SessionHostActivity extends BaseSessionActivity {
             return;
         }
 
-
         Log.d(TAG, "Starting upload for session type: " + sessionType);
-        // viewModel.setLoading(true); // Already set by requestSubmit or before retry
 
         RecordingRepository repository = RecordingRepository.getInstance();
 
@@ -310,19 +307,20 @@ public class SessionHostActivity extends BaseSessionActivity {
             case "Default Audio":
                 if (encryptedAudioPath == null || !new File(encryptedAudioPath).exists()) {
                     handleUploadError("Encrypted audio file path is missing or invalid.");
-                    return; // Critical error, return
+                    return;
                 }
-                // Pass the encryptedAudioPath to the repository method
+                if (encryptedDekBase64 == null || encryptedDekBase64.isEmpty()) { // Check for DEK
+                    handleUploadError("Session encryption key (DEK) is missing.");
+                    return;
+                }
                 repository.uploadRecordingSession(encryptedAudioPath,
+                        encryptedDekBase64, // Pass DEK
                         patientInfo,
                         therapistInfo,
                         notesToUpload,
                         createSubmissionCallback());
                 break;
-
-            // ... (other cases for VR, Relaxation - ensure they also handle encrypted paths if applicable)
-            // ... and catch SecurityException from repository if they also use HIPAAKeyManager directly
-
+            // ... other cases ...
             default:
                 Log.e(TAG, "Unknown session type for upload: " + sessionType);
                 handleUploadError("Cannot upload unknown session type.");
@@ -345,15 +343,20 @@ public class SessionHostActivity extends BaseSessionActivity {
 
             @Override
             public void onFailure(String errorMessage) {
-                // Check if the error message indicates a key authentication issue
-                if (errorMessage != null && errorMessage.toLowerCase().contains("key authentication required")) {
+                final String lowerErrorMessage = errorMessage != null ? errorMessage.toLowerCase() : "";
+                // Check for specific phrases/exceptions indicating key authentication issues
+                if (lowerErrorMessage.contains("key authentication required") ||
+                        lowerErrorMessage.contains("javax.crypto.aeadbadtagexception") || // Specifically check for AEADBadTagException
+                        lowerErrorMessage.contains("user not authenticated") || // General check for UserNotAuthenticatedException
+                        lowerErrorMessage.contains("keystoreoperation") && lowerErrorMessage.contains("finish failed") // Broader check for Keystore finish errors
+                ) {
                     runOnUiThread(() -> {
-                        Log.w(TAG, "Upload failed due to key authentication requirement: " + errorMessage);
+                        Log.w(TAG, "Upload failed due to potential key/Keystore authentication issue: " + errorMessage);
                         viewModel.requestUserAuthentication(SessionViewModel.AuthReason.SUBMIT_SESSION);
-                        // Don't show generic error dialog here, auth flow will start
                     });
                 } else {
-                    handleUploadError(errorMessage); // Centralized error handling for other errors
+                    // For other errors, handle them as generic upload failures.
+                    handleUploadError(errorMessage);
                 }
             }
         };
@@ -361,7 +364,9 @@ public class SessionHostActivity extends BaseSessionActivity {
 
     private void handleUploadError(String errorMessage) {
         runOnUiThread(() -> {
-            viewModel.setLoading(false);
+            if (Boolean.TRUE.equals(viewModel.isLoading.getValue())) {
+                viewModel.setLoading(false);
+            }
             Log.e(TAG, "Upload failed: " + errorMessage);
             showErrorDialog(getString(R.string.dialog_title_upload_failed), errorMessage);
         });
@@ -450,15 +455,15 @@ public class SessionHostActivity extends BaseSessionActivity {
         CardItem card = viewModel.selectedCard.getValue();
         String sessionType = (card != null) ? card.getType() : "Unknown";
 
-        List<String> pathsToDelete = new ArrayList<>();
+        viewModel.clearSensitiveSessionData();
 
+        List<String> pathsToDelete = new ArrayList<>();
 
         if (viewModel.encryptedAudioFilePath.getValue() != null) { // Use the correct LiveData getter
             pathsToDelete.add(viewModel.encryptedAudioFilePath.getValue());
         }
 
-        // more paths depending on the session...
-
+        // TODO: more paths depending on the session...
 
 
         for (String filePath : pathsToDelete) {
@@ -476,8 +481,7 @@ public class SessionHostActivity extends BaseSessionActivity {
         if (isDeletion) {
             logAuditEvent("SESSION_DISCARDED", "User discarded session (Type: " + sessionType + ").");
         } else {
-            // This "else" branch is typically for successful submission.
-            // The actual file deletion for successful submission is handled by RecordingRepository.
+
             logAuditEvent("SESSION_SUBMITTED_OR_COMPLETED_LOCALLY", "Session flow completed in activity (Type: " + sessionType + "). Actual submission state tracked by repo.");
         }
         finish();

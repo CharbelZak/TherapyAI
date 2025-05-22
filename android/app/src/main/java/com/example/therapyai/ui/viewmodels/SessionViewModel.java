@@ -26,6 +26,9 @@ public class SessionViewModel extends ViewModel {
     private final MutableLiveData<String> _patientData = new MutableLiveData<>();
     public LiveData<String> patientData = _patientData;
 
+    private MutableLiveData<String> _encryptedDataEncryptionKey = new MutableLiveData<>();
+    public LiveData<String> encryptedDataEncryptionKey = _encryptedDataEncryptionKey;
+
     private final MutableLiveData<String> _encryptedAudioFilePath = new MutableLiveData<>();
     public LiveData<String> encryptedAudioFilePath = _encryptedAudioFilePath;
 
@@ -111,6 +114,18 @@ public class SessionViewModel extends ViewModel {
             Log.d(TAG, "Encrypted audio path set: " + path);
         }
     }
+    public void setEncryptedDataEncryptionKey(String encryptedDekBase64) {
+        _encryptedDataEncryptionKey.postValue(encryptedDekBase64);
+        Log.d(TAG, "Encrypted DEK set in ViewModel."); // Avoid logging the key itself
+    }
+
+    // Call this when a session is fully reset or started anew
+    public void clearSensitiveSessionData() {
+        _encryptedAudioFilePath.postValue(null);
+        _encryptedDataEncryptionKey.postValue(null); // Clear DEK
+        Log.d(TAG, "Cleared sensitive session data (audio path, DEK) from ViewModel.");
+    }
+
 
 
     public void setVrDataPath(String path) {

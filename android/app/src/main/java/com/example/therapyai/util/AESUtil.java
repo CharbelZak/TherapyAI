@@ -6,6 +6,7 @@ import android.util.Log;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.security.spec.KeySpec;
 import java.util.Arrays;
@@ -14,6 +15,7 @@ import java.io.InputStream;
 import javax.crypto.Cipher;
 import javax.crypto.CipherInputStream;
 import javax.crypto.CipherOutputStream;
+import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.GCMParameterSpec;
@@ -160,6 +162,7 @@ public class AESUtil {
         if (bytesRead != GCM_IV_LENGTH) {
             throw new IllegalArgumentException("Invalid encrypted file format: IV is missing or incomplete.");
         }
+        Log.d(TAG, "AESUtil: Read Audio IV for decryption: " + Base64.encodeToString(iv, Base64.NO_WRAP)); // Log IV
 
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         GCMParameterSpec spec = new GCMParameterSpec(GCM_TAG_LENGTH, iv);
@@ -234,6 +237,12 @@ public class AESUtil {
 
         // Convert bytes to UTF-8 string
         return new String(decrypted, "UTF-8");
+    }
+
+    public static SecretKey generateRandomAesKey() throws NoSuchAlgorithmException {
+        KeyGenerator keyGen = KeyGenerator.getInstance("AES");
+        keyGen.init(256); // AES-256
+        return keyGen.generateKey();
     }
 
 

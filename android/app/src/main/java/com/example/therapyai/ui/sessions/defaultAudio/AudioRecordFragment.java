@@ -478,19 +478,20 @@ public class AudioRecordFragment extends Fragment {
             return;
         }
         try {
-            // viewModel.clearOtherNotes(); // Consider if this is desired
-            recordingService.startRecording(); // This can now throw IOException or SecurityException
+            viewModel.clearSensitiveSessionData(); // Clear old paths/DEKs before starting new
+            recordingService.startRecording();
             sessionFinishedOrCancelled = false;
             updateUiBasedOnServiceState();
             startUiUpdates();
             Log.i(TAG, "Start recording command sent to service.");
-        } catch (SecurityException se) { // Catch key auth issues specifically
-            Log.e(TAG, "Security error starting recording (likely user auth needed for key)", se);
+        } catch (SecurityException se) {
+            Log.e(TAG, "Security error starting recording (likely user auth needed for Keystore key)", se);
+            // This will be caught if HIPAAKeyManager.getOrCreateKey() in service throws UserNotAuthenticatedException
             viewModel.requestUserAuthentication(SessionViewModel.AuthReason.START_RECORDING);
-            updateUiBasedOnServiceState(); // Reflect that recording didn't start
+            updateUiBasedOnServiceState();
         } catch (IOException e) {
             Log.e(TAG, "Error starting recording via service", e);
-             Toast.makeText(requireContext(), getString(R.string.toast_recording_start_failed) + ": " + e.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(requireContext(), getString(R.string.toast_recording_start_failed) + ": " + e.getMessage(), Toast.LENGTH_LONG).show();
             viewModel.postErrorMessage(getString(R.string.toast_recording_start_failed) + ": " + e.getMessage());
             updateUiBasedOnServiceState();
         }
@@ -519,28 +520,37 @@ public class AudioRecordFragment extends Fragment {
         if (!isBound || recordingService == null) {
             Log.e(TAG,"Cannot stop recording, service not bound.");
             viewModel.postErrorMessage(getString(R.string.error_service_unavailable_stop));
-            startUiUpdates(); // Or reset UI more thoroughly
+            startUiUpdates();
             return;
         }
 
-        File encFile = (recordingService != null) ? recordingService.getEncryptedRecordingFile() : null;
+        File encAudioFile = recordingService.getEncryptedRecordingFile();
+        String encryptedDekBase64 = recordingService.getEncryptedDEK_Base64(); // Get the encrypted DEK
         long finalElapsedTime = recordingService.getElapsedTimeMillis();
 
-        recordingService.stopRecordingAndForeground(); // This should be safe
+        recordingService.stopRecordingAndForeground();
         sessionFinishedOrCancelled = true;
 
         if (timerTextView != null) timerTextView.setText(formatElapsedTime(finalElapsedTime));
         updateUiBasedOnServiceState();
 
-        if (encFile != null && encFile.exists() && encFile.length() > (AESUtil.GCM_IV_LENGTH + 100)) {
-            Log.i(TAG,"Recording stopped. Encrypted file available. Saving path to ViewModel and navigating.");
-            viewModel.setEncryptedAudioFilePath(encFile.getAbsolutePath());
+        // Check both audio file and encrypted DEK
+        if (encAudioFile != null && encAudioFile.exists() && encAudioFile.length() > (AESUtil.GCM_IV_LENGTH + 100) &&
+                encryptedDekBase64 != null && !encryptedDekBase64.isEmpty()) {
+            Log.i(TAG,"Recording stopped. Encrypted audio file and DEK available.");
+            viewModel.setEncryptedAudioFilePath(encAudioFile.getAbsolutePath());
+            viewModel.setEncryptedDataEncryptionKey(encryptedDekBase64); // Store encrypted DEK in ViewModel
             navigateToNextStep();
         } else {
-            Log.e(TAG, "Stop recording: No valid ENCRYPTED audio file or file too small. Path: " + (encFile != null ? encFile.getAbsolutePath() : "null"));
-            viewModel.postErrorMessage(getString(R.string.error_no_audio_file));
-            // Consider what state the UI should be in. If we are here, recording likely failed.
-            // ViewModel might need a "resetSessionState" method.
+            Log.e(TAG, "Stop recording: Missing valid ENCRYPTED audio file or ENCRYPTED DEK.");
+            if (encAudioFile == null || !encAudioFile.exists() || encAudioFile.length() <= (AESUtil.GCM_IV_LENGTH +100)) {
+                Log.e(TAG, "Audio file issue. Path: " + (encAudioFile != null ? encAudioFile.getAbsolutePath() : "null"));
+            }
+            if (encryptedDekBase64 == null || encryptedDekBase64.isEmpty()){
+                Log.e(TAG, "Encrypted DEK is missing.");
+            }
+            viewModel.postErrorMessage(getString(R.string.error_no_audio_file_or_key)); // Update error message
+            viewModel.clearSensitiveSessionData(); // Clear any partial data
         }
     }
 
@@ -697,26 +707,26 @@ public class AudioRecordFragment extends Fragment {
     // --- Cleanup on Cancel ---
 
     private void cancelRecordingAndCleanup() {
-        // Reuse logic from Activity
         Log.d(TAG, "User confirmed cancellation. Cleaning up...");
-        sessionFinishedOrCancelled = true; // Mark as explicitly cancelled
+        sessionFinishedOrCancelled = true;
         if (isBound && recordingService != null) {
-            File encFileToCancel = (recordingService != null) ? recordingService.getEncryptedRecordingFile() : null;
-            recordingService.stopRecordingAndForeground(); // Stop service
+            File encFileToCancel = recordingService.getEncryptedRecordingFile();
+            // String encryptedDekToClear = recordingService.getEncryptedDEK_Base64(); // No need to "clear" from service, it will be nulled on stop
+            recordingService.stopRecordingAndForeground();
 
-            // Secure delete in background
-            if (encFileToCancel != null && encFileToCancel.exists()) { // NEW
-                Log.d(TAG, "Securely deleting ENCRYPTED file on cancel: " + encFileToCancel.getAbsolutePath());
+            if (encFileToCancel != null && encFileToCancel.exists()) {
+                Log.d(TAG, "Securely deleting ENCRYPTED audio file on cancel: " + encFileToCancel.getAbsolutePath());
                 if (!executorService.isShutdown()) {
                     executorService.submit(() -> {
                         AESUtil.secureDelete(encFileToCancel);
-                        Log.d(TAG, "Background secure delete finished for cancelled ENCRYPTED file.");
+                        Log.d(TAG, "Background secure delete finished for cancelled ENCRYPTED audio file.");
                     });
                 } else {
                     Log.w(TAG,"Executor service shutdown, cannot delete file in background.");
                 }
             }
         }
+        viewModel.clearSensitiveSessionData(); // Clear from ViewModel as well
     }
 
 

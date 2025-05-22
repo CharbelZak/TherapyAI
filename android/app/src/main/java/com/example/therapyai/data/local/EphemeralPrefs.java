@@ -9,6 +9,7 @@ import android.util.Log;
 import com.example.therapyai.util.AESUtil;
 import com.example.therapyai.util.HIPAAKeyManager;
 
+import javax.crypto.AEADBadTagException;
 import javax.crypto.SecretKey;
 
 public class EphemeralPrefs {
@@ -51,7 +52,6 @@ public class EphemeralPrefs {
 
     public void putEncrypted(String key, String plainValue) {
         if (plainValue == null) {
-            // remove key if plainValue is null
             sharedPreferences.edit().remove(key).apply();
             return;
         }
@@ -59,19 +59,24 @@ public class EphemeralPrefs {
         try {
             SecretKey ephemeralKey = getMasterKey();
             if (ephemeralKey == null) {
-                Log.e(TAG, "No ephemeral key available. Cannot encrypt.\nLogging out.");
-                SessionManager.getInstance().forceLogout();
+                Log.e(TAG, "No master key available. Cannot encrypt. Requesting re-auth.");
+                // If key isn't even available, re-auth might help re-create/unlock it.
+                SessionManager.getInstance().requestReAuthentication();
                 return;
             }
             byte[] encrypted = AESUtil.encryptAesGcm(plainValue.getBytes("UTF-8"), ephemeralKey);
             String base64 = Base64.encodeToString(encrypted, Base64.NO_WRAP);
             sharedPreferences.edit().putString(key, base64).apply();
         } catch (UserNotAuthenticatedException unae) {
-            Log.e(TAG, "User not authenticated. Requesting re-auth instead of logout.", unae);
+            Log.e(TAG, "Encryption failed: User not authenticated for Keystore key. Requesting re-auth.", unae);
             SessionManager.getInstance().requestReAuthentication();
-        } catch (Exception e) {
-            Log.e(TAG, "Encryption failed: " + e.getMessage(), e);
-            SessionManager.getInstance().forceLogout();
+        } catch (AEADBadTagException ae) { // Catch specific crypto exception that often indicates auth issues with GCM
+            Log.e(TAG, "Encryption failed: AEADBadTagException, possibly due to Keystore auth issue. Requesting re-auth.", ae);
+            SessionManager.getInstance().requestReAuthentication();
+        }
+        catch (Exception e) { // Catch other crypto or general exceptions
+            Log.e(TAG, "Encryption failed with general exception: " + e.getMessage() + ". Forcing logout.", e);
+            SessionManager.getInstance().forceLogout(); // For other unexpected errors, logout might be safer
         }
     }
 
@@ -82,21 +87,25 @@ public class EphemeralPrefs {
         try {
             SecretKey ephemeralKey = getMasterKey();
             if (ephemeralKey == null) {
-                // Process was killed. The ephemeral key is lost => can't decrypt.
-                Log.e(TAG, "No ephemeral key found. Decryption not possible.\nLogging out.");
-                SessionManager.getInstance().forceLogout();
+                Log.e(TAG, "No master key found for decryption. Requesting re-auth.");
+                SessionManager.getInstance().requestReAuthentication();
                 return null;
             }
             byte[] cipherData = Base64.decode(base64, Base64.NO_WRAP);
             byte[] decrypted = AESUtil.decryptAesGcm(cipherData, ephemeralKey);
             return new String(decrypted, "UTF-8");
         } catch (UserNotAuthenticatedException unae) {
-            Log.e(TAG, "User not authenticated. Requesting re-auth instead of logout.", unae);
+            Log.e(TAG, "Decryption failed: User not authenticated for Keystore key. Requesting re-auth.", unae);
             SessionManager.getInstance().requestReAuthentication();
             return null;
-        } catch (Exception e) {
-            Log.e(TAG, "Encryption failed: " + e.getMessage(), e);
-            SessionManager.getInstance().forceLogout();
+        } catch (AEADBadTagException ae) { // Catch specific crypto exception
+            Log.e(TAG, "Decryption failed: AEADBadTagException, possibly due to Keystore auth issue. Requesting re-auth.", ae);
+            SessionManager.getInstance().requestReAuthentication();
+            return null;
+        }
+        catch (Exception e) { // Catch other crypto or general exceptions
+            Log.e(TAG, "Decryption failed with general exception: " + e.getMessage() + ". Forcing logout.", e);
+            SessionManager.getInstance().forceLogout(); // For other unexpected errors, logout might be safer
             return null;
         }
     }

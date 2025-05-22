@@ -347,6 +347,7 @@
     <string name="error_device_not_secure">Auth not set.</string>
     <string name="toast_auth_success_try_again">Retry previous action.</string>
     <string name="toast_auth_failed">Device credentials confirmation failed or was cancelled.</string>
+    <string name="error_no_audio_file_or_key">Audio file or key missing from device</string>
 
 
 </resources>

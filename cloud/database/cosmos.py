@@ -58,7 +58,11 @@ def get_user_by_id(user_id: str):
 def get_user_by_email(email: str):
     if not users_container: return None
     try:
-        query = "SELECT * FROM c WHERE c.email = @email"
+        #query with emial insensitive to case
+        query = """
+            SELECT * FROM c
+            WHERE LOWER(c.email) = LOWER(@email)
+        """
         params = [{"name": "@email", "value": email}]
         items = list(users_container.query_items(query=query, parameters=params, enable_cross_partition_query=True))
         if items:
