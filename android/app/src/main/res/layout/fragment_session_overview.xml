@@ -12,68 +12,111 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
-
-        <!-- Basic Info Section -->
+        android:padding="16dp">        <!-- Patient Info Card -->
         <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardPatientInfo"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp">
-            <!-- style="?attr/materialCardViewOutlineStyle"-->
+            android:layout_marginBottom="16dp"
+            style="?attr/materialCardViewFilledStyle"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground">            <androidx.constraintlayout.widget.ConstraintLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="16dp">                <!-- Patient Label -->
+                <TextView
+                    android:id="@+id/tvOverviewPatientLabel"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:text="Patient"
+                    android:textAppearance="?attr/textAppearanceTitleMedium"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintTop_toTopOf="parent"
+                    app:layout_constraintBottom_toTopOf="@+id/tvOverviewPatientInfo"
+                    app:layout_constraintVertical_chainStyle="spread" />
+
+                <!-- Patient Info -->
+                <TextView
+                    android:id="@+id/tvOverviewPatientInfo"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    tools:text="Name: John Doe\nID: 123456789\nEmail: patient@email.com"
+                    android:textAppearance="?attr/textAppearanceBodyLarge"
+                    android:textColor="?attr/colorOnSurface"
+                    android:layout_marginTop="8dp"
+                    android:lineSpacingExtra="4dp"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintTop_toBottomOf="@id/tvOverviewPatientLabel"
+                    app:layout_constraintBottom_toBottomOf="parent" />
+            </androidx.constraintlayout.widget.ConstraintLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Therapist Info Card -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardTherapistInfo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            style="?attr/materialCardViewOutlineStyle">
+
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="16dp">                <!-- Therapist Label -->
+                <TextView
+                    android:id="@+id/tvOverviewTherapistLabel"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:text="Therapist"
+                    android:textAppearance="?attr/textAppearanceTitleMedium"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintTop_toTopOf="parent"
+                    app:layout_constraintBottom_toTopOf="@+id/tvOverviewTherapistInfo"
+                    app:layout_constraintVertical_chainStyle="spread" />
+
+                <!-- Therapist Info -->
+                <TextView
+                    android:id="@+id/tvOverviewTherapistInfo"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    tools:text="Name: Dr. Jane Smith\nEmail: therapist@email.com"
+                    android:textAppearance="?attr/textAppearanceBodyLarge"
+                    android:textColor="?attr/colorOnSurface"
+                    android:layout_marginTop="8dp"
+                    android:lineSpacingExtra="4dp"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintTop_toBottomOf="@id/tvOverviewTherapistLabel"
+                    app:layout_constraintBottom_toBottomOf="parent" />
+            </androidx.constraintlayout.widget.ConstraintLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Session Date Card -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardSessionDate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            style="?attr/materialCardViewOutlineStyle">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:padding="16dp">
-
-                <TextView
-                    android:id="@+id/tvOverviewPatientLabel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/overview_patient_label"
-                    android:textAppearance="?attr/textAppearanceLabelMedium"
-                    android:textColor="?attr/colorOnSurfaceVariant"/>
-                <TextView
-                    android:id="@+id/tvOverviewPatientInfo"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    tools:text="Patient Name (patient@email.com)"
-                    android:textAppearance="?attr/textAppearanceBodyLarge"
-                    android:textColor="?attr/colorOnSurface"
-                    android:layout_marginBottom="8dp"/>
-
-
-                <TextView
-                    android:id="@+id/tvOverviewTherapistLabel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/overview_therapist_label"
-                    android:textAppearance="?attr/textAppearanceLabelMedium"
-                    android:textColor="?attr/colorOnSurfaceVariant"/>
-                <TextView
-                    android:id="@+id/tvOverviewTherapistInfo"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    tools:text="Therapist Name (therapist@email.com)"
-                    android:textAppearance="?attr/textAppearanceBodyLarge"
-                    android:textColor="?attr/colorOnSurface"
-                    android:layout_marginBottom="8dp"/>
-
-                <TextView
-                    android:id="@+id/tvOverviewDateLabel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/overview_date_label"
-                    android:textAppearance="?attr/textAppearanceLabelMedium"
-                    android:textColor="?attr/colorOnSurfaceVariant"/>
                 <TextView
                     android:id="@+id/tvOverviewSessionDate"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    tools:text="2024-05-15"
-                    android:textAppearance="?attr/textAppearanceBodyLarge"
-                    android:textColor="?attr/colorOnSurface"/>
+                    android:text="@string/overview_date_label"
+                    android:textAppearance="?attr/textAppearanceTitleMedium"
+                    android:textColor="?attr/colorOnSurfaceVariant"/>
 
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>

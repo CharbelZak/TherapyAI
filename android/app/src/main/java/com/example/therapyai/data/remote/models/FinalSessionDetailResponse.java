@@ -13,7 +13,7 @@ public class FinalSessionDetailResponse {
     private String patient_name;
     private String patient_email;
     private String patient_date_of_birth;
-    private String treatment_date;
+    private String session_date;
     private List<TimedNoteEntry> timed_notes;
     private List<String> generalNotes;
     private String summary;
@@ -71,10 +71,10 @@ public class FinalSessionDetailResponse {
     public void setPatient_name(String patient_name) { this.patient_name = patient_name; }
     public String getPatient_email() { return patient_email; }
     public void setPatient_email(String patient_email) { this.patient_email = patient_email; }
-    public String getTreatment_date() { return treatment_date; }
+    public String getSession_date() { return session_date; }
     public String getPatient_date_of_birth() { return patient_date_of_birth; }
     public void setPatient_date_of_birth(String patient_date_of_birth) { this.patient_date_of_birth = patient_date_of_birth; }
-    public void setTreatment_date(String treatment_date) { this.treatment_date = treatment_date; }
+    public void setSession_date(String session_date) { this.session_date = session_date; }
 
     public List<TimedNoteEntry> getTimedNotes() {
         return timed_notes;

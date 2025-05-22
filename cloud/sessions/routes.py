@@ -102,8 +102,9 @@ def get_final_session_details(session_id):
     except Exception as e: 
         logger.error(f"Error fetching session details {session_id}: {e}", exc_info=True)
         return jsonify({"error": "Internal server error"}), 500
-
-    if user_id not in [session_doc.get("patient_id"), session_doc.get("therapist_id")]:
+    
+    if current_user.get("type", "").upper() != "THERAPIST" and user_id != session_doc.get("patient_id"):
+        logger.info(f"User {user_id} not authorized to access session {session_id}.")
         return jsonify({"error": "Forbidden"}), 403
 
     session_date_db = session_doc.get("session_date")

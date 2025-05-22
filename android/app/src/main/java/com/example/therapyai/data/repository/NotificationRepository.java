@@ -82,10 +82,8 @@ public class NotificationRepository {
                 SessionManager.getInstance().getUserType().name()
         );
 
-        String bearerToken = "Bearer " + authToken;
-
         Log.d(TAG, "Attempting to register device token (Attempt " + (attempt + 1) + ")");
-        apiImpl.registerDevice(bearerToken, request, new TherapyApiImpl.ApiCallback<Void>() {
+        apiImpl.registerDevice(authToken, request, new TherapyApiImpl.ApiCallback<Void>() {
             @Override
             public void onSuccess(Void result) {
                 Log.i(TAG, "Device token registered/updated successfully on server.");
@@ -125,7 +123,7 @@ public class NotificationRepository {
             return;
         }
 
-        String bearerToken = (authToken != null) ? "Bearer " + authToken : null;
+        String bearerToken = (authToken != null) ? authToken : null;
 
         Log.d(TAG, "Attempting to unregister device token (Attempt " + (attempt + 1) + ")");
         apiImpl.unregisterDevice(bearerToken, userId, new TherapyApiImpl.ApiCallback<Void>() {

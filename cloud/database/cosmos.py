@@ -252,8 +252,6 @@ def get_final_session_details_by_id(session_id: str): # session_id is PK for det
         logger.error(f"Error fetching final session details {session_id}: {e}", exc_info=True)
         return None
 
-# Functions like `get_sessions_for_user` and `search_sessions_by_query` from old code
-# will now query `session_headers_container`.
 def get_session_summaries_for_user(user_id: str, user_type: str):
     if not session_headers_container: return []
     query = f"SELECT * FROM c \
@@ -291,7 +289,7 @@ def search_session_summaries_by_query(query_term: str):
     
     query = """
     SELECT * FROM c 
-    WHERE c.status = 'FINALIZED' 
+    WHERE c.status = 'FINALIZED'
     AND (CONTAINS(LOWER(c.patient_name), @lower_query_term) OR
          CONTAINS(LOWER(c.patient_id), @lower_query_term) OR
          CONTAINS(LOWER(c.therapist_name), @lower_query_term) OR

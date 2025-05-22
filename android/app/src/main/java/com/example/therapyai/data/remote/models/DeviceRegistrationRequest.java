@@ -3,20 +3,20 @@ package com.example.therapyai.data.remote.models;
 public class DeviceRegistrationRequest {
     final String token;
     final String platform;
-    final String userId;
-    final String userType;
+    final String user_id;
+    final String user_type;
 
     public DeviceRegistrationRequest(String token,
                                      String platform,
-                                     String userId,
-                                     String userType) {
+                                     String user_id,
+                                     String user_type) {
         this.token = token;
         this.platform = platform;
-        this.userId = userId;
-        this.userType = userType;
+        this.user_id = user_id;
+        this.user_type = user_type;
     }
     // Add getters if needed by TherapyApiImpl mock logging
-    public String getUserId() { return userId; }
+    public String getUser_id() { return user_id; }
     public String getToken() { return token; }
 }
 

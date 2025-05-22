@@ -149,7 +149,7 @@ public class TherapyApiImpl {
 
     public void registerDevice(String token, DeviceRegistrationRequest request, ApiCallback<Void> callback) {
         if (useMockData) {
-            Log.d(MOCK_TAG, "Using mock data for registerDevice. User: " + request.getUserId());
+            Log.d(MOCK_TAG, "Using mock data for registerDevice. User: " + request.getUser_id());
             mockHandler.postDelayed(() -> {
                 Log.d(MOCK_TAG, "Mock device registration successful.");
                 callback.onSuccess(null);
@@ -485,7 +485,7 @@ public class TherapyApiImpl {
         detail.setPatient_email(patientId + "@mock.com");
         detail.setTherapist_name("Dr. Mock Therapist");
         detail.setTherapist_email("dr.mock@therapy.ai");
-        detail.setTreatment_date((10 + (sessionId.hashCode() % 15)) + "-03-2024");
+        detail.setSession_date((10 + (sessionId.hashCode() % 15)) + "-03-2024");
 
         // Notes
 

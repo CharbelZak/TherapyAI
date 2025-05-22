@@ -1,6 +1,7 @@
 package com.example.therapyai.ui.search;
 
 import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -21,17 +22,19 @@ import com.github.mikephil.charting.charts.BarChart;
 import com.github.mikephil.charting.data.Entry;
 import com.github.mikephil.charting.highlight.Highlight;
 import com.github.mikephil.charting.listener.OnChartValueSelectedListener;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.imageview.ShapeableImageView;
 
 import java.util.List;
 
-public class SessionOverviewFragment extends Fragment {
-
+public class SessionOverviewFragment extends Fragment {    
     private static final String TAG = "SessionOverviewFrag";
     private static final float OVERVIEW_VISIBLE_GROUPS = 10f;
-    private DataViewModel dataViewModel;
-    private TextView tvPatientInfo, tvTherapistInfo, tvSessionDate, tvSummary, tvGeneralNotes;
+    private DataViewModel dataViewModel;    private TextView tvPatientInfo, tvTherapistInfo, tvSessionDate, tvSummary, tvGeneralNotes;
+    private MaterialCardView cardPatientInfo;
     private BarChart barChart;
     private Context mContext;
+    private String patientId; // Store patient ID for profile navigation
 
     @Override
     public void onAttach(@NonNull Context context) {
@@ -58,15 +61,23 @@ public class SessionOverviewFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
         setupChart();
         observeViewModel();
-    }
-
-    private void bindViews(View view) {
+    }    private void bindViews(View view) {
         tvPatientInfo = view.findViewById(R.id.tvOverviewPatientInfo);
         tvTherapistInfo = view.findViewById(R.id.tvOverviewTherapistInfo);
         tvSessionDate = view.findViewById(R.id.tvOverviewSessionDate);
         tvSummary = view.findViewById(R.id.tvOverviewSummary);
         tvGeneralNotes = view.findViewById(R.id.tvOverviewGeneralNotes);
         barChart = view.findViewById(R.id.barChartSentiment);
+        cardPatientInfo = view.findViewById(R.id.cardPatientInfo);
+        
+        // Set click listener for patient card to navigate to patient's profile
+        cardPatientInfo.setOnClickListener(v -> {
+            if (patientId != null && !patientId.isEmpty()) {
+                Intent intent = new Intent(getActivity(), ProfileActivity.class);
+                intent.putExtra(ProfileActivity.EXTRA_PROFILE_ID, patientId);
+                startActivity(intent);
+            }
+        });
     }
 
     private void setupChart() {
@@ -134,19 +145,24 @@ public class SessionOverviewFragment extends Fragment {
                 }
             }
         });
-    }
-
-    private void updateUI(FinalSessionDetail session) {
+    }    private void updateUI(FinalSessionDetail session) {
         String unknown = getString(R.string.unknown_value);
         String na = getString(R.string.not_available_abbr);
 
-        tvPatientInfo.setText(getString(R.string.overview_patient_format,
+        // Store the patient ID for navigation
+        patientId = session.getPatientId();        // Update text views with patient and therapist info
+        String patientInfo = String.format("Name: %s\nID: %s\nEmail: %s",
                 session.getPatientName() != null ? session.getPatientName() : unknown,
-                session.getPatientEmail() != null ? session.getPatientEmail() : unknown));
-        tvTherapistInfo.setText(getString(R.string.overview_therapist_format,
+                session.getPatientId() != null ? session.getPatientId() : unknown,
+                session.getPatientEmail() != null ? session.getPatientEmail() : unknown);
+        tvPatientInfo.setText(patientInfo);
+
+        String therapistInfo = String.format("Name: %s\nEmail: %s",
                 session.getTherapistName() != null ? session.getTherapistName() : unknown,
-                session.getTherapistEmail() != null ? session.getTherapistEmail() : unknown));
-        tvSessionDate.setText(getString(R.string.overview_date_format,
+                session.getTherapistEmail() != null ? session.getTherapistEmail() : unknown);
+        tvTherapistInfo.setText(therapistInfo);
+
+        tvSessionDate.setText(String.format("Date: %s",
                 session.getTreatmentDate() != null ? session.getTreatmentDate() : na));
         tvSummary.setText(session.getSummary() != null ? session.getSummary() : getString(R.string.overview_no_summary));
 
@@ -160,13 +176,15 @@ public class SessionOverviewFragment extends Fragment {
         } else {
             tvGeneralNotes.setText(R.string.overview_no_general_notes);
         }
-    }
-
-    private void clearUI() {
+    }    private void clearUI() {
         String loading = getString(R.string.loading);
-        tvPatientInfo.setText(getString(R.string.overview_patient_format, loading, loading));
-        tvTherapistInfo.setText(getString(R.string.overview_therapist_format, loading, loading));
-        tvSessionDate.setText(getString(R.string.overview_date_format, loading));
+        patientId = null;        String loadingPatientInfo = String.format("Name: %s\nID: %s\nEmail: %s", loading, loading, loading);
+        tvPatientInfo.setText(loadingPatientInfo);
+        
+        String loadingTherapistInfo = String.format("Name: %s\nEmail: %s", loading, loading);
+        tvTherapistInfo.setText(loadingTherapistInfo);
+        
+        tvSessionDate.setText(String.format("Date: %s", loading));
         tvSummary.setText(loading);
         tvGeneralNotes.setText("");
         tvGeneralNotes.setVisibility(View.GONE);

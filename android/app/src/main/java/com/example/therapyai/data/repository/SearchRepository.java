@@ -278,13 +278,13 @@ public class SearchRepository {
 
         return new FinalSessionDetail(
                 response.getSessionId(),
-                null, // Assuming patientDateOfBirth is not directly in FinalSessionDetail but fetched if needed
+                null,
                 response.getTherapist_name(),
                 response.getTherapist_email(),
                 response.getPatient_id(),
                 response.getPatient_name(),
                 response.getPatient_email(),
-                response.getTreatment_date(),
+                response.getSession_date(),
                 generalNotes,
                 timedNotes,
                 summary,
