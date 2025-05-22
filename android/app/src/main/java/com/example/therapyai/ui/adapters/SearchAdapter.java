@@ -4,7 +4,6 @@ import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
@@ -15,6 +14,8 @@ import com.example.therapyai.R;
 import com.example.therapyai.data.local.models.Profile;
 import com.example.therapyai.data.local.models.SessionSummary;
 import com.example.therapyai.data.local.models.SearchItem;
+import com.example.therapyai.util.ProfilePictureUtil;
+import com.google.android.material.imageview.ShapeableImageView;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -118,10 +119,8 @@ public class SearchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
             tvHeaderTitle.setText(item.getHeaderTitle());
             pbHeader.setVisibility(item.isShowProgress() ? View.VISIBLE : View.GONE);
         }
-    }
-
-    static class ProfileViewHolder extends RecyclerView.ViewHolder {
-        ImageView ivProfilePicture;
+    }    static class ProfileViewHolder extends RecyclerView.ViewHolder {
+        com.google.android.material.imageview.ShapeableImageView ivProfilePicture;
         TextView tvProfileName, tvProfileId, tvDateOfBirthValue;
 
         ProfileViewHolder(@NonNull View itemView) {
@@ -130,22 +129,13 @@ public class SearchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
             tvProfileName = itemView.findViewById(R.id.tvProfileName);
             tvProfileId = itemView.findViewById(R.id.tvProfileId);
             tvDateOfBirthValue = itemView.findViewById(R.id.tvDateOfBirthValue);
-        }
-
-        void bind(Profile profile, OnItemClickListener listener) {
+        }        void bind(Profile profile, OnItemClickListener listener) {
             tvProfileName.setText(profile.getFullName());
             tvProfileId.setText(profile.getId());
             tvDateOfBirthValue.setText(String.valueOf(profile.getDateOfBirth()));
-            int placeholderDrawable = R.drawable.baseline_account_circle_24;
-            int errorDrawable = R.drawable.baseline_account_circle_24;
-            Glide.with(itemView.getContext())
-                    .load(profile.getPictureUrl())
-                    .placeholder(placeholderDrawable)
-                    .error(errorDrawable)
-                    .fallback(placeholderDrawable)
-                    .circleCrop()
-                    .into(ivProfilePicture);
-
+            
+            // Use the utility method to load the profile picture
+            ProfilePictureUtil.loadProfilePicture(itemView.getContext(), profile.getPictureUrl(), ivProfilePicture);
 
             itemView.setOnClickListener(v -> listener.onProfileClick(profile));
         }

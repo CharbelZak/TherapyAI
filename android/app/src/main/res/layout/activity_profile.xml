@@ -63,20 +63,17 @@
                         android:layout_height="wrap_content"
                         android:visibility="gone"
                         app:constraint_referenced_ids="ivProfilePic, tvFullName, tvId, tvEmail, tvDateOfBirth"
-                        tools:visibility="visible"/>
-
-                    <!-- Profile Picture (no change) -->
-                    <ImageView
+                        tools:visibility="visible"/>                    <!-- Profile Picture -->
+                    <com.google.android.material.imageview.ShapeableImageView
                         android:id="@+id/ivProfilePic"
                         android:layout_width="72dp"
                         android:layout_height="72dp"
                         android:scaleType="centerCrop"
-                        app:srcCompat="@drawable/baseline_account_circle_24"
-                        app:tint="?attr/colorPrimary"
                         android:contentDescription="@string/profile_picture"
                         app:layout_constraintStart_toStartOf="parent"
                         app:layout_constraintTop_toTopOf="parent"
-                        app:layout_constraintBottom_toBottomOf="parent"/>
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:shapeAppearanceOverlay="@style/circleImageView" />
 
                     <!-- Full Name (Headline size) -->
                     <TextView

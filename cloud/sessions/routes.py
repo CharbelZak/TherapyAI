@@ -175,7 +175,7 @@ def search_final_sessions():
     if not query_term: return jsonify([]), 200
 
     try:
-        results = search_session_summaries_by_query(query_term) 
+        results = search_session_summaries_by_query(query_term)
         return jsonify(results), 200
     except Exception as e:
         logger.error(f"Error in /sessions/search (therapist {user_id}, query '{query_term}'): {e}", exc_info=True)

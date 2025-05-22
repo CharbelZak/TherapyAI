@@ -14,13 +14,14 @@ import android.util.Log;
 import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
-import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import com.bumptech.glide.Glide;
 import com.example.therapyai.R;
+import com.example.therapyai.util.ProfilePictureUtil;
+import com.google.android.material.imageview.ShapeableImageView;
 import com.example.therapyai.data.local.models.Profile;
 import com.example.therapyai.data.local.models.SessionSummary;
 import com.example.therapyai.data.repository.SearchRepository;
@@ -47,10 +48,9 @@ public class ProfileActivity extends AppCompatActivity {
 
     public static final String EXTRA_PROFILE_ID = "com.example.therapyai.ui.profile.PROFILE_ID";
     private static final String TAG = "ProfileActivity";
-    private static final float PROFILE_CHART_VISIBLE_GROUPS = 6f;
-    private static final SimpleDateFormat DATE_COMPARATOR_FORMAT = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
+    private static final float PROFILE_CHART_VISIBLE_GROUPS = 6f;    private static final SimpleDateFormat DATE_COMPARATOR_FORMAT = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
 
-    private ImageView ivProfilePic;
+    private com.google.android.material.imageview.ShapeableImageView ivProfilePic;
     private TextView tvFullName, tvId, tvEmail, tvDateOfBirth;
     private TextView tvSessionSentimentTitle;
     private RecyclerView rvProfileSessions;
@@ -469,18 +469,13 @@ public class ProfileActivity extends AppCompatActivity {
 
         String email = profile.getEmail() != null ? profile.getEmail() : "";
         tvEmail.setText(getString(R.string.profile_email_prefix) + email);
-        tvEmail.setVisibility(email.isEmpty() ? View.GONE : View.VISIBLE);
-
-        String dob = profile.getDateOfBirth() != null ? profile.getDateOfBirth() : "";
+        tvEmail.setVisibility(email.isEmpty() ? View.GONE : View.VISIBLE);        String dob = profile.getDateOfBirth() != null ? profile.getDateOfBirth() : "";
         tvDateOfBirth.setText(getString(R.string.profile_dob_prefix) + dob);
         tvDateOfBirth.setVisibility(dob.isEmpty() ? View.GONE : View.VISIBLE);
 
-        Glide.with(this)
-                .load(profile.getPictureUrl())
-                .placeholder(R.drawable.baseline_account_circle_24)
-                .error(R.drawable.baseline_account_circle_24)
-                .circleCrop()
-                .into(ivProfilePic);
+        // Use the utility method to load the profile picture
+        ProfilePictureUtil.loadProfilePicture(this, profile.getPictureUrl(), ivProfilePic);
+        
         if (getSupportActionBar() != null) {
             getSupportActionBar().setTitle(profile.getFullName());
         }

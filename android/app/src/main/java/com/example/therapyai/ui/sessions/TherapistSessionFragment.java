@@ -128,10 +128,10 @@ public class TherapistSessionFragment extends Fragment implements
             if (categoryAdapter != null) {
                 categoryItemList = new ArrayList<>(categories);
                 categoryAdapter.setCategories(categories);
-
-//                // categories should be at the beginning, but just in case
-//                allCategoryItem = findCategoryByNameInternal("All");
-//                addCategoryItem = findCategoryByNameInternal("+");
+                
+                // Ensure "All" category is selected by default
+                selectCategoryUI("All");
+                categoryAdapter.notifyDataSetChanged();
             } else {
                 categoryItemList = new ArrayList<>();
                 categoryAdapter.setCategories(new ArrayList<>());
@@ -476,6 +476,12 @@ public class TherapistSessionFragment extends Fragment implements
     public void onResume() {
         super.onResume();
         Log.d("TherapistSessionFragment", "onResume: Reloading cards");
+        
+        // Ensure "All" is selected as default if no other category is selected
+        if (selectedCategory == null || selectedCategory.isEmpty()) {
+            selectedCategory = "All";
+        }
+        
         loadAndFilterCards();
         loadCategories();
     }
@@ -612,7 +618,7 @@ public class TherapistSessionFragment extends Fragment implements
 //    }
 
     @Override
-    public void onCategorySelected(String categoryName) { // probably can be optimized
+    public void onCategorySelected(String categoryName) {
         if (isEditMode){
             return;
         }
@@ -627,6 +633,7 @@ public class TherapistSessionFragment extends Fragment implements
                         selectCategoryUI("All");
                         newlySelected = false;
                     } else {
+                        // Clicking "All" when it's already selected - do nothing
                         return;
                     }
                 } else if (shouldBeSelected) {
@@ -642,8 +649,7 @@ public class TherapistSessionFragment extends Fragment implements
             }
 
             selectCategoryUI(selectedCategory);
-            categoryAdapter.notifyDataSetChanged();
-
+            
             isSearchActive = false;
             currentSearchQuery = "";
             loadAndFilterCards();
@@ -729,8 +735,21 @@ public class TherapistSessionFragment extends Fragment implements
 
     private void selectCategoryUI(String categoryNameToSelect) {
         if (categoryItemList == null) return;
+        
+        Log.d(TAG, "Selecting category UI: " + categoryNameToSelect);
+        
+        // Update the selected status for each category
         for (CategoryItem cat : categoryItemList) {
-            cat.setSelected(cat.getName().equalsIgnoreCase(categoryNameToSelect));
+            boolean selected = cat.getName().equalsIgnoreCase(categoryNameToSelect);
+            cat.setSelected(selected);
+            if (selected) {
+                Log.d(TAG, "Category selected: " + cat.getName());
+            }
+        }
+        
+        // Ensure the adapter reflects the changes
+        if (categoryAdapter != null) {
+            categoryAdapter.notifyDataSetChanged();
         }
     }
 

@@ -16,6 +16,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.therapyai.data.local.SessionManager;
 import com.example.therapyai.ui.welcome.WelcomeActivity;
+import com.example.therapyai.util.HIPAAKeyManager;
 
 public abstract class BaseSignedActivity extends AppCompatActivity
         implements SessionManager.SessionTimeoutListener,
@@ -145,8 +146,8 @@ public abstract class BaseSignedActivity extends AppCompatActivity
         KeyguardManager keyguardManager = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
         if (keyguardManager != null && keyguardManager.isKeyguardSecure()) {
             Intent authIntent = keyguardManager.createConfirmDeviceCredentialIntent(
-                    getString(R.string.reauth_title),
-                    getString(R.string.reauth_desc)
+                    getString(R.string.auth_dialog_title),
+                    getString(R.string.auth_dialog_description)
             );
             
             if (authIntent != null) {

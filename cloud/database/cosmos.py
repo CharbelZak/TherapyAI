@@ -306,7 +306,7 @@ def search_session_summaries_by_query(query_term: str):
     ]
     
     try:
-        items = list(session_headers_container.query_items(query=query, parameters=params))
+        items = list(session_headers_container.query_items(query=query, parameters=params, enable_cross_partition_query=True))
         summaries = []
         for s_header in items:
              summaries.append({
