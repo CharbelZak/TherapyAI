@@ -283,36 +283,46 @@ def get_session_summaries_for_user(user_id: str, user_type: str):
         logger.error(f"Error fetching session summaries for user {user_id} ({user_type}): {e}", exc_info=True)
         return []
 
-def search_session_summaries_by_query(therapist_id: str, query_term: str):
+def search_session_summaries_by_query(query_term: str):
     if not session_headers_container: return []
+    
+    # Make query_term lowercase for case-insensitive search
+    lower_query_term = query_term.lower()
+    
     query = """
-    SELECT * FROM c WHERE c.status = 'FINALIZED' AND 
-    (CONTAINS(c.patient_name, @query_term) OR
-    CONTAINS(c.patient_id, @query_term) OR
-    CONTAINS(c.therapist_name, @query_term) OR
-    CONTAINS(c.therapist_id, @query_term) OR
-    CONTAINS(c.session_date, @query_term) OR
-    CONTAINS(c.summary_preview, @query_term))
+    SELECT * FROM c 
+    WHERE c.status = 'FINALIZED' 
+    AND (CONTAINS(LOWER(c.patient_name), @lower_query_term) OR
+         CONTAINS(LOWER(c.patient_id), @lower_query_term) OR
+         CONTAINS(LOWER(c.therapist_name), @lower_query_term) OR
+         CONTAINS(LOWER(c.therapist_id), @lower_query_term) OR
+         CONTAINS(LOWER(c.session_date), @lower_query_term) OR
+         CONTAINS(LOWER(c.summary_preview), @lower_query_term))
     ORDER BY c.session_date DESC
     """
+    
     params = [
-        {"name": "@therapist_id", "value": therapist_id},
-        {"name": "@query_term", "value": query_term}
+        {"name": "@lower_query_term", "value": lower_query_term}
     ]
+    
     try:
-        items = list(session_headers_container.query_items(query=query, parameters=params, enable_cross_partition_query=True)) # Check PK
-        summaries = [] # Same structure as get_session_summaries_for_user
+        items = list(session_headers_container.query_items(query=query, parameters=params))
+        summaries = []
         for s_header in items:
              summaries.append({
-                "id": s_header.get("id"), "patientId": s_header.get("patient_id"), "patientName": s_header.get("patient_name"),
-                "therapistId": s_header.get("therapist_id"), "therapistName": s_header.get("therapist_name"),
+                "id": s_header.get("id"), 
+                "patientId": s_header.get("patient_id"), 
+                "patientName": s_header.get("patient_name"),
+                "therapistId": s_header.get("therapist_id"), 
+                "therapistName": s_header.get("therapist_name"),
                 "title": s_header.get("title", f"Session on {s_header.get('session_date')}"),
-                "date": s_header.get("session_date"), "descriptionPreview": s_header.get("summary_preview", "")[:100],
+                "date": s_header.get("session_date"), 
+                "descriptionPreview": s_header.get("summary_preview", "")[:100],
                 "positive": s_header.get("overall_sentiment_positive", 0.0),
                 "neutral": s_header.get("overall_sentiment_neutral", 0.0),
                 "negative": s_header.get("overall_sentiment_negative", 0.0)
             })
         return summaries
     except Exception as e:
-        logger.error(f"Error searching session summaries for therapist {therapist_id} with query '{query_term}': {e}", exc_info=True)
+        logger.error(f"Error searching session summaries for query '{query_term}': {e}", exc_info=True)
         return []

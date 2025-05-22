@@ -127,9 +127,7 @@ public abstract class BaseSignedActivity extends AppCompatActivity
                 })
                 .setCancelable(false)
                 .show();
-    }
-
-    /**
+    }    /**
      * This is called whenever a piece of code in the app
      * hits UserNotAuthenticatedException and calls requestReauthentication().
      * Show a device credential or BiometricPrompt without killing the Activity.
@@ -137,6 +135,7 @@ public abstract class BaseSignedActivity extends AppCompatActivity
     @Override
     public void onReAuthRequested() {
         runOnUiThread(() -> {
+            Log.d("BaseSignedActivity", "Re-authentication requested, showing auth prompt...");
             showReAuthPrompt();
         });
     }
@@ -146,34 +145,65 @@ public abstract class BaseSignedActivity extends AppCompatActivity
         KeyguardManager keyguardManager = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
         if (keyguardManager != null && keyguardManager.isKeyguardSecure()) {
             Intent authIntent = keyguardManager.createConfirmDeviceCredentialIntent(
-                    "Re-authentication required",
-                    "Please unlock to continue"
+                    getString(R.string.reauth_title),
+                    getString(R.string.reauth_desc)
             );
-            startActivityForResult(authIntent, REQUEST_CODE_REAUTH);
+            
+            if (authIntent != null) {
+                try {
+                    startActivityForResult(authIntent, REQUEST_CODE_REAUTH);
+                } catch (Exception e) {
+                    Log.e("BaseSignedActivity", "Failed to show re-auth dialog", e);
+                    Toast.makeText(this, "Authentication required. Please restart the app.", Toast.LENGTH_LONG).show();
+                    SessionManager.getInstance().forceLogout();
+                }
+            } else {
+                Log.e("BaseSignedActivity", "Failed to create auth intent - null intent returned");
+                Toast.makeText(this, "Authentication required. Please restart the app.", Toast.LENGTH_LONG).show();
+                SessionManager.getInstance().forceLogout();
+            }
         } else {
+            Log.e("BaseSignedActivity", "Device doesn't have secure lock screen or keyguard not secure");
+            Toast.makeText(this, "Secure lock screen required for this app", Toast.LENGTH_LONG).show();
             SessionManager.getInstance().forceLogout();
         }
-    }
-
-    @Override
+    }    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQUEST_CODE_REAUTH) {
             if (resultCode == RESULT_OK) {
                 // User re-authenticated successfully
                 Log.d("BaseSignedActivity", "User re-authenticated successfully. Key should be unlocked now.");
-                //TODO: maybe implement a retry of last action with something like a callback
-                //      where we call the last action that failed due to UserNotAuthenticatedException
-                //      might be an over kill. idk.
-
-                // we will use toast to alert the user to try last action again.
-                Toast.makeText(this, "Re-Authed, Try last action again", Toast.LENGTH_SHORT).show();
-
+                
+                // Reset the HIPAA key - this will recreate it with the user already authenticated
+                try {
+                    HIPAAKeyManager.deleteKey();
+                    // Force get the key to ensure it's created correctly while the user is authenticated
+                    HIPAAKeyManager.getOrCreateKey();
+                    Log.d("BaseSignedActivity", "HIPAA key refreshed successfully after re-auth");
+                } catch (Exception e) {
+                    Log.e("BaseSignedActivity", "Error refreshing HIPAA key after re-auth", e);
+                }
+                
+                // Notify the user
+                Toast.makeText(this, "Re-authenticated successfully", Toast.LENGTH_SHORT).show();
+                
+                // Resume normal activity
+                updateLastActivityTime();
             } else {
                 // User canceled or failed
+                Log.w("BaseSignedActivity", "Re-authentication failed or canceled by user");
+                Toast.makeText(this, "Authentication failed. Logging out for security.", Toast.LENGTH_LONG).show();
                 SessionManager.getInstance().forceLogout();
             }
         }
+    }
+
+    /**
+     * Updates the last activity time in SessionManager
+     */
+    protected void updateLastActivityTime() {
+        SessionManager.getInstance().updateLastActivityTime();
     }
 
 

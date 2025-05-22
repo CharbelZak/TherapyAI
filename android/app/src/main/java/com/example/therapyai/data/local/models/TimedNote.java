@@ -9,15 +9,18 @@ public class TimedNote {
     public TimedNote(String time, String note) {
         this.time = time;
         this.note = note;
-    }
-
+    }    
     public String getTime() { return time; }
     public String getNote() { return note; }
     public void setTime(String time) { this.time = time; }
     public void setNote(String note) { this.note = note; }
-
+    
     public float getTimeInSeconds() {
         try {
+            if (time == null || time.isEmpty()) {
+                return -1f; // Return error code for null or empty time
+            }
+            
             String[] parts = time.split(":");
             if (parts.length == 3) {
                 int hours = Integer.parseInt(parts[0]);
