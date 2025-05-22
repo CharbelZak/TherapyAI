@@ -203,6 +203,7 @@ def search_patients_by_query(query_term: str):
             FROM c
             WHERE LOWER(c.type) = 'patient' AND
                   (CONTAINS(LOWER(c.userFullName), @lower_query_term) OR
+                   CONTAINS(LOWER(c.id), @lower_query_term) OR
                    CONTAINS(LOWER(c.email), @lower_query_term))
         """
         params = [{"name": "@lower_query_term", "value": lower_query_term}]
@@ -251,7 +252,9 @@ def get_final_session_details_by_id(session_id: str): # session_id is PK for det
 # will now query `session_headers_container`.
 def get_session_summaries_for_user(user_id: str, user_type: str):
     if not session_headers_container: return []
-    query = f"SELECT * FROM c WHERE c.patient_id = @user_id AND c.status = 'FINALIZED' ORDER BY c.session_date DESC"
+    query = f"SELECT * FROM c \
+              WHERE c.patient_id = @user_id AND c.status = 'FINALIZED' \
+              ORDER BY c.session_date DESC"
     params = [{"name": "@user_id", "value": user_id}]
     try:
         items = list(session_headers_container.query_items(query=query, parameters=params, enable_cross_partition_query=True)) # Check PK
@@ -279,8 +282,13 @@ def get_session_summaries_for_user(user_id: str, user_type: str):
 def search_session_summaries_by_query(therapist_id: str, query_term: str):
     if not session_headers_container: return []
     query = """
-    SELECT * FROM c WHERE c.therapist_id = @therapist_id AND c.status = 'FINALIZED' AND 
-    (CONTAINS(c.patient_name, @query_term) OR CONTAINS(c.session_date, @query_term) OR CONTAINS(c.summary_preview, @query_term))
+    SELECT * FROM c WHERE c.status = 'FINALIZED' AND 
+    (CONTAINS(c.patient_name, @query_term) OR
+    CONTAINS(c.patient_id, @query_term) OR
+    CONTAINS(c.therapist_name, @query_term) OR
+    CONTAINS(c.therapist_id, @query_term) OR
+    CONTAINS(c.session_date, @query_term) OR
+    CONTAINS(c.summary_preview, @query_term))
     ORDER BY c.session_date DESC
     """
     params = [

@@ -138,7 +138,7 @@ def generate_mock_final_sentiment_scores(transcript_sentences):
 
 # --- Data Creation Functions ---
 def create_user_item(number, user_type="patient", password_plain=PLAIN_PASSWORD):
-    uid = f"{user_type}-user-{str(uuid.uuid4())[:8]}" # More readable ID
+    uid = str(random.randint(100000000, 999999999)) # Random 9-digit ID in string format
     first_names_p = ["Alex", "Jamie", "Chris", "Pat", "Taylor", "Jordan", "Morgan", "Riley", "Casey", "Drew"]
     last_names_p = ["Miller", "Davis", "Garcia", "Wilson", "Martinez", "Anderson", "Thomas", "Jackson", "White", "Harris"]
     first_names_t = ["Dr. Evelyn", "Dr. Samuel", "Dr. Olivia", "Dr. Benjamin", "Dr. Sophia", "Dr. Liam", "Dr. Ava", "Dr. Noah", "Dr. Isabella", "Dr. Lucas"]

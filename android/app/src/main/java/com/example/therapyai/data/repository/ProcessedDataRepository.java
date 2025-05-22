@@ -166,9 +166,7 @@ public class ProcessedDataRepository {
                 })
                 .collect(Collectors.toList());
 
-        String transcriptJson = gson.toJson(submissionList);
-
-        apiImpl.submitFinalTranscript("Bearer " + token, dataId, transcriptJson, new TherapyApiImpl.ApiCallback<Void>() {
+        apiImpl.submitFinalTranscript("Bearer " + token, dataId, submissionList, new TherapyApiImpl.ApiCallback<Void>() {
             @Override
             public void onSuccess(Void result) {
                 isLoading.postValue(false);

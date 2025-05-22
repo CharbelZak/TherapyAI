@@ -318,13 +318,13 @@ public class TherapyApiImpl {
         apiService.getSessionTranscriptDetail(token, dataId).enqueue(createRetrofitCallback(callback, "getSessionTranscriptDetail"));
     }
 
-    public void submitFinalTranscript(String token, String dataId, String transcriptJson, final ApiCallback<Void> callback) {
+    public void submitFinalTranscript(String token, String dataId, List<TranscriptSentenceResponse> transcriptList, final ApiCallback<Void> callback) {
         if (useMockData) {
             Log.d(MOCK_TAG, "Using mock data for submitFinalTranscript (ID: " + dataId + ").");
             mockHandler.postDelayed(() -> callback.onSuccess(null), 400);
             return;
         }
-        apiService.submitFinalTranscript(token, dataId, transcriptJson).enqueue(createRetrofitCallback(callback, "submitFinalTranscript"));
+        apiService.submitFinalTranscript(token, dataId, transcriptList).enqueue(createRetrofitCallback(callback, "submitFinalTranscript"));
     }
 
 

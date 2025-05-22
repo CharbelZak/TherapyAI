@@ -14,6 +14,7 @@ import com.example.therapyai.data.remote.models.FinalSessionDetailResponse;
 import com.example.therapyai.data.remote.models.SessionSubmissionResponse;
 import com.example.therapyai.data.remote.models.SessionSummaryResponse;
 import com.example.therapyai.data.remote.models.TranscriptDetailResponse;
+import com.example.therapyai.data.remote.models.TranscriptSentenceResponse;
 
 import java.util.List;
 
@@ -120,6 +121,6 @@ public interface TherapyApiService {
     Call<Void> submitFinalTranscript(
             @Header("Authorization") String token,
             @Path("dataId") String dataId,
-            @Body String transcriptJson); // Body is the JSON string of List<SessionTranscriptResponse>
+            @Body List<TranscriptSentenceResponse> transcriptList);
 
 }

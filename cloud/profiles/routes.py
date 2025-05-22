@@ -13,7 +13,6 @@ def search_profiles():
         # Get current user ID
         current_user_id = get_jwt_identity()
         current_user = get_user_by_id(current_user_id)
-        print("Current user:", current_user)
 
         if not current_user:
             return jsonify({"error": "Unauthorized"}), 401
