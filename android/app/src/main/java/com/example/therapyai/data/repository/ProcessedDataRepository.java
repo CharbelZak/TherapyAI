@@ -122,7 +122,7 @@ public class ProcessedDataRepository {
         isLoading.postValue(true);
         errorState.postValue(null);
 
-        apiImpl.getSessionTranscriptDetail("Bearer " + token, dataId, new TherapyApiImpl.ApiCallback<TranscriptDetailResponse>() {
+        apiImpl.getSessionTranscriptDetail(token, dataId, new TherapyApiImpl.ApiCallback<TranscriptDetailResponse>() {
             @Override
             public void onSuccess(TranscriptDetailResponse result) {
                 isLoading.postValue(false);
@@ -166,7 +166,7 @@ public class ProcessedDataRepository {
                 })
                 .collect(Collectors.toList());
 
-        apiImpl.submitFinalTranscript("Bearer " + token, dataId, submissionList, new TherapyApiImpl.ApiCallback<Void>() {
+        apiImpl.submitFinalTranscript(token, dataId, submissionList, new TherapyApiImpl.ApiCallback<Void>() {
             @Override
             public void onSuccess(Void result) {
                 isLoading.postValue(false);

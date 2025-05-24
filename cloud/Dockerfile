@@ -35,6 +35,10 @@ COPY --chown=${APP_USER}:${APP_USER} supervisord.conf /etc/supervisor/conf.d/sup
 
 # Copy the rest of the application code
 COPY --chown=${APP_USER}:${APP_USER} . .
+
+# Copy the Firebase service account file to the container root for easy access
+COPY --chown=${APP_USER}:${APP_USER} firebase_service_account.json /app/firebase_service_account.json
+
 # Create directories and set ownership
 RUN mkdir -p /app/secrets && chown -R ${APP_USER}:${APP_USER} /app/secrets
 # Ensure the /app directory itself is owned by appuser

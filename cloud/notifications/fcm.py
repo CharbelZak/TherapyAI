@@ -12,23 +12,41 @@ logger = logging.getLogger(__name__)
 def send_fcm_notification(project_id: str, service_account_file: str, device_token: str, title: str, body: str, data_payload: dict = None):
     """
     Sends an FCM notification using the HTTP v1 API and a service account.
-    """
+    
+    Args:
+        project_id: Firebase project ID
+        service_account_file: Path to the service account JSON file
+        device_token: FCM device token
+        title: Notification title
+        body: Notification body
+        data_payload: Optional data payload dict
+        
+    Returns:
+        dict: Response from FCM API or None if failed
+    """    # Validate required parameters
     if not service_account_file or not project_id:
-        logger.error("[FCM V1 ERROR] Missing Firebase Project ID or Service Account File path.")
+        logger.error("[FCM V1 ERROR] ❌ Missing Firebase Project ID or Service Account File path.")
         return None
     if not device_token:
-        logger.error("[FCM V1 ERROR] Device token is missing.")
+        logger.error("[FCM V1 ERROR] ❌ Device token is missing.")
+        return None
+
+    # Check if service account file exists
+    if not os.path.exists(service_account_file):
+        logger.error(f"[FCM V1 ERROR] ❌ Service account file not found at: {service_account_file}")
         return None
 
     try:
+        # Load service account credentials
         credentials = service_account.Credentials.from_service_account_file(
             service_account_file,
             scopes=["https://www.googleapis.com/auth/firebase.messaging"]
         )
+        
+        # Get OAuth2 access token
         auth_req = google.auth.transport.requests.Request()
-        credentials.refresh(auth_req) # Get OAuth2 access token
-        access_token = credentials.token
-
+        credentials.refresh(auth_req)
+        access_token = credentials.token        # Prepare FCM API request
         url = f"https://fcm.googleapis.com/v1/projects/{project_id}/messages:send"
         headers = {
             "Authorization": f"Bearer {access_token}",
@@ -47,18 +65,31 @@ def send_fcm_notification(project_id: str, service_account_file: str, device_tok
             }
         }
 
-        response = requests.post(url, headers=headers, data=json.dumps(message_body)) # Use data=json.dumps for requests library
-        response.raise_for_status() # Raises HTTPError for bad responses (4xx or 5xx)
+        response = requests.post(url, headers=headers, data=json.dumps(message_body))
         
-        logger.info(f"[FCM V1 SUCCESS] Notification sent to token {device_token[:20]}... Response: {response.status_code}")
-        return response.json()
+        if response.status_code == 200:
+            logger.info(f"[FCM V1 SUCCESS] ✓ Notification sent to token {device_token[:20]}...")
+            return response.json()
+        else:
+            logger.error(f"[FCM V1 ERROR] ❌ HTTP {response.status_code}: {response.text}")
+            return None
+            
+    except requests.exceptions.HTTPError as e:
+        logger.error(f"[FCM V1 ERROR] ❌ HTTP Error: {e}")
+        if e.response is not None:
+            logger.error(f"[FCM V1 ERROR] Response: {e.response.text}")
+        return None
+    except requests.exceptions.ConnectionError as e:
+        logger.error(f"[FCM V1 ERROR] ❌ Connection Error: {e}")
+        return None
+    except requests.exceptions.Timeout as e:
+        logger.error(f"[FCM V1 ERROR] ❌ Timeout Error: {e}")
+        return None
     except FileNotFoundError:
-        logger.error(f"[FCM V1 ERROR] Service account file not found at: {service_account_file}")
+        logger.error(f"[FCM V1 ERROR] ❌ Service account file not found at: {service_account_file}")
         return None
     except Exception as e:
-        logger.error(f"[FCM V1 ERROR] Failed to send FCM notification: {e}", exc_info=True)
-        if hasattr(e, 'response') and e.response is not None:
-            logger.error(f"[FCM V1 ERROR] Response content: {e.response.text}")
+        logger.error(f"[FCM V1 ERROR] ❌ Unexpected error: {e}", exc_info=True)
         return None
 
 

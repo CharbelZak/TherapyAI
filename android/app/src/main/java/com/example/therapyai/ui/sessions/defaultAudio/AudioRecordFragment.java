@@ -42,9 +42,8 @@ import com.example.therapyai.R;
 import com.example.therapyai.data.local.models.NoteCard;
 import com.example.therapyai.ui.adapters.NoteCardAdapter;
 import com.example.therapyai.ui.views.AudioVisualizerView;
-import com.example.therapyai.ui.viewmodels.SessionViewModel; // Use SessionViewModel
-import com.example.therapyai.util.AESUtil;
-// Remove HIPAAKeyManager import if key generation is handled elsewhere (e.g., Activity/ViewModel init)
+import com.example.therapyai.ui.viewmodels.SessionViewModel;
+import com.example.therapyai.util.AESUtil; // For GCM_IV_LENGTH constant for file check
 import com.google.android.material.button.MaterialButton;
 
 import java.io.File;
@@ -56,45 +55,33 @@ import java.util.concurrent.Executors;
 
 public class AudioRecordFragment extends Fragment {
 
-    private static final String TAG = "AudioRecordFragment"; // Renamed TAG
+    private static final String TAG = "AudioRecordFragment";
 
-    // --- Views (matching fragment layout IDs) ---
     private AudioVisualizerView waveView;
     private MaterialButton btnStart, btnPauseResume, btnStop, btnAddNote;
     private RecyclerView rvNotes;
     private TextView timerTextView;
     private View recordingIndicator;
     private TextView recordingStatusText;
-    // --- End Views ---
 
-    // --- Adapters & Data ---
     private NoteCardAdapter noteCardAdapter;
-    // NoteCards list will now come from ViewModel primarily
-    // private ArrayList<NoteCard> noteCards = new ArrayList<>();
-
-    // --- ViewModel & Navigation ---
     private SessionViewModel viewModel;
     private NavController navController;
 
-    // --- Service Binding ---
     private RecordingService recordingService;
     private boolean isBound = false;
-    private boolean sessionFinishedOrCancelled = false;
+    private boolean sessionFinishedOrCancelled = false; // To prevent multiple navigations/cleanups
 
-    // --- Permissions ---
     private ActivityResultLauncher<String> requestPermissionLauncher;
 
-    // --- State & UI ---
     private @ColorInt int themedTextColorSecondary;
     private Handler uiUpdateHandler = new Handler(Looper.getMainLooper());
     private Runnable uiUpdateRunnable;
-    private static final long UI_UPDATE_INTERVAL = 500; // ms
+    private static final long UI_UPDATE_INTERVAL = 250; // Faster update for timer
     private Handler blinkHandler = new Handler(Looper.getMainLooper());
     private Runnable blinkRunnable;
     private ExecutorService executorService = Executors.newSingleThreadExecutor();
 
-
-    // --- Lifecycle Methods ---
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -102,33 +89,40 @@ public class AudioRecordFragment extends Fragment {
         Log.d(TAG, "onCreate");
         viewModel = new ViewModelProvider(requireActivity()).get(SessionViewModel.class);
 
-        // Register permission launcher
         requestPermissionLauncher = registerForActivityResult(
                 new ActivityResultContracts.RequestPermission(),
                 isGranted -> {
                     if (isGranted) {
-                        Log.i(TAG, "RECORD_AUDIO permission granted via launcher.");
-                        updateUiBasedOnServiceState(); // Re-check button states etc.
+                        Log.i(TAG, "RECORD_AUDIO permission granted.");
+                        // Now that permission is granted, re-evaluate UI or trigger action if pending
+                        updateUiBasedOnServiceState();
+                        // If user tried to start and was blocked by permission, they might need to click again
+                        // or we can have a flag to auto-start. For now, UI update is sufficient.
                     } else {
-                        Log.w(TAG, "RECORD_AUDIO permission denied via launcher.");
+                        Log.w(TAG, "RECORD_AUDIO permission denied.");
                         Toast.makeText(requireContext(), R.string.toast_permission_denied, Toast.LENGTH_LONG).show();
-                        updateUiBasedOnServiceState(); // Update UI (buttons likely disabled)
+                        updateUiBasedOnServiceState(); // Buttons likely disabled
                     }
                 });
 
-        // Handle back press within the fragment ONLY if recording is active
-        requireActivity().getOnBackPressedDispatcher().addCallback(this, // Use 'this' for fragment lifecycle
-                new OnBackPressedCallback(true) { // Initially enabled
+        requireActivity().getOnBackPressedDispatcher().addCallback(this,
+                new OnBackPressedCallback(true) {
                     @Override
                     public void handleOnBackPressed() {
-                        boolean isSessionRunning = isBound && recordingService != null && recordingService.isRecording();
-                        if (isSessionRunning) {
-                            stopUiUpdates();
+                        // Only handle back press if recording is active to show confirmation
+                        if (isBound && recordingService != null && recordingService.isRecording()) {
+                            stopUiUpdates(); // Stop UI updates while dialog is shown
                             showCancelConfirmationDialog();
                         } else {
-                            // If not recording, disable this callback and let Activity handle it
-                            setEnabled(false);
-                            requireActivity().onBackPressed(); // Trigger Activity's handler
+                            // If not recording, or service not bound, let parent activity/nav handle it
+                            setEnabled(false); // Disable this callback
+                            if (navController.popBackStack()) {
+                                // Successfully popped, do nothing more
+                            } else {
+                                // If cannot pop, then finish activity
+                                requireActivity().finish();
+                            }
+                            setEnabled(true); // Re-enable for future if fragment is revisited
                         }
                     }
                 });
@@ -138,7 +132,6 @@ public class AudioRecordFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         Log.d(TAG, "onCreateView");
-        // Inflate the layout for this fragment
         return inflater.inflate(R.layout.fragment_audio_record, container, false);
     }
 
@@ -146,86 +139,111 @@ public class AudioRecordFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         Log.d(TAG, "onViewCreated");
-        navController = NavHostFragment.findNavController(this); // Get NavController
+        navController = NavHostFragment.findNavController(this);
 
         initViews(view);
         setupNotesRecyclerView();
         setupButtonListeners();
         loadThemeColors();
 
-        // Start binding to service
-        Intent serviceIntent = new Intent(requireContext(), RecordingService.class);
-        startAndBindService(serviceIntent);
-
-        // Observe notes from ViewModel
         viewModel.otherNotes.observe(getViewLifecycleOwner(), notes -> {
             Log.d(TAG, "Observed otherNotes update from ViewModel. Count: " + (notes != null ? notes.size() : 0));
             if (notes != null && noteCardAdapter != null) {
-                noteCardAdapter.updateNotes(new ArrayList<>(notes)); // Update adapter
+                noteCardAdapter.updateNotes(new ArrayList<>(notes));
+            } else if (noteCardAdapter != null) {
+                noteCardAdapter.updateNotes(new ArrayList<>()); // Clear adapter if notes are null
             }
         });
-
-        checkAudioPermission(); // Check permission after view is created
+        sessionFinishedOrCancelled = false; // Reset flag
     }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        Log.d(TAG, "onStart - Binding to service.");
+        // Start and bind to service
+        Intent serviceIntent = new Intent(requireContext(), RecordingService.class);
+        // Android O+ requires starting foreground services explicitly if they will run long
+        // bindService with BIND_AUTO_CREATE handles service creation if not running.
+        // If RecordingService is meant to be a foreground service from the start,
+        // ensure it calls startForeground itself.
+        try {
+            // requireActivity().startService(serviceIntent); // May be needed if service needs to run independently long term
+            requireActivity().bindService(serviceIntent, serviceConnection, Context.BIND_AUTO_CREATE);
+        } catch (IllegalStateException e) {
+            Log.e(TAG, "Cannot bind service when activity is not resumed or being finished.", e);
+            Toast.makeText(getContext(), "Error initializing recording.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
 
     @Override
     public void onResume() {
         super.onResume();
         Log.d(TAG, "onResume");
-        updateUiBasedOnServiceState();
-        startUiUpdates(); // Restart UI polling
+        // UI updates are started once service is connected
+        if (isBound && recordingService != null) {
+            updateUiBasedOnServiceState();
+            startUiUpdates(); // Restart UI polling if service is already bound
+        }
+        // Permission check can also be here if crucial for resume
+        checkAudioPermission();
     }
 
     @Override
     public void onPause() {
         super.onPause();
         Log.d(TAG, "onPause");
-        stopUiUpdates(); // Stop polling when not visible
+        stopUiUpdates();
     }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        Log.d(TAG, "onStop - Unbinding from service.");
+        if (isBound) {
+            if (recordingService != null) {
+                recordingService.setAmplitudeListener(null); // Prevent callbacks to detached fragment
+                // Do not stop service here if it's meant to record in background
+                // Only unbind. Service lifecycle managed by startService/stopSelf or foreground state.
+            }
+            try {
+                requireActivity().unbindService(serviceConnection);
+            } catch (IllegalArgumentException e) {
+                Log.w(TAG, "Service already unbound or not registered: " + e.getMessage());
+            }
+            isBound = false;
+        }
+    }
+
 
     @Override
     public void onDestroyView() {
         super.onDestroyView();
         Log.d(TAG, "onDestroyView");
-        stopUiUpdates(); // Stop polling
-        blinkHandler.removeCallbacksAndMessages(null); // Stop blinking
+        stopUiUpdates();
+        blinkHandler.removeCallbacksAndMessages(null);
 
-        // --- Unbind Service ---
-        if (isBound && recordingService != null) {
-            recordingService.setAmplitudeListener(null); // Remove listener
-            try {
-                requireActivity().unbindService(serviceConnection);
-                Log.d(TAG, "Unbound service in onDestroyView.");
-            } catch (IllegalArgumentException e) {
-                Log.w(TAG, "Error unbinding service in onDestroyView: " + e.getMessage());
-            }
-        }
-        isBound = false;
-        recordingService = null; // Release service reference
-
-        // Release View references (optional but good practice for fragments)
+        // Release View references
         waveView = null;
-        btnStart = null; // etc. for all views
+        btnStart = null; btnPauseResume = null; btnStop = null; btnAddNote = null;
         rvNotes = null;
         timerTextView = null;
         recordingIndicator = null;
         recordingStatusText = null;
+        noteCardAdapter = null; // adapter holds context too
     }
 
     @Override
     public void onDestroy() {
         super.onDestroy();
         Log.d(TAG, "onDestroy");
-        // Shutdown executor only when fragment is fully destroyed
-        if (!executorService.isShutdown()) {
-            executorService.shutdown();
+        if (executorService != null && !executorService.isShutdown()) {
+            executorService.shutdownNow(); // Force shutdown
         }
     }
 
-    // --- Initialization and Setup ---
-
     private void initViews(View view) {
-        // Use view.findViewById
         waveView = view.findViewById(R.id.waveView_frag);
         btnStart = view.findViewById(R.id.btnStart_frag);
         btnPauseResume = view.findViewById(R.id.btnPauseResume_frag);
@@ -235,140 +253,131 @@ public class AudioRecordFragment extends Fragment {
         recordingIndicator = view.findViewById(R.id.recordingIndicator_frag);
         recordingStatusText = view.findViewById(R.id.recordingStatusText_frag);
         rvNotes = view.findViewById(R.id.rvNotes_frag);
+
+        // Initial state based on view model or defaults
+        if (timerTextView != null) timerTextView.setText(formatElapsedTime(0));
+        if (waveView != null) waveView.resetWaveform();
     }
 
     private void setupNotesRecyclerView() {
-        // Initialize with empty list; ViewModel observer will populate it
         noteCardAdapter = new NoteCardAdapter(new ArrayList<>(), this::showEditNoteDialog);
         rvNotes.setLayoutManager(new LinearLayoutManager(requireContext()));
         rvNotes.setAdapter(noteCardAdapter);
+        // Initial data load will come from ViewModel observer
     }
 
     private void loadThemeColors() {
         TypedValue typedValue = new TypedValue();
         Resources.Theme theme = requireContext().getTheme();
-        if (!theme.resolveAttribute(android.R.attr.textColorSecondary, typedValue, true)) {
-            theme.resolveAttribute(R.attr.colorOnPrimaryBackground, typedValue, true);
+        // Try to resolve android.R.attr.textColorSecondary first
+        if (theme.resolveAttribute(android.R.attr.textColorSecondary, typedValue, true)) {
+            themedTextColorSecondary = typedValue.data;
+        } else {
+            // Fallback to a custom attribute or default color if not found
+            try {
+                if (theme.resolveAttribute(R.attr.colorOnSurfaceVariant, typedValue, true)) { // Example fallback
+                    themedTextColorSecondary = typedValue.data;
+                } else {
+                    themedTextColorSecondary = ContextCompat.getColor(requireContext(), R.color.grey); // Hardcoded fallback
+                }
+            } catch (Resources.NotFoundException e) {
+                themedTextColorSecondary = ContextCompat.getColor(requireContext(), R.color.grey); // Hardcoded fallback
+            }
         }
-        themedTextColorSecondary = typedValue.data;
     }
 
     private void setupButtonListeners() {
-        // Reuse logic from Activity
         btnStart.setOnClickListener(v -> attemptStartRecording());
         btnPauseResume.setOnClickListener(v -> togglePauseResume());
         btnStop.setOnClickListener(v -> confirmStopRecording());
         btnAddNote.setOnClickListener(v -> showAddNoteDialog());
     }
 
-    // --- Service Binding & Communication ---
-
-    private void startAndBindService(Intent serviceIntent) {
-        try {
-            // Attempt to bind
-            boolean didBind = requireActivity().bindService(serviceIntent, serviceConnection, Context.BIND_AUTO_CREATE);
-            if (!didBind) {
-                handleServiceBindingError("bindService returned false.");
-            } else {
-                Log.d(TAG, "Successfully requested service bind.");
-            }
-        } catch (Exception e) {
-            handleServiceBindingError("Exception during bindService: " + e.getMessage());
-        }
-    }
-
-    private void handleServiceBindingError(String message) {
-        Log.e(TAG, "Service Binding Error: " + message);
-        Toast.makeText(requireContext(), "Error connecting to recording service.", Toast.LENGTH_LONG).show();
-        // Consider navigating back or disabling functionality
-        // Optionally: navController.popBackStack();
-    }
-
     private ServiceConnection serviceConnection = new ServiceConnection() {
         @Override
-        public void onServiceConnected(ComponentName componentName, IBinder iBinder) {
-            if (isDetached() || getContext() == null) { // Check if fragment is still valid
-                Log.w(TAG, "onServiceConnected called but fragment is detached or context is null.");
+        public void onServiceConnected(ComponentName className, IBinder service) {
+            if (getContext() == null || isDetached()) { // Fragment safety check
+                Log.w(TAG, "onServiceConnected called but fragment context is null or detached.");
                 return;
             }
-            Log.i(TAG, "RecordingService connected");
-            RecordingService.LocalBinder binder = (RecordingService.LocalBinder) iBinder;
+            Log.i(TAG, "RecordingService connected.");
+            RecordingService.LocalBinder binder = (RecordingService.LocalBinder) service;
             recordingService = binder.getService();
             isBound = true;
 
             recordingService.setAmplitudeListener(amplitude -> {
-                // Ensure view is still available before updating
-                if (waveView != null && getActivity() != null) {
+                if (waveView != null && getActivity() != null) { // Check view and activity
                     getActivity().runOnUiThread(() -> {
-                        if (waveView != null) waveView.updateAmplitude(amplitude);
+                        if (waveView != null) waveView.updateAmplitude(amplitude); // Double check waveView
                     });
                 }
             });
-
-            updateUiBasedOnServiceState();
-            startUiUpdates();
+            updateUiBasedOnServiceState(); // Reflect service's current state
+            startUiUpdates();              // Start polling for timer/UI updates
         }
 
         @Override
-        public void onServiceDisconnected(ComponentName componentName) {
-            if (isDetached() || getContext() == null) {
-                Log.w(TAG, "onServiceDisconnected called but fragment is detached or context is null.");
+        public void onServiceDisconnected(ComponentName arg0) {
+            if (getContext() == null || isDetached()) {
+                Log.w(TAG, "onServiceDisconnected called but fragment context is null or detached.");
                 return;
             }
             Log.w(TAG, "RecordingService disconnected unexpectedly!");
             Toast.makeText(requireContext(), R.string.toast_service_disconnected, Toast.LENGTH_LONG).show();
-
-            // --- Graceful handling of disconnection ---
-            // Attempt to retrieve the file path if available and possible
-            String lastKnownPath = (recordingService != null && recordingService.getEncryptedRecordingFile() != null) ?
-                    recordingService.getEncryptedRecordingFile().getAbsolutePath() : null;
-
             isBound = false;
             recordingService = null;
             stopUiUpdates();
-            updateUiBasedOnServiceState(); // Update UI to reflect stopped state
+            updateUiBasedOnServiceState(); // UI to reflect stopped state
 
-            // If a file path was obtained, try to proceed to summary/review
-            if (lastKnownPath != null && new File(lastKnownPath).exists()) {
-                Log.w(TAG, "Service disconnected, but found an encrypted recording file. Proceeding.");
-                viewModel.setEncryptedAudioFilePath(lastKnownPath);
-                navigateToNextStep();
-            } else {
-                Log.e(TAG, "Service disconnected, no valid recording file found. Cannot proceed.");
-                showErrorDialog(getString(R.string.dialog_title_error), getString(R.string.error_recording_interrupted));
+            // Attempt to salvage data if possible, though unexpected disconnect is bad
+            if (!sessionFinishedOrCancelled) { // If session wasn't properly finished
+                // Check if service managed to create a file before disconnecting
+                File lastFile = (recordingService != null) ? recordingService.getEncryptedRecordingFile() : null;
+                String lastDek = (recordingService != null) ? recordingService.getEncryptedDEK_Base64() : null;
+
+                if (lastFile != null && lastFile.exists() && lastDek != null && !lastDek.isEmpty()) {
+                    Log.w(TAG, "Service disconnected, but an encrypted file and DEK seem to exist. Attempting to use them.");
+                    viewModel.setEncryptedAudioFilePath(lastFile.getAbsolutePath());
+                    viewModel.setEncryptedDataEncryptionKey(lastDek);
+                    navigateToNextStep(); // Risky, but better than losing data if possible
+                } else {
+                    Log.e(TAG, "Service disconnected, no valid recording file or DEK found. Data likely lost for this attempt.");
+                    viewModel.postErrorMessage(getString(R.string.error_service_unavailable_stop));
+                    // Consider navigating back or to an error screen
+                    if (navController.getCurrentDestination() != null && navController.getCurrentDestination().getId() == R.id.audioRecordFragment) {
+                        navController.popBackStack();
+                    }
+                }
+                sessionFinishedOrCancelled = true; // Mark as handled
             }
         }
     };
 
-    // --- UI Update Logic ---
-
     private void startUiUpdates() {
-        // Reuse logic from Activity
         stopUiUpdates(); // Ensure no double runs
-        if (!isBound || recordingService == null || uiUpdateRunnable != null) return; // Check state
+        if (!isBound || recordingService == null || !isAdded()) { // Check fragment is added
+            return;
+        }
         Log.d(TAG, "Starting UI update polling.");
         uiUpdateRunnable = new Runnable() {
             @Override
             public void run() {
-                // Check if still bound and service exists before accessing
-                if (isBound && recordingService != null && getView() != null) {
-                    updateUiBasedOnServiceState();
-                    // Only continue polling if actively recording and not paused
-                    if (recordingService.isRecording() && !recordingService.isPaused()) {
+                if (isBound && recordingService != null && getView() != null && isAdded()) {
+                    updateUiBasedOnServiceState(); // Update all UI elements
+                    if (recordingService.isRecording()) { // Continue polling if recording
                         uiUpdateHandler.postDelayed(this, UI_UPDATE_INTERVAL);
                     } else {
-                        stopUiUpdates(); // Stop if paused or stopped
+                        stopUiUpdates(); // Stop if not recording
                     }
                 } else {
-                    stopUiUpdates(); // Stop if unbound or view destroyed
+                    stopUiUpdates(); // Stop if unbound, service null, or view destroyed
                 }
             }
         };
-        uiUpdateHandler.post(uiUpdateRunnable); // Start the first update
+        uiUpdateHandler.post(uiUpdateRunnable);
     }
 
     private void stopUiUpdates() {
-        // Reuse logic from Activity
         if (uiUpdateRunnable != null) {
             Log.d(TAG, "Stopping UI update polling.");
             uiUpdateHandler.removeCallbacks(uiUpdateRunnable);
@@ -377,288 +386,304 @@ public class AudioRecordFragment extends Fragment {
     }
 
     private void updateUiBasedOnServiceState() {
-        if (viewModel == null || !isAdded()) {
-            Log.w(TAG,"updateUiBasedOnServiceState: View not available or fragment not added.");
+        if (getView() == null || !isAdded() || viewModel == null) { // Ensure fragment is attached and views available
+            Log.w(TAG,"updateUiBasedOnServiceState: View not available or fragment not fully initialized.");
             return;
         }
 
-        // Reuse logic from Activity, ensuring view references are checked for null
-        boolean serviceBound = isBound && recordingService != null;
-        boolean sessionRunning = serviceBound && recordingService.isRecording();
-        boolean sessionPaused = serviceBound && recordingService.isPaused();
-        long currentElapsedTime = serviceBound ? recordingService.getElapsedTimeMillis() : 0;
         boolean hasPermission = ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+        boolean serviceReady = isBound && recordingService != null;
+        boolean currentlyRecording = serviceReady && recordingService.isRecording();
+        boolean currentlyPaused = serviceReady && recordingService.isPaused();
+        long elapsedTime = serviceReady ? recordingService.getElapsedTimeMillis() : 0;
 
-        if (timerTextView != null) timerTextView.setText(formatElapsedTime(currentElapsedTime));
+        if (timerTextView != null) timerTextView.setText(formatElapsedTime(elapsedTime));
 
-        // Visibility and Enabling logic (check views for null)
         if (btnStart != null) {
-            btnStart.setVisibility(sessionRunning ? View.GONE : View.VISIBLE);
-            btnStart.setEnabled(!sessionRunning && serviceBound && hasPermission);
+            btnStart.setEnabled(hasPermission && serviceReady && !currentlyRecording);
+            btnStart.setVisibility(currentlyRecording ? View.GONE : View.VISIBLE);
         }
         if (btnPauseResume != null) {
-            btnPauseResume.setVisibility(sessionRunning ? View.VISIBLE : View.GONE);
-            btnPauseResume.setEnabled(sessionRunning);
+            btnPauseResume.setEnabled(currentlyRecording);
+            btnPauseResume.setVisibility(currentlyRecording ? View.VISIBLE : View.GONE);
+            if (currentlyRecording) {
+                if (currentlyPaused) {
+                    btnPauseResume.setText(R.string.button_resume);
+                    btnPauseResume.setIconResource(R.drawable.ic_play); // Ensure this drawable exists
+                    btnPauseResume.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(requireContext(), R.color.custom_resume_green)));
+                    btnPauseResume.setTextColor(ContextCompat.getColor(requireContext(), R.color.on_custom_resume_green));
+                    btnPauseResume.setIconTint(ColorStateList.valueOf(ContextCompat.getColor(requireContext(), R.color.on_custom_resume_green)));
+                    pauseRecordingIndicator();
+                } else {
+                    btnPauseResume.setText(R.string.button_pause);
+                    btnPauseResume.setIconResource(R.drawable.baseline_paused_24); // Ensure this drawable exists
+                    btnPauseResume.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(requireContext(), R.color.orange))); // Example color
+                    btnPauseResume.setTextColor(ContextCompat.getColor(requireContext(), R.color.white));
+                    btnPauseResume.setIconTint(ColorStateList.valueOf(ContextCompat.getColor(requireContext(), R.color.white)));
+                    resumeRecordingIndicator(); // Will also handle text
+                }
+            }
         }
         if (btnStop != null) {
-            btnStop.setVisibility(sessionRunning ? View.VISIBLE : View.GONE);
-            btnStop.setEnabled(sessionRunning);
+            btnStop.setEnabled(currentlyRecording);
+            btnStop.setVisibility(currentlyRecording ? View.VISIBLE : View.GONE);
         }
-        if (btnAddNote != null) btnAddNote.setEnabled(sessionRunning);
-
-        // Pause/Resume styling
-        if (sessionRunning && btnPauseResume != null) {
-            if (sessionPaused) {
-                btnPauseResume.setText(R.string.button_resume);
-                btnPauseResume.setIconResource(R.drawable.ic_play);
-                btnPauseResume.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(requireContext(), R.color.custom_resume_green)));
-                int onPrimaryColor = ContextCompat.getColor(requireContext(), R.color.on_custom_resume_green);
-                btnPauseResume.setTextColor(onPrimaryColor);
-                btnPauseResume.setIconTint(ColorStateList.valueOf(onPrimaryColor));
-                pauseRecordingIndicator();
-            } else {
-                btnPauseResume.setText(R.string.button_pause);
-                btnPauseResume.setIconResource(R.drawable.baseline_paused_24);
-                btnPauseResume.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(requireContext(), R.color.orange)));
-                int onOrangeColor = ContextCompat.getColor(requireContext(), R.color.black);
-                btnPauseResume.setTextColor(onOrangeColor);
-                btnPauseResume.setIconTint(ColorStateList.valueOf(onOrangeColor));
-                resumeRecordingIndicator();
-            }
-        } else {
-            // Reset UI elements if not running
-            stopRecordingIndicator();
-            if(waveView != null) waveView.resetWaveform();
-            if (timerTextView != null && currentElapsedTime == 0) timerTextView.setText(formatElapsedTime(0));
-            if (btnPauseResume != null) { // Reset Pause/Resume button appearance
-                btnPauseResume.setText(R.string.button_pause);
-                btnPauseResume.setIconResource(R.drawable.baseline_paused_24);
-                // Reset background/text/icon tint to default or another state
-                // btnPauseResume.setBackgroundTintList( ... default color ... );
-            }
+        if (btnAddNote != null) {
+            btnAddNote.setEnabled(currentlyRecording);
         }
 
-        // Status Text
         if (recordingStatusText != null) {
-            if (!serviceBound) {
+            if (!hasPermission) {
+                recordingStatusText.setText(R.string.toast_permission_required);
+                recordingStatusText.setTextColor(Color.RED);
+                stopRecordingIndicator();
+            } else if (!serviceReady) {
                 recordingStatusText.setText(R.string.status_service_connecting);
                 recordingStatusText.setTextColor(themedTextColorSecondary);
-            } else if (!sessionRunning) {
+                stopRecordingIndicator();
+            } else if (!currentlyRecording) {
                 recordingStatusText.setText(R.string.status_ready_to_record);
                 recordingStatusText.setTextColor(themedTextColorSecondary);
+                stopRecordingIndicator();
+                if (waveView != null) waveView.resetWaveform();
+                if (timerTextView != null && elapsedTime == 0) timerTextView.setText(formatElapsedTime(0)); // Ensure timer resets
             }
-            // Recording/Paused status is handled by indicator methods
+            // Active recording/paused status text is handled by indicator methods
+        }
+        if (!currentlyRecording && !currentlyPaused && waveView != null) {
+            waveView.resetWaveform(); // Ensure waveform is cleared when not recording
         }
     }
 
 
-    // --- Recording Control Logic ---
-
     private void attemptStartRecording() {
-        // Reuse logic from Activity, using requireContext()
         if (!isBound || recordingService == null) {
             Toast.makeText(requireContext(), R.string.toast_service_not_ready, Toast.LENGTH_SHORT).show();
+            Log.w(TAG, "Attempted to start recording but service is not bound.");
+            // Try to bind again if not bound
+            if (!isBound) {
+                Intent serviceIntent = new Intent(requireContext(), RecordingService.class);
+                requireActivity().bindService(serviceIntent, serviceConnection, Context.BIND_AUTO_CREATE);
+            }
             return;
         }
         if (recordingService.isRecording()) {
-            Log.w(TAG, "Start attempt ignored: Service is already recording.");
-            return;
+            Log.w(TAG, "Start button pressed, but already recording.");
+            return; // Already recording
         }
-        if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            showConsentDialog();
+
+        if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            Log.d(TAG, "Audio permission not granted. Requesting...");
+            requestPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO);
         } else {
-            checkAudioPermission(); // Request if not granted
+            // Permission granted, show consent then start
+            showConsentDialog();
         }
     }
 
     private void startActualRecording() {
         if (!isBound || recordingService == null) {
-            Log.e(TAG, "Cannot start recording, service not bound.");
+            Log.e(TAG, "Cannot start recording, service not bound or null.");
             Toast.makeText(requireContext(), R.string.toast_recording_start_failed, Toast.LENGTH_SHORT).show();
+            updateUiBasedOnServiceState(); // Refresh UI
             return;
         }
+        if (viewModel == null) {
+            Log.e(TAG, "ViewModel is null, cannot proceed with recording start.");
+            return;
+        }
+
         try {
-            viewModel.clearSensitiveSessionData(); // Clear old paths/DEKs before starting new
-            recordingService.startRecording();
-            sessionFinishedOrCancelled = false;
+            viewModel.clearSensitiveSessionData(); // Clear any old session data (paths, DEKs)
+            Log.d(TAG, "Requesting service to start recording.");
+            recordingService.startRecording(); // This can throw IOException or SecurityException
+
+            sessionFinishedOrCancelled = false; // Reset flag for new session
             updateUiBasedOnServiceState();
-            startUiUpdates();
-            Log.i(TAG, "Start recording command sent to service.");
+            startUiUpdates(); // Ensure UI polling is active
+            Log.i(TAG, "Recording start command sent to service successfully.");
+
         } catch (SecurityException se) {
-            Log.e(TAG, "Security error starting recording (likely user auth needed for Keystore key)", se);
-            // This will be caught if HIPAAKeyManager.getOrCreateKey() in service throws UserNotAuthenticatedException
+            // This specific exception comes from RecordingService if KEK auth is needed
+            Log.e(TAG, "SecurityException during startRecording: " + se.getMessage(), se);
             viewModel.requestUserAuthentication(SessionViewModel.AuthReason.START_RECORDING);
-            updateUiBasedOnServiceState();
+            updateUiBasedOnServiceState(); // Update UI to reflect failure/auth needed state
         } catch (IOException e) {
-            Log.e(TAG, "Error starting recording via service", e);
+            Log.e(TAG, "IOException during startRecording: " + e.getMessage(), e);
             Toast.makeText(requireContext(), getString(R.string.toast_recording_start_failed) + ": " + e.getMessage(), Toast.LENGTH_LONG).show();
             viewModel.postErrorMessage(getString(R.string.toast_recording_start_failed) + ": " + e.getMessage());
             updateUiBasedOnServiceState();
         }
     }
 
+
     private void togglePauseResume() {
-        // Reuse logic from Activity
-        if (!isBound || recordingService == null || !recordingService.isRecording()) return;
+        if (!isBound || recordingService == null || !recordingService.isRecording()) {
+            Log.w(TAG, "Toggle pause/resume called but not in a valid recording state.");
+            return;
+        }
         if (recordingService.isPaused()) {
             recordingService.resumeRecording();
         } else {
             recordingService.pauseRecording();
         }
-        updateUiBasedOnServiceState(); // Force UI update immediately
+        updateUiBasedOnServiceState(); // Update UI immediately
     }
 
     private void confirmStopRecording() {
-        // Reuse logic from Activity
-        if (!isBound || recordingService == null || !recordingService.isRecording()) return;
-        stopUiUpdates(); // Stop polling while dialog is shown
+        if (!isBound || recordingService == null || !recordingService.isRecording()) {
+            Log.w(TAG, "Confirm stop called but not in a valid recording state.");
+            return;
+        }
+        stopUiUpdates(); // Pause UI updates while dialog is shown
         showStopConfirmationDialog();
     }
 
-
     private void stopActualRecordingAndProceed() {
+        if (sessionFinishedOrCancelled) { // Prevent double execution
+            Log.w(TAG, "stopActualRecordingAndProceed: Already finished or cancelled.");
+            return;
+        }
         if (!isBound || recordingService == null) {
-            Log.e(TAG,"Cannot stop recording, service not bound.");
+            Log.e(TAG, "Cannot stop recording, service not bound or null.");
             viewModel.postErrorMessage(getString(R.string.error_service_unavailable_stop));
-            startUiUpdates();
+            if (isAdded()) startUiUpdates(); // Resume UI updates if dialog was cancelled
             return;
         }
 
-        File encAudioFile = recordingService.getEncryptedRecordingFile();
-        String encryptedDekBase64 = recordingService.getEncryptedDEK_Base64(); // Get the encrypted DEK
-        long finalElapsedTime = recordingService.getElapsedTimeMillis();
+        File finalEncAudioFile = recordingService.getEncryptedRecordingFile();
+        String finalEncryptedDekBase64 = recordingService.getEncryptedDEK_Base64();
+        long finalElapsedTime = recordingService.getElapsedTimeMillis(); // Get before stopping service
 
-        recordingService.stopRecordingAndForeground();
-        sessionFinishedOrCancelled = true;
+        recordingService.stopRecordingAndForeground(); // Stops service's recording logic
+        sessionFinishedOrCancelled = true; // Mark as finished
 
         if (timerTextView != null) timerTextView.setText(formatElapsedTime(finalElapsedTime));
-        updateUiBasedOnServiceState();
+        updateUiBasedOnServiceState(); // Reflect that recording has stopped
 
-        // Check both audio file and encrypted DEK
-        if (encAudioFile != null && encAudioFile.exists() && encAudioFile.length() > (AESUtil.GCM_IV_LENGTH + 100) &&
-                encryptedDekBase64 != null && !encryptedDekBase64.isEmpty()) {
-            Log.i(TAG,"Recording stopped. Encrypted audio file and DEK available.");
-            viewModel.setEncryptedAudioFilePath(encAudioFile.getAbsolutePath());
-            viewModel.setEncryptedDataEncryptionKey(encryptedDekBase64); // Store encrypted DEK in ViewModel
+        // Validate the results from the service
+        if (finalEncAudioFile != null && finalEncAudioFile.exists() && finalEncAudioFile.length() > (AESUtil.GCM_IV_LENGTH + 100) && // Check if file has IV + some data
+                finalEncryptedDekBase64 != null && !finalEncryptedDekBase64.isEmpty()) {
+            Log.i(TAG, "Recording stopped. Encrypted audio file and DEK available. Proceeding.");
+            Log.d(TAG, "Encrypted audio file: " + finalEncAudioFile.getAbsolutePath() + ", Size: " + finalEncAudioFile.length());
+            Log.d(TAG, "Encrypted DEK (b64 prefix): " + (finalEncryptedDekBase64.length() > 16 ? finalEncryptedDekBase64.substring(0,16) : finalEncryptedDekBase64));
+
+            viewModel.setEncryptedAudioFilePath(finalEncAudioFile.getAbsolutePath());
+            viewModel.setEncryptedDataEncryptionKey(finalEncryptedDekBase64);
             navigateToNextStep();
         } else {
-            Log.e(TAG, "Stop recording: Missing valid ENCRYPTED audio file or ENCRYPTED DEK.");
-            if (encAudioFile == null || !encAudioFile.exists() || encAudioFile.length() <= (AESUtil.GCM_IV_LENGTH +100)) {
-                Log.e(TAG, "Audio file issue. Path: " + (encAudioFile != null ? encAudioFile.getAbsolutePath() : "null"));
+            Log.e(TAG, "Stop recording: Critical data missing from service.");
+            if (finalEncAudioFile == null || !finalEncAudioFile.exists() || finalEncAudioFile.length() <= AESUtil.GCM_IV_LENGTH) {
+                Log.e(TAG, "Encrypted audio file is invalid or too small. Path: " + (finalEncAudioFile != null ? finalEncAudioFile.getAbsolutePath() : "null")
+                        + ", Exists: " + (finalEncAudioFile != null && finalEncAudioFile.exists())
+                        + ", Length: " + (finalEncAudioFile != null ? finalEncAudioFile.length() : "N/A"));
             }
-            if (encryptedDekBase64 == null || encryptedDekBase64.isEmpty()){
-                Log.e(TAG, "Encrypted DEK is missing.");
+            if (finalEncryptedDekBase64 == null || finalEncryptedDekBase64.isEmpty()) {
+                Log.e(TAG, "Encrypted DEK is missing from service.");
             }
-            viewModel.postErrorMessage(getString(R.string.error_no_audio_file_or_key)); // Update error message
+            viewModel.postErrorMessage(getString(R.string.error_finalize_recording_failed));
             viewModel.clearSensitiveSessionData(); // Clear any partial data
+            // Consider navigating back or showing a persistent error
         }
     }
-
-
-    // --- Permissions ---
 
     private void checkAudioPermission() {
+        if (getContext() == null) return; // Fragment not attached
         if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
-            Log.d(TAG,"Requesting RECORD_AUDIO permission.");
-            // Use the ActivityResultLauncher registered in onCreate
-            requestPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO);
-        } else {
-            Log.d(TAG,"RECORD_AUDIO permission already granted.");
-            updateUiBasedOnServiceState();
+            Log.d(TAG,"Audio permission not granted. UI should reflect this or prompt.");
+            // No direct request here, rely on user action (btnStart) or onResume to trigger update/request
         }
+        // Update UI based on current permission state, even if already granted
+        updateUiBasedOnServiceState();
     }
-    // onRequestPermissionsResult is handled by the ActivityResultLauncher now
 
-    // --- Dialogs ---
 
     private void showConsentDialog() {
+        if (getContext() == null) return;
         new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.dialog_title_consent)
                 .setMessage(R.string.dialog_message_consent)
-                .setPositiveButton(R.string.button_begin_recording, (dialogInterface, which) -> {
-                    startActualRecording();
-                })
-                .setNegativeButton(R.string.button_cancel, null)
+                .setPositiveButton(R.string.button_begin_recording, (dialog, which) -> startActualRecording())
+                .setNegativeButton(R.string.button_cancel, (dialog, which) -> updateUiBasedOnServiceState()) // Re-enable start button if dialog cancelled
                 .setCancelable(false)
                 .show();
     }
+
     private void showStopConfirmationDialog() {
+        if (getContext() == null) return;
         new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.dialog_title_finish_session)
                 .setMessage(R.string.dialog_message_finish_session)
-                .setPositiveButton(R.string.button_yes_finish, (dialog, which) -> {
-                    stopActualRecordingAndProceed();
-                })
+                .setPositiveButton(R.string.button_yes_finish, (dialog, which) -> stopActualRecordingAndProceed())
                 .setNegativeButton(R.string.button_no_cancel, (dialog, which) -> {
-                    startUiUpdates(); // Resume polling
+                    if (isAdded()) startUiUpdates(); // Resume UI if user cancels stop
                 })
-                .setOnCancelListener(dialog -> startUiUpdates())
+                .setOnCancelListener(dialog -> {
+                    if (isAdded()) startUiUpdates(); // Also resume if dialog is dismissed
+                })
                 .show();
     }
-    private void showCancelConfirmationDialog(){
+
+    private void showCancelConfirmationDialog() {
+        if (getContext() == null) return;
         new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.dialog_title_cancel_recording)
                 .setMessage(R.string.dialog_message_cancel_recording)
                 .setPositiveButton(R.string.button_yes_cancel, (dialog, which) -> {
                     cancelRecordingAndCleanup();
-                    // Navigate back after cleanup
-                    // navController.popBackStack(); // Go back one step in nav graph
-                    // OR finish the host activity if appropriate
-                    requireActivity().finish();
+                    // Navigate back or finish activity after cleanup
+                    if (navController.getCurrentDestination() != null && navController.getCurrentDestination().getId() == R.id.audioRecordFragment) {
+                        if (!navController.popBackStack()) { // Try to pop, if stack empty, finish activity
+                            requireActivity().finish();
+                        }
+                    } else {
+                        requireActivity().finish(); // Fallback if nav state is unexpected
+                    }
                 })
                 .setNegativeButton(R.string.button_no_keep_recording, (dialog, which) -> {
-                    startUiUpdates(); // Resume polling
+                    if (isAdded()) startUiUpdates(); // Resume UI polling if user decides to keep recording
                 })
-                .setOnCancelListener(dialog -> startUiUpdates()) // Resume polling if dismissed
+                .setOnCancelListener(dialog -> {
+                    if (isAdded()) startUiUpdates(); // Also resume if dialog is dismissed
+                })
                 .show();
     }
-    private void showErrorDialog(String title, String message) {
-        if (getActivity() != null && !getActivity().isFinishing()) {
-            new AlertDialog.Builder(requireContext())
-                    .setTitle(title)
-                    .setMessage(message)
-                    .setPositiveButton(R.string.button_ok, null)
-                    .show();
-        }
-    }
 
-    // --- Note Handling (Interacts with ViewModel) ---
 
     private void showAddNoteDialog() {
-        // Reuse logic from Activity, but save to ViewModel
-        if (!isBound || recordingService == null || !recordingService.isRecording()) {
-            viewModel.postErrorMessage("Cannot add note - no active recording session.");
+        if (getContext() == null || !isBound || recordingService == null || !recordingService.isRecording()) {
+            viewModel.postErrorMessage(getString(R.string.error_cannot_add_note_no_session));
             return;
         }
 
         View dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_add_note, null);
         EditText etNote = dialogView.findViewById(R.id.etNote);
         CheckBox cbTimestamp = dialogView.findViewById(R.id.cbTimestamp);
-        cbTimestamp.setChecked(!recordingService.isPaused());
+        cbTimestamp.setChecked(!recordingService.isPaused()); // Default to timestamp if not paused
 
         new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.dialog_title_add_note)
                 .setView(dialogView)
-                .setPositiveButton(R.string.button_save, (dialogInterface, i) -> {
+                .setPositiveButton(R.string.button_save, (dialog, i) -> {
                     String noteText = etNote.getText().toString().trim();
                     if (!noteText.isEmpty()) {
                         String title;
                         String timestampStr = "";
+                        long currentElapsedMillis = recordingService.getElapsedTimeMillis();
                         if (cbTimestamp.isChecked()) {
-                            long currentElapsedMillis = recordingService.getElapsedTimeMillis();
                             timestampStr = formatElapsedTime(currentElapsedMillis);
                             title = getString(R.string.note_title_timestamped, timestampStr);
                         } else {
-                            // Get next index based on ViewModel's list size
-                            int nextIndex = viewModel.otherNotes.getValue() != null ? viewModel.otherNotes.getValue().size() : 0;
-                            title = getString(R.string.note_title_generic, nextIndex + 1); // Use VM list size
+                            int nextIndex = (viewModel.otherNotes.getValue() != null ? viewModel.otherNotes.getValue().size() : 0);
+                            title = getString(R.string.note_title_generic, nextIndex + 1);
                         }
-                        // Create NoteCard (index might be assigned by VM or use size)
-                        NoteCard newNote = new NoteCard(title, timestampStr, noteText, -1); // Let VM assign final index
-                        viewModel.saveOtherNote(newNote); // <-- SAVE NOTE TO VIEWMODEL
-                        // RecyclerView updates via ViewModel observer
-                        // rvNotes.scrollToPosition(noteCardAdapter.getItemCount() - 1); // Scroll if needed
+                        NoteCard newNote = new NoteCard(title, timestampStr, noteText, -1); // VM will assign final index if needed
+                        viewModel.saveOtherNote(newNote);
+                        if (rvNotes != null && noteCardAdapter != null && noteCardAdapter.getItemCount() > 0) {
+                            rvNotes.smoothScrollToPosition(noteCardAdapter.getItemCount() - 1);
+                        }
                     }
                 })
                 .setNegativeButton(R.string.button_cancel, null)
@@ -666,121 +691,137 @@ public class AudioRecordFragment extends Fragment {
     }
 
     private void showEditNoteDialog(NoteCard noteCardToEdit) {
-        // Reuse logic from Activity, but save/delete via ViewModel
-        if (noteCardToEdit == null) return;
+        if (getContext() == null || noteCardToEdit == null) return;
 
         View dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_add_note, null);
         EditText etNote = dialogView.findViewById(R.id.etNote);
-        dialogView.findViewById(R.id.cbTimestamp).setVisibility(View.GONE);
+        dialogView.findViewById(R.id.cbTimestamp).setVisibility(View.GONE); // No timestamp editing
         etNote.setText(noteCardToEdit.getContent());
 
         new AlertDialog.Builder(requireContext())
                 .setTitle(getString(R.string.dialog_title_edit_note) + " (" + noteCardToEdit.getTitle() + ")")
                 .setView(dialogView)
-                .setPositiveButton(R.string.button_save, (dialogInterface, i) -> {
+                .setPositiveButton(R.string.button_save, (dialog, i) -> {
                     String updatedNoteText = etNote.getText().toString().trim();
-                    if (!updatedNoteText.equals(noteCardToEdit.getContent())) { // Check if changed
+                    // Only save if content actually changed
+                    if (!updatedNoteText.equals(noteCardToEdit.getContent())) {
                         noteCardToEdit.setContent(updatedNoteText);
-                        viewModel.saveOtherNote(noteCardToEdit); // <-- UPDATE NOTE IN VIEWMODEL
+                        viewModel.saveOtherNote(noteCardToEdit); // ViewModel handles update or add logic
                     }
                 })
-                .setNeutralButton(R.string.button_delete, (dialogInterface, i) -> {
-                    viewModel.deleteOtherNote(noteCardToEdit); // <-- DELETE NOTE FROM VIEWMODEL
+                .setNeutralButton(R.string.button_delete, (dialog, i) -> {
+                    viewModel.deleteOtherNote(noteCardToEdit);
                 })
                 .setNegativeButton(R.string.button_cancel, null)
                 .show();
     }
 
-    // --- Navigation ---
 
     private void navigateToNextStep() {
-        Log.d(TAG, "Navigating from AudioRecord to AddSummary.");
-        // Use the action defined in the navigation graph
+        Log.d(TAG, "Navigating from AudioRecordFragment to AddSummaryFragment.");
         if (navController != null && navController.getCurrentDestination() != null &&
-                navController.getCurrentDestination().getId() == R.id.audioRecordFragment) { // Check current destination before navigating
+                navController.getCurrentDestination().getId() == R.id.audioRecordFragment) {
             navController.navigate(R.id.action_audioRecordFragment_to_addSummaryFragment);
         } else {
-            Log.e(TAG, "Cannot navigate: NavController is null or not on the correct fragment.");
+            Log.e(TAG, "Cannot navigate: NavController is null, or not on AudioRecordFragment, or action is invalid. Current dest: " +
+                    (navController != null && navController.getCurrentDestination() != null ? navController.getCurrentDestination().getLabel() : "null"));
+            viewModel.postErrorMessage("Navigation error after recording.");
         }
     }
 
-    // --- Cleanup on Cancel ---
-
     private void cancelRecordingAndCleanup() {
-        Log.d(TAG, "User confirmed cancellation. Cleaning up...");
-        sessionFinishedOrCancelled = true;
+        Log.i(TAG, "User cancelled recording. Cleaning up...");
+        sessionFinishedOrCancelled = true; // Mark as handled
+
         if (isBound && recordingService != null) {
-            File encFileToCancel = recordingService.getEncryptedRecordingFile();
-            // String encryptedDekToClear = recordingService.getEncryptedDEK_Base64(); // No need to "clear" from service, it will be nulled on stop
-            recordingService.stopRecordingAndForeground();
+            File encFileToCancel = recordingService.getEncryptedRecordingFile(); // May be null if startRecording failed early
+            // Service handles its own stop/cleanup of MediaRecorder and streams
+            recordingService.stopRecordingAndForeground(); // Ensure service stops everything
 
             if (encFileToCancel != null && encFileToCancel.exists()) {
                 Log.d(TAG, "Securely deleting ENCRYPTED audio file on cancel: " + encFileToCancel.getAbsolutePath());
-                if (!executorService.isShutdown()) {
+                // Run secure delete in background to avoid blocking UI thread
+                if (executorService != null && !executorService.isShutdown()) {
                     executorService.submit(() -> {
                         AESUtil.secureDelete(encFileToCancel);
-                        Log.d(TAG, "Background secure delete finished for cancelled ENCRYPTED audio file.");
+                        Log.d(TAG, "Background secure delete finished for cancelled audio file.");
                     });
                 } else {
-                    Log.w(TAG,"Executor service shutdown, cannot delete file in background.");
+                    Log.w(TAG, "Executor service not available, deleting file synchronously or not at all.");
+                    AESUtil.secureDelete(encFileToCancel); // Fallback to sync delete or handle error
                 }
+            } else {
+                Log.d(TAG, "No encrypted audio file to delete or file was null.");
             }
         }
-        viewModel.clearSensitiveSessionData(); // Clear from ViewModel as well
+        viewModel.clearSensitiveSessionData(); // Clear DEK and path from ViewModel
+        Log.d(TAG, "Cleanup after cancellation finished.");
     }
 
 
-    // --- Recording Indicator ---
+    // --- Recording Indicator Blink ---
     private void startRecordingIndicator() {
-        if (recordingIndicator == null || recordingStatusText == null) return;
+        if (recordingIndicator == null || recordingStatusText == null || !isAdded()) return;
         recordingIndicator.setVisibility(View.VISIBLE);
         recordingStatusText.setText(R.string.status_recording);
         recordingStatusText.setTextColor(Color.RED);
 
-        if (blinkRunnable == null) {
-            blinkRunnable = new Runnable() {
-                private boolean isVisible = true;
-                @Override
-                public void run() {
-                    // Add checks for view availability and fragment state
-                    if (getView() != null && isAdded() && isBound && recordingService != null && recordingService.isRecording() && !recordingService.isPaused()) {
-                        isVisible = !isVisible;
-                        if(recordingIndicator != null) recordingIndicator.setAlpha(isVisible ? 1.0f : 0.3f);
-                        blinkHandler.postDelayed(this, 500);
-                    } else {
-                        blinkHandler.removeCallbacks(this);
-                        if(recordingIndicator != null) recordingIndicator.setAlpha(1.0f);
-                    }
+        blinkHandler.removeCallbacks(blinkRunnable); // Remove existing
+        blinkRunnable = new Runnable() {
+            private boolean isVisible = true;
+            @Override
+            public void run() {
+                if (getView() != null && isAdded() && isBound && recordingService != null &&
+                        recordingService.isRecording() && !recordingService.isPaused()) {
+                    isVisible = !isVisible;
+                    if(recordingIndicator != null) recordingIndicator.setAlpha(isVisible ? 1.0f : 0.4f);
+                    blinkHandler.postDelayed(this, 600); // Blink speed
+                } else { // Stop blinking if conditions are not met
+                    blinkHandler.removeCallbacks(this);
+                    if(recordingIndicator != null) recordingIndicator.setAlpha(1.0f); // Reset alpha
                 }
-            };
-        }
-        blinkHandler.removeCallbacks(blinkRunnable);
-        if(recordingIndicator != null) recordingIndicator.setAlpha(1.0f);
+            }
+        };
+        if(recordingIndicator != null) recordingIndicator.setAlpha(1.0f); // Start fully visible
         blinkHandler.post(blinkRunnable);
     }
+
     private void pauseRecordingIndicator() {
-        if (recordingIndicator == null || recordingStatusText == null) return;
+        if (recordingIndicator == null || recordingStatusText == null || !isAdded()) return;
         blinkHandler.removeCallbacks(blinkRunnable);
-        recordingIndicator.setAlpha(1.0f);
-        recordingIndicator.setVisibility(View.VISIBLE); // Should be visible when paused
-        recordingStatusText.setText(R.string.status_paused);
-        recordingStatusText.setTextColor(Color.parseColor("#FFA000")); // Example pause color
+        if(recordingIndicator != null) {
+            recordingIndicator.setAlpha(1.0f); // Solid
+            recordingIndicator.setVisibility(View.VISIBLE); // Ensure visible
+        }
+        if(recordingStatusText != null) {
+            recordingStatusText.setText(R.string.status_paused);
+            recordingStatusText.setTextColor(ContextCompat.getColor(requireContext(), R.color.orange)); // Pause color
+        }
     }
+
     private void resumeRecordingIndicator() {
+        // This will set text to "Recording" and start blinking
         startRecordingIndicator();
     }
-    private void stopRecordingIndicator() {
-        if (recordingIndicator == null) return;
-        blinkHandler.removeCallbacks(blinkRunnable);
-        recordingIndicator.setVisibility(View.INVISIBLE);
 
+    private void stopRecordingIndicator() {
+        if (recordingIndicator == null || !isAdded()) return;
+        blinkHandler.removeCallbacks(blinkRunnable);
+        if(recordingIndicator != null) {
+            recordingIndicator.setAlpha(1.0f);
+            recordingIndicator.setVisibility(View.INVISIBLE);
+        }
+        // Status text will be updated by updateUiBasedOnServiceState to "Ready to record" or similar
     }
 
-    // --- Utility ---
     private String formatElapsedTime(long elapsedMillis) {
         long seconds = (elapsedMillis / 1000) % 60;
         long minutes = (elapsedMillis / (1000 * 60)) % 60;
-        // long hours = (elapsedMillis / (1000 * 60 * 60)); // Add hours if needed
-        return String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds);
+        long hours = (elapsedMillis / (1000 * 60 * 60));
+        if (hours > 0) {
+            return String.format(Locale.getDefault(), "%d:%02d:%02d", hours, minutes, seconds);
+        } else {
+            return String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds);
+        }
     }
 }

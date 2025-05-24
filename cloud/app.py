@@ -18,24 +18,73 @@ import json
 import config
 
 
-firebase_secret_path = '/app/secrets/firebase_service_account.json'
-if not os.path.exists(firebase_secret_path):
-    firebase_json_content_str = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON_CONTENT")
-    if firebase_json_content_str:
-        try:
-            # Ensure the directory exists
-            os.makedirs(os.path.dirname(firebase_secret_path), exist_ok=True)
-            # Attempt to parse to validate JSON and then write
-            parsed_json = json.loads(firebase_json_content_str)
-            with open(firebase_secret_path, 'w') as f:
-                json.dump(parsed_json, f)
-            print(f"Successfully wrote FIREBASE_SERVICE_ACCOUNT_JSON_CONTENT to {firebase_secret_path}")
-        except json.JSONDecodeError:
-            print(f"ERROR: FIREBASE_SERVICE_ACCOUNT_JSON_CONTENT is not valid JSON.")
-        except Exception as e:
-            print(f"ERROR: Could not write FIREBASE_SERVICE_ACCOUNT_JSON_CONTENT: {e}")
-    else:
-        print("Warning: FIREBASE_SERVICE_ACCOUNT_JSON_CONTENT environment variable not set.")
+def setup_firebase_credentials():
+    """
+    Set up Firebase service account credentials for FCM notifications.
+    Checks multiple possible locations and fallback methods.
+    """
+    # Define possible file locations in order of preference
+    firebase_credential_paths = [
+        '/app/firebase_service_account.json',           # Container root location
+        '/app/secrets/firebase_service_account.json',   # Secrets directory
+        './firebase_service_account.json'               # Local development
+    ]
+    
+    # Try to find existing Firebase service account file
+    for credential_path in firebase_credential_paths:
+        if os.path.exists(credential_path):
+            os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = credential_path
+            print(f"✓ Firebase credentials found at: {credential_path}")
+            return True
+    
+    # If no file found, try to create from environment variable
+    firebase_json_content = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON_CONTENT")
+    if firebase_json_content:
+        target_path = '/app/secrets/firebase_service_account.json'
+        return _create_firebase_file_from_env(firebase_json_content, target_path)
+    
+    print("⚠️  Warning: No Firebase service account file found and FIREBASE_SERVICE_ACCOUNT_JSON_CONTENT not set.")
+    print("   FCM notifications will not work.")
+    return False
+
+def _create_firebase_file_from_env(json_content: str, target_path: str) -> bool:
+    """
+    Create Firebase service account file from environment variable content.
+    
+    Args:
+        json_content: JSON content as string
+        target_path: Where to save the file
+        
+    Returns:
+        bool: True if successful, False otherwise
+    """
+    try:
+        # Ensure the directory exists
+        os.makedirs(os.path.dirname(target_path), exist_ok=True)
+        
+        # Validate and parse JSON
+        parsed_json = json.loads(json_content)
+        
+        # Write to file
+        with open(target_path, 'w') as f:
+            json.dump(parsed_json, f, indent=2)
+        
+        # Set environment variable
+        os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = target_path
+        print(f"✓ Firebase credentials created at: {target_path}")
+        return True
+        
+    except json.JSONDecodeError as e:
+        print(f"❌ ERROR: Invalid JSON in FIREBASE_SERVICE_ACCOUNT_JSON_CONTENT: {e}")
+        return False
+    except Exception as e:
+        print(f"❌ ERROR: Failed to create Firebase credentials file: {e}")
+        return False
+
+# Initialize Firebase credentials
+firebase_setup_success = setup_firebase_credentials()
+if not firebase_setup_success:
+    print("❌ Firebase service account setup failed. FCM notifications will not work.")
 
 # Initialize Flask App
 app = Flask(__name__)

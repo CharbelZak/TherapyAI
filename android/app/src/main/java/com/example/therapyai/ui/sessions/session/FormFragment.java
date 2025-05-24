@@ -3,8 +3,10 @@ package com.example.therapyai.ui.sessions.session;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.Editable;
+import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.util.Log;
+import android.util.Patterns;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -155,9 +157,7 @@ public class FormFragment extends Fragment {
         etDateOfBirth.addTextChangedListener(new DateInputMask(etDateOfBirth));
 
         progressBarSearch = view.findViewById(R.id.progressBarSearch);
-    }
-
-    private void setupListeners() {
+    }    private void setupListeners() {
         radioGroup.setOnCheckedChangeListener((group, checkedId) -> {
             if (checkedId == R.id.radioQrCode) {
                 layoutQrCode.setVisibility(View.VISIBLE);
@@ -177,14 +177,58 @@ public class FormFragment extends Fragment {
         TextWatcher formWatcher = new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             public void onTextChanged(CharSequence s, int start, int before, int count) {}
-            public void afterTextChanged(Editable s) { updateStartSessionButtonState(); }
+            public void afterTextChanged(Editable s) { 
+                // Clear errors when user types
+                if (etFirstName.hasFocus()) etFirstName.setError(null);
+                if (etLastName.hasFocus()) etLastName.setError(null);
+                if (etEmail.hasFocus()) etEmail.setError(null);
+                if (etDateOfBirth.hasFocus()) etDateOfBirth.setError(null);
+                if (etPatientId.hasFocus()) etPatientId.setError(null);
+                if (etPasscode.hasFocus()) etPasscode.setError(null);
+                
+                updateStartSessionButtonState(); 
+            }
         };
 
         etPasscode.addTextChangedListener(formWatcher);
+        etPasscode.setOnFocusChangeListener((v, hasFocus) -> {
+            // Only clear errors when focus is gained, don't validate when focus is lost
+            if (hasFocus) {
+                etPasscode.setError(null);
+            }
+        });
+        
         etFirstName.addTextChangedListener(formWatcher);
+        etFirstName.setOnFocusChangeListener((v, hasFocus) -> {
+            // Only clear errors when focus is gained, don't validate when focus is lost
+            if (hasFocus) {
+                etFirstName.setError(null);
+            }
+        });
+        
         etLastName.addTextChangedListener(formWatcher);
+        etLastName.setOnFocusChangeListener((v, hasFocus) -> {
+            // Only clear errors when focus is gained, don't validate when focus is lost
+            if (hasFocus) {
+                etLastName.setError(null);
+            }
+        });
+        
         etEmail.addTextChangedListener(formWatcher);
+        etEmail.setOnFocusChangeListener((v, hasFocus) -> {
+            // Only clear errors when focus is gained, don't validate when focus is lost
+            if (hasFocus) {
+                etEmail.setError(null);
+            }
+        });
+        
         etPatientId.addTextChangedListener(formWatcher);
+        etPatientId.setOnFocusChangeListener((v, hasFocus) -> {
+            // Only clear errors when focus is gained, don't validate when focus is lost
+            if (hasFocus) {
+                etPatientId.setError(null);
+            }
+        });
 
         etDateOfBirth.addTextChangedListener(formWatcher);
         etDateOfBirth.setOnFocusChangeListener((v, hasFocus) -> {
@@ -194,9 +238,10 @@ public class FormFragment extends Fragment {
                     etDateOfBirth.setText("DD/MM/YYYY");
                     etDateOfBirth.setSelection(0);
                 }
+                etDateOfBirth.setError(null);
             }
         });
-
+        
         checkboxAccept.setOnCheckedChangeListener((v, i) -> updateStartSessionButtonState());
 
         btnStartSession.setOnClickListener(v -> {
@@ -206,9 +251,8 @@ public class FormFragment extends Fragment {
                     decryptAndProceed(encryptedQrData, passcode);
                 } else {
                     performManualSearchAndProceed();
-                }
-            } else {
-                Toast.makeText(requireContext(), "Please complete all required fields correctly", Toast.LENGTH_SHORT).show();
+                }            } else {
+                showValidationErrors();
             }
         });
     }
@@ -373,30 +417,220 @@ public class FormFragment extends Fragment {
         if (!radioQrCode.isChecked() && !radioManual.isChecked()) return false;
 
         if (radioQrCode.isChecked()) {
-            return isQrScanned && etPasscode.getText() != null && etPasscode.getText().toString().trim().length() == 6;
+            return isQrScanned && validatePasscode();
         } else {
-            // TODO: Add more robust validation (e.g., date format, patient ID length)
-            boolean namesValid = etFirstName.getText() != null && !etFirstName.getText().toString().trim().isEmpty() &&
-                    etLastName.getText() != null && !etLastName.getText().toString().trim().isEmpty();
-            boolean dobValid = etDateOfBirth.getText() != null && etDateOfBirth.getText().toString().matches("\\d{2}/\\d{2}/\\d{4}");
-            boolean idValid = etPatientId.getText() != null && etPatientId.getText().toString().trim().length() == 9;
-
-            return namesValid && dobValid && idValid && checkboxAccept.isChecked();
+            // Only check validation status without showing errors
+            return validateNames() && 
+                   validateEmail() && 
+                   validateDateOfBirth() && 
+                   validatePatientId() && 
+                   checkboxAccept.isChecked();
         }
     }
 
-    private void resetQrFields() {
+    private boolean validatePasscode() {
+        String passcode = etPasscode.getText() == null ? "" : etPasscode.getText().toString().trim();
+        return passcode.length() == 6 && TextUtils.isDigitsOnly(passcode);
+    }
+    
+    private boolean validateNames() {
+        String firstName = etFirstName.getText() == null ? "" : etFirstName.getText().toString().trim();
+        String lastName = etLastName.getText() == null ? "" : etLastName.getText().toString().trim();
+        
+        boolean firstNameValid = !firstName.isEmpty();
+        boolean lastNameValid = !lastName.isEmpty();
+        
+        return firstNameValid && lastNameValid;
+    }
+    
+    private boolean validateEmail() {
+        String email = etEmail.getText() == null ? "" : etEmail.getText().toString().trim();
+        return !email.isEmpty() && Patterns.EMAIL_ADDRESS.matcher(email).matches();
+    }
+      private boolean validateDateOfBirth() {
+        String dob = etDateOfBirth.getText() == null ? "" : etDateOfBirth.getText().toString().trim();
+        
+        // Check if empty or placeholder
+        if (dob.isEmpty() || dob.equals("DD/MM/YYYY")) {
+            return false;
+        }
+        
+        // Check if it matches the required format
+        boolean formatValid = dob.matches("\\d{2}/\\d{2}/\\d{4}");
+        if (!formatValid) {
+            return false;
+        }
+        
+        try {
+            // Parse the date
+            String[] parts = dob.split("/");
+            int day = Integer.parseInt(parts[0]);
+            int month = Integer.parseInt(parts[1]);
+            int year = Integer.parseInt(parts[2]);
+            
+            // Basic validity check
+            if (year < 1900) {
+                return false;
+            }
+            
+            // Check if the date is valid (e.g., no February 30)
+            if (!isDateValid(year, month, day)) {
+                return false;
+            }
+            
+            // Check if date is in the future
+            Calendar inputDate = Calendar.getInstance();
+            inputDate.set(year, month - 1, day); // Month is 0-based in Calendar
+            
+            Calendar today = Calendar.getInstance();
+            
+            if (inputDate.after(today)) {
+                return false;
+            }
+            
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+    
+    private boolean validatePatientId() {
+        String patientId = etPatientId.getText() == null ? "" : etPatientId.getText().toString().trim();
+        return patientId.length() == 9 && TextUtils.isDigitsOnly(patientId);
+    }    private void resetQrFields() {
         etPasscode.setText("");
+        etPasscode.setError(null);
         isQrScanned = false;
         encryptedQrData = null;
         tvQrStatus.setVisibility(View.GONE);
         tvPassCodeStatus.setVisibility(View.GONE);
     }
+    
     private void resetManualFields() {
         etFirstName.setText("");
+        etFirstName.setError(null);
         etLastName.setText("");
+        etLastName.setError(null);
+        etEmail.setText("");
+        etEmail.setError(null);
         etDateOfBirth.setText("");
+        etDateOfBirth.setError(null);
         etPatientId.setText("");
+        etPatientId.setError(null);
         checkboxAccept.setChecked(false);
+    }
+
+    private void showValidationErrors() {
+        StringBuilder errorMessage = new StringBuilder("Please fix the following issues:\n");
+        boolean hasErrors = false;
+        
+        if (radioQrCode.isChecked()) {
+            if (!isQrScanned) {
+                errorMessage.append("• QR code needs to be scanned\n");
+                hasErrors = true;
+            }
+            
+            String passcode = etPasscode.getText() == null ? "" : etPasscode.getText().toString().trim();
+            if (passcode.isEmpty()) {
+                errorMessage.append("• PIN is required\n");
+                etPasscode.setError("PIN is required");
+                hasErrors = true;
+            } else if (passcode.length() != 6 || !TextUtils.isDigitsOnly(passcode)) {
+                errorMessage.append("• PIN must be 6 digits\n");
+                etPasscode.setError("PIN must be 6 digits");
+                hasErrors = true;
+            }
+        } else if (radioManual.isChecked()) {
+            // Check names
+            String firstName = etFirstName.getText() == null ? "" : etFirstName.getText().toString().trim();
+            String lastName = etLastName.getText() == null ? "" : etLastName.getText().toString().trim();
+            
+            if (firstName.isEmpty()) {
+                errorMessage.append("• First name is required\n");
+                etFirstName.setError("First name is required");
+                hasErrors = true;
+            }
+            
+            if (lastName.isEmpty()) {
+                errorMessage.append("• Last name is required\n");
+                etLastName.setError("Last name is required");
+                hasErrors = true;
+            }
+            
+            // Check email
+            String email = etEmail.getText() == null ? "" : etEmail.getText().toString().trim();
+            if (email.isEmpty()) {
+                errorMessage.append("• Email is required\n");
+                etEmail.setError("Email is required");
+                hasErrors = true;
+            } else if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+                errorMessage.append("• Email format is invalid\n");
+                etEmail.setError("Please enter a valid email address");
+                hasErrors = true;
+            }
+            
+            // Check DOB
+            String dob = etDateOfBirth.getText() == null ? "" : etDateOfBirth.getText().toString().trim();
+            if (dob.isEmpty() || dob.equals("DD/MM/YYYY")) {
+                errorMessage.append("• Date of birth is required\n");
+                etDateOfBirth.setError("Date of birth is required");
+                hasErrors = true;
+            } else if (!validateDateOfBirth()) {
+                errorMessage.append("• Date of birth is invalid (cannot be in the future)\n");
+                hasErrors = true;
+            }
+            
+            // Check patient ID
+            String patientId = etPatientId.getText() == null ? "" : etPatientId.getText().toString().trim();
+            if (patientId.isEmpty()) {
+                errorMessage.append("• Patient ID is required\n");
+                etPatientId.setError("Patient ID is required");
+                hasErrors = true;
+            } else if (patientId.length() != 9 || !TextUtils.isDigitsOnly(patientId)) {
+                errorMessage.append("• Patient ID must be 9 digits\n");
+                etPatientId.setError("Patient ID must be 9 digits");
+                hasErrors = true;
+            }
+            
+            // Check terms accepted
+            if (!checkboxAccept.isChecked()) {
+                errorMessage.append("• You must accept the terms and conditions\n");
+                hasErrors = true;
+            }
+        } else {
+            errorMessage.append("• Please select an input method (QR or Manual)\n");
+            hasErrors = true;
+        }
+        
+        if (hasErrors) {
+            new AlertDialog.Builder(requireContext())
+                    .setTitle("Form Validation Failed")
+                    .setMessage(errorMessage.toString())
+                    .setPositiveButton("OK", (dialog, which) -> dialog.dismiss())
+                    .show();
+        } else {
+            Toast.makeText(requireContext(), "Please complete all required fields correctly", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /**
+     * Validates if a date is legitimate (e.g., checking for February 30)
+     */
+    private boolean isDateValid(int year, int month, int day) {
+        // Month is 1-based in our input but 0-based in Calendar
+        Calendar cal = Calendar.getInstance();
+        cal.setLenient(false); // This will make the calendar strict about date validation
+        
+        try {
+            cal.set(Calendar.YEAR, year);
+            cal.set(Calendar.MONTH, month - 1); // Convert to 0-based
+            cal.set(Calendar.DAY_OF_MONTH, day);
+            
+            // getTime() will throw an exception if the date is invalid
+            cal.getTime();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 }

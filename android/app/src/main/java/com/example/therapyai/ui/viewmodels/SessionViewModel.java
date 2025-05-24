@@ -26,8 +26,10 @@ public class SessionViewModel extends ViewModel {
     private final MutableLiveData<String> _patientData = new MutableLiveData<>();
     public LiveData<String> patientData = _patientData;
 
-    private MutableLiveData<String> _encryptedDataEncryptionKey = new MutableLiveData<>();
+    // --- NEW: For encrypted Data Encryption Key (DEK) ---
+    private final MutableLiveData<String> _encryptedDataEncryptionKey = new MutableLiveData<>();
     public LiveData<String> encryptedDataEncryptionKey = _encryptedDataEncryptionKey;
+    // ---
 
     private final MutableLiveData<String> _encryptedAudioFilePath = new MutableLiveData<>();
     public LiveData<String> encryptedAudioFilePath = _encryptedAudioFilePath;
@@ -63,22 +65,19 @@ public class SessionViewModel extends ViewModel {
     private final MutableLiveData<Event<NavigationCommand>> _navigationCommand = new MutableLiveData<>();
     public LiveData<Event<NavigationCommand>> navigationCommand = _navigationCommand;
 
-    // --- NEW LiveData for Auth and Errors ---
     public enum AuthReason { START_RECORDING, SUBMIT_SESSION }
 
     private final MutableLiveData<Event<AuthReason>> _userAuthRequired = new MutableLiveData<>();
     public LiveData<Event<AuthReason>> userAuthRequired = _userAuthRequired;
 
     private final MutableLiveData<Event<String>> _errorMessage = new MutableLiveData<>();
-    public LiveData<Event<String>> errorMessage = _errorMessage; // For non-critical errors to show as Toast/Snackbar
+    public LiveData<Event<String>> errorMessage = _errorMessage;
 
-    // --- Constructor ---
     public SessionViewModel() {
         _combinedNotes.addSource(_summaryNote, summary -> combineNotes());
         _combinedNotes.addSource(_otherNotes, others -> combineNotes());
     }
 
-    // --- Existing Methods ---
     private void combineNotes() {
         NoteCard summary = _summaryNote.getValue();
         List<NoteCard> others = _otherNotes.getValue();
@@ -90,11 +89,11 @@ public class SessionViewModel extends ViewModel {
         }
         combined.addAll(others);
         _combinedNotes.setValue(combined);
-        Log.d(TAG, "Combined notes updated. Summary: " + (summary != null) + ", Others: " + others.size() + ", Total: " + combined.size());
+        // Log.d(TAG, "Combined notes updated. Summary: " + (summary != null) + ", Others: " + others.size() + ", Total: " + combined.size());
     }
 
     public void setSelectedCard(CardItem card) {
-        if (_selectedCard.getValue() == null) {
+        if (_selectedCard.getValue() == null || !_selectedCard.getValue().equals(card)) { // Avoid redundant sets
             _selectedCard.setValue(card);
             Log.d(TAG, "Selected Card set: " + (card != null ? card.getTitle() : "null"));
         }
@@ -107,26 +106,28 @@ public class SessionViewModel extends ViewModel {
         }
     }
 
-    // RENAMED setter
     public void setEncryptedAudioFilePath(String path) {
         if (!Objects.equals(_encryptedAudioFilePath.getValue(), path)) {
             _encryptedAudioFilePath.setValue(path);
             Log.d(TAG, "Encrypted audio path set: " + path);
         }
     }
+
+    // --- NEW: Setter for encrypted DEK ---
     public void setEncryptedDataEncryptionKey(String encryptedDekBase64) {
-        _encryptedDataEncryptionKey.postValue(encryptedDekBase64);
-        Log.d(TAG, "Encrypted DEK set in ViewModel."); // Avoid logging the key itself
+        if (!Objects.equals(_encryptedDataEncryptionKey.getValue(), encryptedDekBase64)) {
+            _encryptedDataEncryptionKey.setValue(encryptedDekBase64);
+            // Avoid logging the key itself for security, even if it's encrypted
+            Log.d(TAG, "Encrypted Data Encryption Key (DEK) has been set in ViewModel.");
+        }
     }
 
-    // Call this when a session is fully reset or started anew
     public void clearSensitiveSessionData() {
-        _encryptedAudioFilePath.postValue(null);
-        _encryptedDataEncryptionKey.postValue(null); // Clear DEK
+        _encryptedAudioFilePath.setValue(null); // Use setValue for synchronous clearing if on main thread
+        _encryptedDataEncryptionKey.setValue(null);
         Log.d(TAG, "Cleared sensitive session data (audio path, DEK) from ViewModel.");
     }
-
-
+    // ---
 
     public void setVrDataPath(String path) {
         if (!Objects.equals(_vrDataPath.getValue(), path)) {
@@ -134,6 +135,7 @@ public class SessionViewModel extends ViewModel {
             Log.d(TAG, "VR data path set: " + path);
         }
     }
+
     public void setPhysioDataPath(String path) {
         if (!Objects.equals(_physioDataPath.getValue(), path)) {
             _physioDataPath.setValue(path);
@@ -144,13 +146,11 @@ public class SessionViewModel extends ViewModel {
     public void updateSummary(String content) {
         if (content == null || content.trim().isEmpty()) {
             Log.w(TAG, "Attempted to update summary with empty content.");
-            // Keep existing summary but clear content if it was not already empty
             NoteCard currentSummary = _summaryNote.getValue();
             if (currentSummary != null && !currentSummary.getContent().isEmpty()) {
-                currentSummary.setContent(""); // Clear content
-                _summaryNote.setValue(currentSummary); // Trigger observer
+                currentSummary.setContent("");
+                _summaryNote.setValue(currentSummary);
             } else if (currentSummary == null) {
-                // If no summary note exists, create an empty one to reflect the state
                 _summaryNote.setValue(new NoteCard("Summary", "", "", -1));
             }
             _isSummaryReady.setValue(false);
@@ -158,9 +158,10 @@ public class SessionViewModel extends ViewModel {
         }
 
         NoteCard currentSummary = _summaryNote.getValue();
+        String trimmedContent = content.trim();
         if (currentSummary != null) {
-            if (!content.trim().equals(currentSummary.getContent())) {
-                currentSummary.setContent(content.trim());
+            if (!trimmedContent.equals(currentSummary.getContent())) {
+                currentSummary.setContent(trimmedContent);
                 _summaryNote.setValue(currentSummary);
                 Log.d(TAG, "Summary content updated.");
             } else {
@@ -168,7 +169,7 @@ public class SessionViewModel extends ViewModel {
             }
         } else {
             Log.d(TAG, "Creating new Summary note.");
-            _summaryNote.setValue(new NoteCard("Summary", "", content.trim(), -1));
+            _summaryNote.setValue(new NoteCard("Summary", "", trimmedContent, -1));
         }
         _isSummaryReady.setValue(true);
         Log.d(TAG, "Summary updated and marked as ready.");
@@ -181,8 +182,14 @@ public class SessionViewModel extends ViewModel {
         int existingIndex = findNoteIndex(currentOthers, noteToSave);
 
         if (existingIndex != -1) {
-            currentOthers.set(existingIndex, noteToSave);
-            Log.d(TAG,"Updated other note: " + noteToSave.getTitle());
+            // Only update if content actually changed
+            if (!Objects.equals(currentOthers.get(existingIndex).getContent(), noteToSave.getContent())) {
+                currentOthers.set(existingIndex, noteToSave);
+                Log.d(TAG,"Updated other note: " + noteToSave.getTitle());
+            } else {
+                Log.d(TAG,"Skipped updating other note (content same): " + noteToSave.getTitle());
+                return; // No change, no need to setValue
+            }
         } else {
             if (noteToSave.getIndex() < 0) {
                 noteToSave.setIndex(getNextGenericNoteIndex(currentOthers));
@@ -208,44 +215,47 @@ public class SessionViewModel extends ViewModel {
     }
 
     private int findNoteIndex(List<NoteCard> notes, NoteCard target) {
+        if (target == null || notes == null) return -1;
         for (int i = 0; i < notes.size(); i++) {
-            // Compare by a unique identifier if available, or combination of title and index
-            if (notes.get(i).getIndex() == target.getIndex() && Objects.equals(notes.get(i).getTitle(), target.getTitle())) {
+            NoteCard current = notes.get(i);
+            if (current.getIndex() == target.getIndex() && Objects.equals(current.getTitle(), target.getTitle())) {
                 return i;
             }
         }
         return -1;
     }
+
     private int getNextGenericNoteIndex(List<NoteCard> notes) {
+        if (notes == null || notes.isEmpty()) return 0;
         int maxIndex = -1;
         for (NoteCard note : notes) {
-            if (!"Summary".equals(note.getTitle())) { // Ensure we are only looking at 'other' notes
+            if (!"Summary".equals(note.getTitle())) {
                 maxIndex = Math.max(maxIndex, note.getIndex());
             }
         }
         return maxIndex + 1;
     }
 
-
-    public CardItem getSelectedCardValue() { // Renamed for clarity
+    public CardItem getSelectedCardValue() {
         return _selectedCard.getValue();
     }
 
     public void requestSubmit() {
-        if (Boolean.FALSE.equals(_isSummaryReady.getValue()) || _summaryNote.getValue() == null || _summaryNote.getValue().getContent().trim().isEmpty()) {
+        NoteCard summary = _summaryNote.getValue();
+        if (Boolean.FALSE.equals(_isSummaryReady.getValue()) || summary == null || summary.getContent() == null || summary.getContent().trim().isEmpty()) {
             Log.e(TAG, "Submit requested but summary not ready or empty.");
             _errorMessage.setValue(new Event<>("Summary cannot be empty. Please add a summary before submitting."));
-            setLoading(false); // Ensure loading is false if validation fails
+            setLoading(false);
             return;
         }
         Log.d(TAG, "Submit session requested.");
-        _isLoading.setValue(true); // Set loading true before triggering submit
+        _isLoading.setValue(true);
         _triggerSubmit.setValue(new Event<>(Unit.INSTANCE));
     }
 
     public void requestDelete() {
         Log.d(TAG, "Delete session requested.");
-        _isLoading.setValue(true); // Set loading true before triggering delete
+        _isLoading.setValue(true);
         _triggerDelete.setValue(new Event<>(Unit.INSTANCE));
     }
 
@@ -263,21 +273,18 @@ public class SessionViewModel extends ViewModel {
         _navigationCommand.setValue(new Event<>(NavigationCommand.Back.INSTANCE));
     }
 
-    // --- NEW Methods for Auth and Error ---
     public void requestUserAuthentication(AuthReason reason) {
         Log.d(TAG, "User authentication requested for: " + reason);
-        setLoading(false); // Stop any current loading indicators
+        setLoading(false);
         _userAuthRequired.setValue(new Event<>(reason));
     }
 
     public void postErrorMessage(String message) {
         Log.e(TAG, "Error message posted: " + message);
-        setLoading(false); // Stop loading indicators on error
+        setLoading(false);
         _errorMessage.setValue(new Event<>(message));
     }
 
-
-    // --- Static Inner Classes (Unit, NavigationCommand) ---
     public static class Unit {
         public static final Unit INSTANCE = new Unit();
         private Unit() {}

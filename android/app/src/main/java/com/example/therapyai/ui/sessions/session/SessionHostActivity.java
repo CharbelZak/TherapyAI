@@ -1,5 +1,8 @@
 package com.example.therapyai.ui.sessions.session;
 
+import android.app.KeyguardManager;
+import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -9,13 +12,13 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.widget.Toolbar;
+import androidx.appcompat.widget.Toolbar; // Keep if you use it for other things
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
 import androidx.navigation.NavDestination;
 import androidx.navigation.fragment.NavHostFragment;
 
-import com.example.therapyai.BaseSessionActivity;
+import com.example.therapyai.BaseSessionActivity; // Assuming this exists and is set up
 import com.example.therapyai.R;
 import com.example.therapyai.data.local.EphemeralPrefs;
 import com.example.therapyai.data.local.SessionManager;
@@ -25,31 +28,29 @@ import com.example.therapyai.data.remote.models.SessionSubmissionResponse;
 import com.example.therapyai.data.repository.RecordingRepository;
 import com.example.therapyai.ui.viewmodels.SessionViewModel;
 import com.example.therapyai.util.AESUtil;
-import com.example.therapyai.util.Event;
+import com.example.therapyai.util.Event; // Make sure this Event class is correct
 import com.google.android.material.button.MaterialButton;
-import android.app.KeyguardManager;
-import android.content.Context;
-import android.content.Intent;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
+import java.util.Objects; // For Objects.equals
+import java.util.Optional; // For Optional stream result
 
 public class SessionHostActivity extends BaseSessionActivity {
 
     private static final String TAG = "SessionHostActivity";
     public static final String EXTRA_CARD_ITEM = "extra_card_item_session";
     private static final int REQUEST_CODE_CONFIRM_DEVICE_CREDENTIALS = 123;
-    private SessionViewModel.AuthReason pendingAuthReason = null;
 
     private SessionViewModel viewModel;
     private NavController navController;
     private ProgressBar progressBar;
-    private boolean sessionHasNotes = false;
 
     private MaterialButton btnPatientDetails;
     private MaterialButton btnSessionNotes;
+
+    private SessionViewModel.AuthReason pendingAuthReason = null; // Store reason for auth request
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -60,197 +61,205 @@ public class SessionHostActivity extends BaseSessionActivity {
         if (getIntent().hasExtra(EXTRA_CARD_ITEM)) {
             initialCard = (CardItem) getIntent().getSerializableExtra(EXTRA_CARD_ITEM);
         }
+
         if (initialCard == null) {
-            handleDataError("Error: No CardItem provided to start session.");
+            Log.e(TAG, "Critical Error: No CardItem provided to start session. Cannot proceed.");
+            Toast.makeText(this, "Error: Session data missing. Cannot start.", Toast.LENGTH_LONG).show();
+            finish(); // Exit activity if essential data is missing
             return;
         }
 
         viewModel = new ViewModelProvider(this).get(SessionViewModel.class);
-        viewModel.setSelectedCard(initialCard);
-        setupViewModelObservers();
+        // Set initial card only if ViewModel doesn't have one (e.g. on fresh start, not config change)
+        if (viewModel.selectedCard.getValue() == null) {
+            viewModel.setSelectedCard(initialCard);
+        }
+
 
         NavHostFragment navHostFragment = (NavHostFragment) getSupportFragmentManager()
                 .findFragmentById(R.id.nav_host_fragment_session);
         if (navHostFragment == null) {
-            handleDataError("Error: NavHostFragment not found.");
+            Log.e(TAG, "Critical Error: NavHostFragment not found.");
+            Toast.makeText(this, "Error: Navigation setup failed.", Toast.LENGTH_LONG).show();
+            finish();
             return;
         }
         navController = navHostFragment.getNavController();
+
+        // Pass initialCard to the start destination of the graph if needed by the fragment
+        // The graph's start destination should handle this argument.
         Bundle startArgs = new Bundle();
-        startArgs.putSerializable("selectedCardItem", initialCard);
-
-        if (initialCard != null) {
-            Log.i(TAG, "Setting graph with startArgs. CardItem Title: " + initialCard.getTitle());
-        } else {
-            Log.e(TAG, "Setting graph but initialCard is NULL!"); // This would be bad
+        startArgs.putSerializable("selectedCardItem", initialCard); // Ensure key matches fragment arg
+        // Check if graph is already set to avoid issues on config changes
+        if (navController.getCurrentDestination() == null) {
+            navController.setGraph(R.navigation.session_nav_graph, startArgs);
         }
-        if (startArgs.containsKey("selectedCardItem")) {
-            Log.d(TAG,"startArgs Bundle DOES contain key 'selectedCardItem'");
-        } else {
-            Log.e(TAG,"startArgs Bundle DOES NOT contain key 'selectedCardItem'");
-        }
-
-        navController.setGraph(R.navigation.session_nav_graph, startArgs);
 
 
         Toolbar toolbar = findViewById(R.id.sessionToolbar);
+        // setSupportActionBar(toolbar); // If you want to use it as ActionBar
+
         btnPatientDetails = toolbar.findViewById(R.id.btnPatientDetails);
         btnSessionNotes = toolbar.findViewById(R.id.btnSessionNotes);
+        progressBar = findViewById(R.id.activityProgressBar_session);
+
         btnPatientDetails.setOnClickListener(v -> showPatientDetailsDialog());
         btnSessionNotes.setOnClickListener(v -> showSessionNotesDialog());
 
-
-        navController.addOnDestinationChangedListener((controller, destination, arguments) -> {
-            Log.d(TAG, "Destination Changed to: " + destination.getLabel());
-            updateToolbarForDestination(destination);
-        });
-
-        progressBar = findViewById(R.id.activityProgressBar_session);
-
-//        setupViewModelObservers();
-
+        setupViewModelObservers(); // Moved after ViewModel init
+        setupNavControllerListener();
         setupBackPressHandler();
 
-
+        Log.d(TAG, "onCreate completed. Initial card: " + initialCard.getTitle());
     }
 
     private void setupViewModelObservers() {
         viewModel.selectedCard.observe(this, cardItem -> {
-            Log.d(TAG,"Selected Card Observer Triggered");
-            boolean hasNotes = cardItem != null && cardItem.getSessionNotes() != null && !cardItem.getSessionNotes().trim().isEmpty();
-            Log.d(TAG,"Card has notes: " + hasNotes);
-
+            if (cardItem == null) return;
+            Log.d(TAG,"Selected Card Observer (Activity): " + cardItem.getTitle());
+            boolean hasNotes = cardItem.getSessionNotes() != null && !cardItem.getSessionNotes().trim().isEmpty();
             updateNotesButtonVisibility(hasNotes);
+            // Update toolbar title or other UI elements if they depend on the selected card
+            // getSupportActionBar().setTitle(cardItem.getTitle()); // Example
+        });
+
+        viewModel.isLoading.observe(this, isLoading -> {
+            if (progressBar != null) {
+                progressBar.setVisibility(isLoading ? View.VISIBLE : View.GONE);
+            }
+            // Optionally disable/enable other interactive elements during loading
         });
 
         viewModel.userAuthRequired.observe(this, new Event.EventObserver<>(authReason -> {
             Log.i(TAG, "User authentication required for: " + authReason);
-            pendingAuthReason = authReason; // Store why we need auth
+            this.pendingAuthReason = authReason;
             KeyguardManager keyguardManager = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
             if (keyguardManager != null && keyguardManager.isKeyguardSecure()) {
                 Intent intent = keyguardManager.createConfirmDeviceCredentialIntent(
-                        getString(R.string.auth_dialog_title), // "Unlock to continue"
-                        getString(R.string.auth_dialog_description) // "TherapyAI needs you to confirm your screen lock to secure this session."
+                        getString(R.string.auth_dialog_title_secure_action), // More generic title
+                        getString(R.string.auth_dialog_description_secure_action)
                 );
                 if (intent != null) {
                     try {
                         startActivityForResult(intent, REQUEST_CODE_CONFIRM_DEVICE_CREDENTIALS);
                     } catch (Exception e) {
                         Log.e(TAG, "Could not launch confirm device credential intent", e);
-                        Toast.makeText(this, R.string.error_launching_auth, Toast.LENGTH_LONG).show();
-                        pendingAuthReason = null; // Clear reason if can't launch
+                        Toast.makeText(this, R.string.error_launching_auth_intent, Toast.LENGTH_LONG).show();
+                        viewModel.setLoading(false); // Ensure loading is reset
+                        this.pendingAuthReason = null;
                     }
                 } else {
-                    Log.w(TAG, "Device is secure, but createConfirmDeviceCredentialIntent returned null. Keyguard might not be set up with a PIN/Pattern/Password.");
-                    Toast.makeText(this,R.string.error_auth_not_configurable, Toast.LENGTH_LONG).show();
-                    pendingAuthReason = null;
+                    // This case means device is secure, but system couldn't create the intent.
+                    // This is rare but could happen (e.g., no screen lock actually set despite being "secure").
+                    Log.w(TAG, "Device is secure, but createConfirmDeviceCredentialIntent returned null.");
+                    Toast.makeText(this, R.string.error_auth_intent_failed_os_issue, Toast.LENGTH_LONG).show();
+                    viewModel.setLoading(false);
+                    this.pendingAuthReason = null;
                 }
             } else {
-                Log.w(TAG, "Keyguard is not secure. Cannot enforce biometric/PIN auth for key.");
-                Toast.makeText(this, R.string.error_device_not_secure, Toast.LENGTH_LONG).show(); // security risk, being treated as a failure, app demenand auth on login.
-                pendingAuthReason = null; // Clear reason
-                // Potentially call a "handleAuthFailed" method, maybe later implementation.
+                // Device is not secured with PIN/Pattern/Password. Keystore keys requiring auth cannot be used.
+                Log.w(TAG, "Keyguard is not secure. Cannot enforce Keystore key user authentication.");
+                Toast.makeText(this, R.string.error_device_not_secure_for_auth, Toast.LENGTH_LONG).show();
+                viewModel.setLoading(false); // Reset loading
+                // The operation that required auth (KEK access) will fail.
+                // For START_RECORDING, user won't be able to start.
+                // For SUBMIT_SESSION, upload will fail.
+                // This is a critical state; the app's security relies on this.
+                // You might consider forcing logout or disabling features if device isn't secure.
+                // For now, the specific operation just won't proceed.
+                this.pendingAuthReason = null;
             }
         }));
 
         viewModel.errorMessage.observe(this, new Event.EventObserver<>(message -> {
-            Log.w(TAG, "Displaying error message: " + message);
+            Log.w(TAG, "Displaying error message from ViewModel: " + message);
             Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+            // Ensure loading indicator is turned off on error
+            if (Boolean.TRUE.equals(viewModel.isLoading.getValue())) {
+                viewModel.setLoading(false);
+            }
         }));
 
-        viewModel.isLoading.observe(this, isLoading -> {
-            if (progressBar != null) {
-                progressBar.setVisibility(isLoading ? View.VISIBLE : View.GONE);
-            }
-            // Disable/Enable UI elements based on loading state if necessary
-        });
-
-        viewModel.selectedCard.observe(this, cardItem -> {
-            Log.d(TAG,"Selected Card Observer Triggered in Activity");
-            boolean hasNotes = cardItem != null && cardItem.getSessionNotes() != null && !cardItem.getSessionNotes().trim().isEmpty();
-            updateNotesButtonVisibility(hasNotes);
-            // might also need to update the toolbar title here if it depends on the card
-        });
-
         viewModel.triggerSubmit.observe(this, new Event.EventObserver<>(unit -> {
-            Log.d(TAG, "Submit event observed in Activity. ViewModel isLoading: " + viewModel.isLoading.getValue());
+            Log.d(TAG, "Submit event observed. ViewModel isLoading: " + viewModel.isLoading.getValue());
+            // isLoading should have been set to true by requestSubmit() in ViewModel
             uploadDataBasedOnSessionType();
         }));
 
         viewModel.triggerDelete.observe(this, new Event.EventObserver<>(unit -> {
-            Log.d(TAG, "Delete event observed in Activity. ViewModel isLoading: " + viewModel.isLoading.getValue());
+            Log.d(TAG, "Delete event observed. ViewModel isLoading: " + viewModel.isLoading.getValue());
             showDeleteConfirmationDialog();
         }));
+
+        viewModel.navigationCommand.observe(this, new Event.EventObserver<>(command -> {
+            if (command instanceof SessionViewModel.NavigationCommand.ToDirection) {
+                navController.navigate(((SessionViewModel.NavigationCommand.ToDirection) command).actionId);
+            } else if (command instanceof SessionViewModel.NavigationCommand.Back) {
+                navController.popBackStack();
+            }
+        }));
     }
+
+    private void setupNavControllerListener() {
+        navController.addOnDestinationChangedListener((controller, destination, arguments) -> {
+            Log.d(TAG, "Navigated to: " + destination.getLabel() + " (ID: " + destination.getId() + ")");
+            updateToolbarForDestination(destination);
+        });
+    }
+
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQUEST_CODE_CONFIRM_DEVICE_CREDENTIALS) {
-            if (resultCode == RESULT_OK) {
-                Log.i(TAG, "Device credentials confirmed successfully.");
-                // Retry the action that required authentication
-                if (pendingAuthReason != null) {
-                    Log.d(TAG, "Retrying action for: " + pendingAuthReason);
-                    if (pendingAuthReason == SessionViewModel.AuthReason.START_RECORDING) {
-                        // To retry starting recording, you might need to navigate back to
-                        // AudioRecordFragment or have a method in AudioRecordFragment to call.
-                        // For simplicity here, assume AudioRecordFragment can be told to retry
-                        // or the user will press "Start" again.
-                        // A more robust way is for AudioRecordFragment to observe an "auth_successful_for_start" event.
-                        Toast.makeText(this, R.string.toast_auth_success_try_again, Toast.LENGTH_SHORT).show();
+            SessionViewModel.AuthReason reason = pendingAuthReason; // Capture before clearing
+            pendingAuthReason = null; // Clear pending reason
 
-                    } else if (pendingAuthReason == SessionViewModel.AuthReason.SUBMIT_SESSION) {
-                        viewModel.setLoading(true); // Set loading before retrying submit
-                        uploadDataBasedOnSessionType();
-                    }
+            if (resultCode == RESULT_OK) {
+                Log.i(TAG, "Device credentials confirmed successfully for reason: " + reason);
+                if (reason == SessionViewModel.AuthReason.START_RECORDING) {
+                    // User needs to tap "Start Recording" again. Fragment UI should be ready.
+                    Toast.makeText(this, R.string.toast_auth_success_try_again_start, Toast.LENGTH_LONG).show();
+                    // ViewModel's isLoading should be false already from requestUserAuthentication
+                } else if (reason == SessionViewModel.AuthReason.SUBMIT_SESSION) {
+                    Log.d(TAG, "Retrying session submission after successful auth.");
+                    viewModel.setLoading(true); // Set loading before retrying submit
+                    uploadDataBasedOnSessionType(); // Retry the upload
                 }
             } else {
-                Log.w(TAG, "Device credentials confirmation failed or was cancelled.");
-                Toast.makeText(this, R.string.toast_auth_failed, Toast.LENGTH_LONG).show();
-                // Handle failed authentication (e.g., user can't proceed with the action)
-                // Ensure loading state is reset if it was set.
-                viewModel.setLoading(false);
+                Log.w(TAG, "Device credentials confirmation failed or was cancelled for reason: " + reason);
+                Toast.makeText(this, R.string.toast_auth_failed_action_cancelled, Toast.LENGTH_LONG).show();
+                viewModel.setLoading(false); // Ensure loading is off if auth failed
+                // If auth failed for submission, the submit process is halted.
+                // If for start recording, user can't start.
             }
-            pendingAuthReason = null; // Clear the pending reason
         }
     }
 
     private void updateToolbarForDestination(@NonNull NavDestination destination) {
-        int destinationId = destination.getId();
-        boolean showLeftButtons = (destinationId != R.id.formFragment);
-
-        if (btnPatientDetails != null) {
-            btnPatientDetails.setVisibility(showLeftButtons ? View.VISIBLE : View.GONE);
-            Log.d(TAG, "Setting Patient Details Button visibility: " + (showLeftButtons ? "VISIBLE" : "GONE"));
-        }
-
-        if (btnSessionNotes != null) {
-            CardItem card = viewModel.selectedCard.getValue();
-            boolean hasNotes = card != null && card.getSessionNotes() != null && !card.getSessionNotes().trim().isEmpty();
-            btnSessionNotes.setVisibility(hasNotes ? View.VISIBLE : View.GONE);
-            Log.d(TAG, "Setting Notes Button visibility (Destination Check): " + (hasNotes ? "VISIBLE" : "GONE"));
-        }
+        // Example: Show/hide toolbar buttons based on destination
+        // int destId = destination.getId();
+        // if (destId == R.id.audioRecordFragment) { ... }
+        // For now, just log and rely on selected card for notes button
+        CardItem card = viewModel.selectedCard.getValue();
+        boolean hasNotes = card != null && card.getSessionNotes() != null && !card.getSessionNotes().trim().isEmpty();
+        updateNotesButtonVisibility(hasNotes); // Always update based on current card
     }
 
     private void updateNotesButtonVisibility(boolean hasNotes) {
         if (btnSessionNotes != null) {
             btnSessionNotes.setVisibility(hasNotes ? View.VISIBLE : View.GONE);
-            Log.d(TAG, "Setting Notes Button visibility (Observer Check): " + (hasNotes ? "VISIBLE" : "GONE"));
-        } else {
-            Log.w(TAG,"Cannot update notes button visibility - button is null.");
+            Log.d(TAG, "Notes Button visibility: " + (hasNotes ? "VISIBLE" : "GONE"));
         }
     }
-
 
     private void showPatientDetailsDialog() {
         String patientInfo = viewModel.patientData.getValue();
         if (patientInfo == null || patientInfo.trim().isEmpty()) {
-            Log.w(TAG, "Patient details button clicked, but no data in ViewModel.");
-            Toast.makeText(this, "Patient details not available yet.", Toast.LENGTH_SHORT).show();
+            Log.w(TAG, "Patient details button clicked, but no data.");
+            Toast.makeText(this, R.string.toast_no_patient_details_yet, Toast.LENGTH_SHORT).show();
             return;
         }
-
         new AlertDialog.Builder(this)
                 .setTitle(R.string.title_patient_details)
                 .setMessage(patientInfo)
@@ -261,113 +270,123 @@ public class SessionHostActivity extends BaseSessionActivity {
     private void showSessionNotesDialog() {
         CardItem card = viewModel.selectedCard.getValue();
         if (card == null || card.getSessionNotes() == null || card.getSessionNotes().trim().isEmpty()) {
-            Log.w(TAG, "showSessionNotesDialog called but no notes found.");
-            Toast.makeText(this, "No session notes available.", Toast.LENGTH_SHORT).show();
+            Log.w(TAG, "Session notes button clicked, but no notes available.");
+            Toast.makeText(this, R.string.toast_no_session_notes, Toast.LENGTH_SHORT).show();
             return;
         }
-
-        String notes = card.getSessionNotes();
-
-        // Create a simple dialog to display the notes
         new AlertDialog.Builder(this)
-                .setTitle("Session Notes")
-                .setMessage(notes) // AlertDialog handles basic text display
-                .setPositiveButton(R.string.button_ok, null) // Simple dismiss button
+                .setTitle(R.string.title_session_notes)
+                .setMessage(card.getSessionNotes())
+                .setPositiveButton(R.string.button_ok, null)
                 .show();
     }
 
     private void uploadDataBasedOnSessionType() {
         CardItem card = viewModel.getSelectedCardValue();
-        String sessionType = (card != null) ? card.getType() : null;
-        List<NoteCard> notesToUpload = viewModel.combinedNotes.getValue();
+        if (card == null) {
+            handleUploadError("Selected card is null. Cannot determine session type.");
+            return;
+        }
+        String sessionType = card.getType();
+        List<NoteCard> notesToUpload = viewModel.combinedNotes.getValue(); // Combined notes include summary
         String patientInfo = viewModel.patientData.getValue();
-        String therapistInfo = SessionManager.getInstance().getTherapistDetails();
+        String therapistInfo = SessionManager.getInstance().getTherapistDetails(); // Assuming this is available
 
+        // --- Get encrypted audio path and ENCRYPTED DEK from ViewModel ---
         String encryptedAudioPath = viewModel.encryptedAudioFilePath.getValue();
-        String encryptedDekBase64 = viewModel.encryptedDataEncryptionKey.getValue(); // Get DEK
+        String encryptedDekBase64 = viewModel.encryptedDataEncryptionKey.getValue();
+        // ---
 
         if (sessionType == null || notesToUpload == null || patientInfo == null || therapistInfo == null) {
-            showErrorDialog(getString(R.string.dialog_title_error), getString(R.string.error_missing_data_upload));
-            viewModel.setLoading(false);
+            handleUploadError(getString(R.string.error_missing_data_for_upload_check_all_fields));
             return;
         }
 
         Optional<NoteCard> summaryOpt = notesToUpload.stream().filter(n -> "Summary".equals(n.getTitle())).findFirst();
-        if (!summaryOpt.isPresent() || summaryOpt.get().getContent().trim().isEmpty()) {
-            showErrorDialog(getString(R.string.dialog_title_error), getString(R.string.error_summary_cannot_be_empty_submit));
-            viewModel.setLoading(false);
+        if (!summaryOpt.isPresent() || summaryOpt.get().getContent() == null || summaryOpt.get().getContent().trim().isEmpty()) {
+            handleUploadError(getString(R.string.error_summary_cannot_be_empty_for_submit));
             return;
         }
 
-        Log.d(TAG, "Starting upload for session type: " + sessionType);
-
-        RecordingRepository repository = RecordingRepository.getInstance();
+        Log.i(TAG, "Starting upload for session type: " + sessionType);
+        RecordingRepository repository = RecordingRepository.getInstance(); // Assuming singleton
 
         switch (sessionType) {
-            case "Default Audio":
+            case "Default Audio": // Make sure this type string matches exactly
                 if (encryptedAudioPath == null || !new File(encryptedAudioPath).exists()) {
-                    handleUploadError("Encrypted audio file path is missing or invalid.");
+                    handleUploadError("Encrypted audio file is missing or invalid: " + encryptedAudioPath);
                     return;
                 }
-                if (encryptedDekBase64 == null || encryptedDekBase64.isEmpty()) { // Check for DEK
-                    handleUploadError("Session encryption key (DEK) is missing.");
+                if (encryptedDekBase64 == null || encryptedDekBase64.isEmpty()) {
+                    handleUploadError("Session encryption key (DEK) for audio is missing.");
                     return;
                 }
-                repository.uploadRecordingSession(encryptedAudioPath,
-                        encryptedDekBase64, // Pass DEK
+                Log.d(TAG, "Uploading Default Audio. Path: " + encryptedAudioPath + ". DEK (b64 prefix): " + (encryptedDekBase64.length() > 16 ? encryptedDekBase64.substring(0,16) : encryptedDekBase64));
+                repository.uploadRecordingSession(
+                        encryptedAudioPath,
+                        encryptedDekBase64, // Pass the encrypted DEK
                         patientInfo,
                         therapistInfo,
                         notesToUpload,
-                        createSubmissionCallback());
+                        createSubmissionCallback()
+                );
                 break;
-            // ... other cases ...
+            // Add cases for "VR", "Physio" if they also produce encrypted files with DEKs
+            // case "VR":
+            // String encryptedVrDataPath = viewModel.vrDataPath.getValue();
+            // String encryptedVrDek = viewModel.encryptedVrDataDek.getValue(); // Example
+            // if (encryptedVrDataPath == null || ...) { ... }
+            // repository.uploadVrSession(encryptedVrDataPath, encryptedVrDek, ...);
+            // break;
             default:
                 Log.e(TAG, "Unknown session type for upload: " + sessionType);
-                handleUploadError("Cannot upload unknown session type.");
+                handleUploadError("Cannot upload data for unknown session type: " + sessionType);
                 break;
         }
     }
 
-
-    // Helper to create the callback for different repository calls
     private RecordingRepository.RecordingSubmissionCallback createSubmissionCallback() {
         return new RecordingRepository.RecordingSubmissionCallback() {
             @Override
             public void onSuccess(SessionSubmissionResponse response) {
+                // Ensure UI updates are on the main thread
                 runOnUiThread(() -> {
                     viewModel.setLoading(false);
-                    Log.d(TAG, "Upload successful: " + response.getMessage());
-                    showSuccessDialog();
+                    Log.i(TAG, "Upload successful! Session ID: " + response.getSessionId() + ", Message: " + response.getMessage());
+                    showSuccessDialog(); // This will also trigger cleanupAndFinish
                 });
             }
 
             @Override
             public void onFailure(String errorMessage) {
                 final String lowerErrorMessage = errorMessage != null ? errorMessage.toLowerCase() : "";
-                // Check for specific phrases/exceptions indicating key authentication issues
-                if (lowerErrorMessage.contains("key authentication required") ||
-                        lowerErrorMessage.contains("javax.crypto.aeadbadtagexception") || // Specifically check for AEADBadTagException
-                        lowerErrorMessage.contains("user not authenticated") || // General check for UserNotAuthenticatedException
-                        lowerErrorMessage.contains("keystoreoperation") && lowerErrorMessage.contains("finish failed") // Broader check for Keystore finish errors
-                ) {
+                // Check for specific phrases indicating key authentication issues for KEK
+                // These can come from UserNotAuthenticatedException or AEADBadTagException if KEK fails
+                if (lowerErrorMessage.contains("user not authenticated") ||
+                        lowerErrorMessage.contains("keystore operation failed") || // Generic Keystore issue
+                        lowerErrorMessage.contains("key authentication required") ||
+                        lowerErrorMessage.contains("aeadbadtagexception") || // This often means wrong key or auth issue for GCM
+                        (lowerErrorMessage.contains("keystore") && lowerErrorMessage.contains("authentication")) ) {
                     runOnUiThread(() -> {
-                        Log.w(TAG, "Upload failed due to potential key/Keystore authentication issue: " + errorMessage);
+                        Log.w(TAG, "Upload failed due to Keystore authentication/key issue: " + errorMessage);
+                        // Don't call handleUploadError as it shows a generic dialog.
+                        // Instead, request user authentication again.
                         viewModel.requestUserAuthentication(SessionViewModel.AuthReason.SUBMIT_SESSION);
+                        // setLoading(false) is handled by requestUserAuthentication
                     });
                 } else {
                     // For other errors, handle them as generic upload failures.
-                    handleUploadError(errorMessage);
+                    handleUploadError(errorMessage); // Shows generic error dialog
                 }
             }
         };
     }
 
+
     private void handleUploadError(String errorMessage) {
         runOnUiThread(() -> {
-            if (Boolean.TRUE.equals(viewModel.isLoading.getValue())) {
-                viewModel.setLoading(false);
-            }
             Log.e(TAG, "Upload failed: " + errorMessage);
+            viewModel.setLoading(false); // Ensure loading is off
             showErrorDialog(getString(R.string.dialog_title_upload_failed), errorMessage);
         });
     }
@@ -390,43 +409,45 @@ public class SessionHostActivity extends BaseSessionActivity {
         });
     }
 
-
-    // Reuse dialog methods from SendActivity
     private void showSuccessDialog() {
         new AlertDialog.Builder(this)
                 .setTitle(R.string.dialog_title_success)
-                .setMessage(R.string.dialog_message_success_upload)
+                .setMessage(R.string.dialog_message_session_submitted_successfully)
                 .setPositiveButton(R.string.button_ok, (dialog, which) -> {
-                    cleanupAndFinish(false); // SUCCESS
+                    cleanupAndFinish(false); // false = not a deletion, but a successful submission
                 })
                 .setCancelable(false)
                 .show();
     }
+
     private void showDeleteConfirmationDialog() {
         new AlertDialog.Builder(this)
-                .setTitle(R.string.dialog_title_delete_session)
-                .setMessage(R.string.dialog_message_delete_session)
+                .setTitle(R.string.dialog_title_delete_session_confirmation)
+                .setMessage(R.string.dialog_message_are_you_sure_delete_session)
                 .setPositiveButton(R.string.button_delete, (dialog, which) -> {
-                    cleanupAndFinish(true); // DELETE CONFIRMED
+                    cleanupAndFinish(true); // true = it's a deletion
                 })
                 .setNegativeButton(R.string.button_cancel, (dialog, which) -> {
-                    viewModel.setLoading(false); // Reset loading state if cancelled
+                    viewModel.setLoading(false); // Reset loading if cancelled
                 })
-                .setOnCancelListener(dialog -> {
-                    viewModel.setLoading(false); // Also reset if dismissed
-                })
+                .setOnCancelListener(dialog -> viewModel.setLoading(false)) // Also reset if dismissed
                 .show();
     }
+
     private void showErrorDialog(String title, String message) {
-        viewModel.setLoading(false);
+        // Ensure loading is always turned off when an error dialog is shown
+        if (Boolean.TRUE.equals(viewModel.isLoading.getValue())) {
+            viewModel.setLoading(false);
+        }
         String fullMessage = message;
-        if (title.equals(getString(R.string.dialog_title_upload_failed))) {
-            fullMessage += "\n\n" + getString(R.string.error_check_connection);
+        // Optionally append generic advice for upload failures
+        if (getString(R.string.dialog_title_upload_failed).equals(title)) {
+            fullMessage += "\n\n" + getString(R.string.error_check_connection_and_retry);
         }
         new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setMessage(fullMessage)
-                .setPositiveButton(R.string.button_ok, null)
+                .setPositiveButton(R.string.button_ok, null) // User acknowledges error
                 .show();
     }
     private void showDiscardConfirmationDialog() {
@@ -439,7 +460,6 @@ public class SessionHostActivity extends BaseSessionActivity {
                 .setNegativeButton(R.string.button_no_stay, (dialog, which) -> {
 
                     viewModel.setLoading(false);
-                    Log.d(TAG, "User chose to stay, ensuring loading state is false.");
                 })
                 .setOnCancelListener(dialog -> {
                     viewModel.setLoading(false);
@@ -448,61 +468,42 @@ public class SessionHostActivity extends BaseSessionActivity {
                 .show();
     }
 
-    private void cleanupAndFinish(boolean isDeletion) {
-        Log.d(TAG, "Cleanup and Finish called. Is Deletion: " + isDeletion);
 
-        // Delete relevant files based on session type
-        CardItem card = viewModel.selectedCard.getValue();
-        String sessionType = (card != null) ? card.getType() : "Unknown";
+    private void cleanupAndFinish(boolean isDeletionOrDiscard) {
+        Log.i(TAG, "Cleanup and Finish. Is Deletion/Discard: " + isDeletionOrDiscard);
 
-        viewModel.clearSensitiveSessionData();
+        String encryptedAudioPath = viewModel.encryptedAudioFilePath.getValue();
+        // Add other paths if VR/Physio data also needs cleanup
+        // String encryptedVrPath = viewModel.vrDataPath.getValue(); // If this is also encrypted and local
 
-        List<String> pathsToDelete = new ArrayList<>();
-
-        if (viewModel.encryptedAudioFilePath.getValue() != null) { // Use the correct LiveData getter
-            pathsToDelete.add(viewModel.encryptedAudioFilePath.getValue());
-        }
-
-        // TODO: more paths depending on the session...
-
-
-        for (String filePath : pathsToDelete) {
-            if (filePath != null) {
-                File file = new File(filePath);
-                if (file.exists()) {
-                    Log.d(TAG, "Securely deleting file in SessionHostActivity.cleanupAndFinish: " + file.getAbsolutePath());
-                    AESUtil.secureDelete(file);
-                } else {
-                    Log.w(TAG, "File path provided for deletion but file not found: " + filePath);
-                }
+        if (encryptedAudioPath != null) {
+            File audioFile = new File(encryptedAudioPath);
+            if (audioFile.exists()) {
+                Log.d(TAG, "Securely deleting session audio file: " + audioFile.getAbsolutePath());
+                AESUtil.secureDelete(audioFile); // Use secure delete
+            } else {
+                Log.w(TAG, "Encrypted audio file path noted for deletion, but file not found: " + encryptedAudioPath);
             }
         }
+        // TODO: Add similar cleanup for VR/Physio files if they are locally stored and encrypted
 
-        if (isDeletion) {
-            logAuditEvent("SESSION_DISCARDED", "User discarded session (Type: " + sessionType + ").");
+        viewModel.clearSensitiveSessionData(); // Clears paths and DEK from ViewModel
+
+        String sessionType = (viewModel.getSelectedCardValue() != null) ? viewModel.getSelectedCardValue().getType() : "Unknown";
+        if (isDeletionOrDiscard) {
+            logAuditEvent("SESSION_DISCARDED_OR_DELETED", "User action. Session Type: " + sessionType);
+            Toast.makeText(this, R.string.toast_session_discarded, Toast.LENGTH_SHORT).show();
         } else {
-
-            logAuditEvent("SESSION_SUBMITTED_OR_COMPLETED_LOCALLY", "Session flow completed in activity (Type: " + sessionType + "). Actual submission state tracked by repo.");
+            // This is for successful submission
+            logAuditEvent("SESSION_SUBMITTED_SUCCESSFULLY", "Session Type: " + sessionType);
+            Toast.makeText(this, R.string.toast_session_submitted, Toast.LENGTH_SHORT).show();
         }
-        finish();
+
+        finish(); // Close the activity
     }
 
-
-    private void logAuditEvent(String eventType, String details) { /* ... same as before ... */
-        Log.i("AUDIT_EVENT", eventType + ": " + details + " (User: " + EphemeralPrefs.getInstance().getUserId() + ")");
+    private void logAuditEvent(String eventType, String details) {
+        String userId = EphemeralPrefs.getInstance().getUserId(); // Assuming EphemeralPrefs is initialized
+        Log.i("AUDIT_EVENT", eventType + " - User: " + (userId != null ? userId : "UNKNOWN_USER") + " - Details: " + details);
     }
-    private void handleDataError(String errorMessage) {
-        Log.e(TAG, errorMessage);
-        Toast.makeText(this, errorMessage, Toast.LENGTH_LONG).show();
-        finish();
-    }
-
-//    // --- Handle Toolbar Navigation ---
-//    @Override
-//    public boolean onSupportNavigateUp() {
-//        // Let NavController handle Up navigation, otherwise default behavior
-//        return NavigationUI.navigateUp(navController, appBarConfiguration)
-//                || super.onSupportNavigateUp();
-//
-//    }
 }

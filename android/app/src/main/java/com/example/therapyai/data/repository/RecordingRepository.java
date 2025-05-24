@@ -1,13 +1,12 @@
 package com.example.therapyai.data.repository;
 
-import android.security.keystore.UserNotAuthenticatedException;
+import android.content.Context;
+import android.security.keystore.UserNotAuthenticatedException; // Important
 import android.util.Base64;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-
-
 
 import com.example.therapyai.data.local.EphemeralPrefs;
 import com.example.therapyai.data.local.models.NoteCard;
@@ -19,18 +18,17 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
-
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
-import java.util.Arrays;
+import java.util.Arrays; // For clearing sensitive byte arrays
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
-import javax.crypto.AEADBadTagException;
+import javax.crypto.AEADBadTagException; // Important
 import javax.crypto.CipherInputStream;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -38,7 +36,7 @@ import javax.crypto.spec.SecretKeySpec;
 import okhttp3.MediaType;
 import okhttp3.MultipartBody;
 import okhttp3.RequestBody;
-
+import okio.BufferedSink; // Correct import for BufferedSink
 
 public class RecordingRepository {
     private static final String TAG = "RecordingRepository";
@@ -60,236 +58,257 @@ public class RecordingRepository {
         }
     }
 
-
     public static synchronized RecordingRepository getInstance() {
         if (instance == null) {
-            throw new IllegalStateException("RecordingRepository not initialized!");
+            throw new IllegalStateException("RecordingRepository not initialized! Call init() first.");
         }
         return instance;
     }
 
     public interface RecordingSubmissionCallback {
         void onSuccess(SessionSubmissionResponse response);
-        void onFailure(String errorMessage);
+        void onFailure(String errorMessage); // errorMessage should be user-friendly or interpretable
     }
 
-    /**
-     * Uploads an already encrypted recording session to the server.
-     *
-     * @param encryptedAudioFilePath Path to the already encrypted audio file.
-     * @param patientInfo           Patient information (e.g., name, ID).
-     * @param therapistInfo         Therapist information (e.g., name, ID).
-     * @param noteCards             List of note cards associated with the session.
-     * @param callback              Callback for success or failure.
-     */
 
     public void uploadRecordingSession(String encryptedAudioFilePath,
-                                       String encryptedDekBase64, // New parameter
+                                       String encryptedDekBase64, // KEK-encrypted DEK (IV + Ciphertext), Base64
                                        String patientInfo,
                                        String therapistInfo,
                                        List<NoteCard> noteCards,
                                        RecordingSubmissionCallback callback) {
 
         File encryptedAudioFile = new File(encryptedAudioFilePath);
-        SecretKey sessionDEK = null; // To hold the plaintext DEK for this operation
+        SecretKey plaintextSessionDEK = null; // To hold the plaintext DEK for this operation
+        byte[] plaintextDekBytes = null;      // Intermediate byte array for DEK
 
-        try {
-
-            if (!encryptedAudioFile.exists() || encryptedAudioFile.length() <= AESUtil.GCM_IV_LENGTH) {
-                Log.e(TAG, "Encrypted audio file is missing or too small: " + encryptedAudioFilePath);
+        try {            if (!encryptedAudioFile.exists() || encryptedAudioFile.length() <= AESUtil.GCM_IV_LENGTH) {
+                Log.e(TAG, "Encrypted audio file is missing or too small: " + encryptedAudioFilePath + 
+                    " (exists: " + encryptedAudioFile.exists() + ", length: " + 
+                    (encryptedAudioFile.exists() ? encryptedAudioFile.length() : "N/A") + ")");
                 callback.onFailure("Encrypted audio file not found or is invalid.");
-                logAuditEvent("SESSION_UPLOAD_ERROR_PRE_UPLOAD", "Encrypted file missing/invalid: " + encryptedAudioFilePath);
+                logAuditEvent("SESSION_UPLOAD_ERROR_FILE", "Encrypted file missing/invalid: " + encryptedAudioFilePath);
                 return;
             }
             if (encryptedDekBase64 == null || encryptedDekBase64.isEmpty()) {
                 Log.e(TAG, "Encrypted Data Encryption Key (DEK) is missing.");
                 callback.onFailure("Session encryption key is missing.");
-                logAuditEvent("SESSION_UPLOAD_ERROR_PRE_UPLOAD", "Encrypted DEK missing.");
+                logAuditEvent("SESSION_UPLOAD_ERROR_DEK", "Encrypted DEK missing.");
                 return;
             }
 
-            Log.d(TAG, "Audio file for upload. Path: " + encryptedAudioFile.getAbsolutePath() + ", Size: " + encryptedAudioFile.length());
-            Log.d(TAG, "Attempting to decrypt DEK for audio streaming.");
+            Log.i(TAG, "Preparing to upload session. Audio File: " + encryptedAudioFile.getAbsolutePath() + ", Size: " + encryptedAudioFile.length());
+            Log.d(TAG, "Encrypted DEK (b64 prefix for log): " + (encryptedDekBase64.length() > 16 ? encryptedDekBase64.substring(0,16) : encryptedDekBase64));
 
-            SecretKey kek = HIPAAKeyManager.getOrCreateKey(); // This might throw UserNotAuthenticatedException
+            // --- 1. Decrypt the DEK using KEK from Keystore ---
+            SecretKey kek = HIPAAKeyManager.getOrCreateKey(); // This can throw UserNotAuthenticatedException
 
-            byte[] encryptedDekBytes = Base64.decode(encryptedDekBase64, Base64.NO_WRAP);
-            byte[] sessionDEKBytes = AESUtil.decryptAesGcm(encryptedDekBytes, kek);
-            sessionDEK = new SecretKeySpec(sessionDEKBytes, 0, sessionDEKBytes.length, "AES");
-            Arrays.fill(sessionDEKBytes, (byte) 0); // Clear sensitive bytes from intermediate array
-            Arrays.fill(encryptedDekBytes, (byte) 0); // Clear sensitive bytes from intermediate array
+            byte[] combinedIvAndEncryptedDek = Base64.decode(encryptedDekBase64, Base64.NO_WRAP);
+            plaintextDekBytes = AESUtil.decryptAesGcm(combinedIvAndEncryptedDek, kek); // Can throw AEADBadTagException
+            plaintextSessionDEK = new SecretKeySpec(plaintextDekBytes, "AES");
+            Log.d(TAG, "DEK decrypted successfully using KEK. Plaintext DEK Hash: " + Arrays.hashCode(plaintextDekBytes));
 
-            Log.d(TAG, "DEK decrypted successfully. Proceeding with audio stream decryption.");
-
-            // --- Final reference for lambda ---
-            final SecretKey finalSessionDEK = sessionDEK;
+            // --- Final reference for lambda requires effectively final ---
+            final SecretKey finalPlaintextDEK = plaintextSessionDEK;
 
             RequestBody requestFile = new RequestBody() {
                 @Nullable
                 @Override
                 public MediaType contentType() {
-                    return MediaType.parse("application/octet-stream");
+                    return MediaType.parse("application/octet-stream"); // Standard for binary file
+                }
+
+                // We don't know the decrypted content length beforehand easily for streaming
+                @Override
+                public long contentLength() {
+                    return -1; // Chunked transfer will be used by OkHttp
                 }
 
                 @Override
-                public long contentLength() {
-                    return -1;
-                }                @Override
-                public void writeTo(@NonNull okio.BufferedSink sink) throws IOException {
-                    if (!encryptedAudioFile.exists()) {
+                public void writeTo(@NonNull BufferedSink sink) throws IOException {
+                    if (!encryptedAudioFile.exists()) { // Double check file existence
                         Log.e(TAG, "FATAL: Encrypted audio file disappeared before writeTo: " + encryptedAudioFile.getAbsolutePath());
                         throw new IOException("Source audio file disappeared: " + encryptedAudioFile.getName());
                     }
-                    
-                    try (FileInputStream fis = new FileInputStream(encryptedAudioFile)) {
-                        // Check file size and verify it's large enough to contain at least an IV
-                        long fileSize = encryptedAudioFile.length();
-                        if (fileSize <= AESUtil.GCM_IV_LENGTH) {
-                            throw new IOException("Encrypted file too small to contain IV + data: " + fileSize + " bytes");
+                    Log.d(TAG, "Starting to stream and decrypt audio file for upload...");
+                    try (FileInputStream fis = new FileInputStream(encryptedAudioFile);
+                         CipherInputStream cis = AESUtil.createDecryptingInputStream(fis, finalPlaintextDEK)) {
+                        // AESUtil.createDecryptingInputStream reads the audio IV from 'fis'
+
+                        byte[] buffer = new byte[8192]; // 8KB buffer
+                        int bytesRead;
+                        long totalBytesStreamed = 0;
+                        while ((bytesRead = cis.read(buffer)) != -1) {
+                            sink.write(buffer, 0, bytesRead);
+                            totalBytesStreamed += bytesRead;
                         }
-                        
-                        // Log the first few bytes of the file for diagnostic purposes
-                        byte[] headerBytes = new byte[Math.min(32, (int)fileSize)];
-                        int bytesRead = fis.read(headerBytes);
-                        Log.d(TAG, "File header (" + bytesRead + " bytes): " + Base64.encodeToString(headerBytes, Base64.NO_WRAP));
-                        
-                        // Reset the stream to the beginning
-                        fis.close();
-                        
-                        // Now attempt to decrypt with a new stream
-                        FileInputStream newFis = new FileInputStream(encryptedAudioFile);
-                        try (CipherInputStream cis = AESUtil.createDecryptingInputStream(newFis, finalSessionDEK)) {
-                            byte[] buffer = new byte[8192];
-                            int read;
-                            while ((read = cis.read(buffer)) != -1) {
-                                sink.write(buffer, 0, read);
-                            }
-                        } catch (Exception e) {
-                            Log.e(TAG, "Error during streaming audio decryption for upload", e);
-                            throw new IOException("Audio decryption stream failed: " + e.getMessage(), e);
-                        }
-                    } catch (Exception e) {
-                        Log.e(TAG, "Error opening or reading encrypted audio file", e);
-                        throw new IOException("Error accessing encrypted audio file: " + e.getMessage(), e);
+                        sink.flush(); // Ensure all data from buffer is written to sink
+                        Log.i(TAG, "Finished streaming decrypted audio. Total bytes streamed: " + totalBytesStreamed);
+                        if (totalBytesStreamed == 0 && encryptedAudioFile.length() > AESUtil.GCM_IV_LENGTH) {
+                            Log.w(TAG, "Warning: Streamed 0 bytes of decrypted data, but encrypted file was not empty after IV.");
+                        } else if (totalBytesStreamed == 0 && encryptedAudioFile.length() <= AESUtil.GCM_IV_LENGTH) {
+                            Log.w(TAG, "Warning: Streamed 0 bytes of decrypted data, encrypted file was likely only IV or empty.");
+                        }                    } catch (AEADBadTagException ate) {
+                        Log.e(TAG, "AEAD authentication failed during audio decryption - possible file corruption or wrong key", ate);
+                        throw new IOException("Audio file authentication failed during decryption: " + ate.getMessage(), ate);
+                    } catch (Exception e) { // Catch general exceptions from crypto or IO during streaming
+                        Log.e(TAG, "Error during streaming and decryption of audio for upload.", e);
+                        // Propagate as IOException to OkHttp to signal failure
+                        throw new IOException("Audio decryption or streaming failed: " + e.getMessage(), e);
                     }
                 }
             };
 
-            String originalFileName = "session_audio_" + UUID.randomUUID().toString() + ".m4a";
+            // Generate a unique file name for the server
+            String originalFileName = "session_audio_" + UUID.randomUUID().toString() + ".m4a"; // Assuming m4a is the underlying format
             MultipartBody.Part filePart = MultipartBody.Part.createFormData("audio_file", originalFileName, requestFile);
 
             String metadataJson = prepareMetadata(noteCards, patientInfo, therapistInfo);
             RequestBody metadataBody = RequestBody.create(MediaType.parse("application/json"), metadataJson);
 
             String token = ephemeralPrefs.getSessionToken();
-            if (token == null) {
-                callback.onFailure("User session token is missing.");
+            if (token == null || token.isEmpty()) {
+                callback.onFailure("User session token is missing. Please log in again.");
                 logAuditEvent("SESSION_UPLOAD_ERROR_AUTH", "Missing session token.");
-                return;
+                return; // Do not proceed
             }
-            String authTokenHeader = "Bearer " + token;
 
             apiImpl.uploadSessionData(
-                    authTokenHeader,
+                    token,
                     filePart,
                     metadataBody,
                     new TherapyApiImpl.ApiCallback<SessionSubmissionResponse>() {
                         @Override
                         public void onSuccess(SessionSubmissionResponse result) {
-                            Log.i(TAG, "Session upload (DEK decrypted stream) successful for session ID: " + result.getSessionId());
-                            logAuditEvent("SESSION_UPLOAD_SUCCESS", "session ID: " + result.getSessionId() + " (DEK decrypted)");
+                            Log.i(TAG, "Session upload (DEK decrypted stream) successful. Session ID: " + result.getSessionId());
+                            logAuditEvent("SESSION_UPLOAD_SUCCESS", "Session ID: " + result.getSessionId());
                             callback.onSuccess(result);
-                            cleanupEncryptedFile(encryptedAudioFile);
+                            // File cleanup is handled by SessionHostActivity after success dialog
                         }
 
                         @Override
                         public void onError(String error) {
-                            Log.e(TAG, "Session upload (DEK decrypted stream) failed - Error: " + error);
-                            logAuditEvent("SESSION_UPLOAD_FAILURE", "Error: " + error + " (DEK decrypted stream)");
+                            Log.e(TAG, "Session upload (DEK decrypted stream) API call failed. Error: " + error);
+                            logAuditEvent("SESSION_UPLOAD_FAILURE_API", "API Error: " + error);
                             callback.onFailure("Upload failed: " + error);
-                            cleanupEncryptedFile(encryptedAudioFile);
+                            // File cleanup is NOT done here on failure, allowing for retry. SessionHostActivity handles cleanup.
                         }
                     });
 
         } catch (UserNotAuthenticatedException unae) {
             Log.e(TAG, "Keystore key authentication required to decrypt DEK.", unae);
-            callback.onFailure("Key authentication required: " + unae.getMessage()); // This message will be checked by SessionHostActivity
+            // This specific message is crucial for SessionHostActivity to trigger re-auth
+            callback.onFailure("Key authentication required: User not authenticated for Keystore key operation.");
             logAuditEvent("SESSION_UPLOAD_ERROR_KEK_AUTH", unae.getMessage());
-            // DO NOT delete the audio file here; user needs to re-authenticate to decrypt DEK and retry.
-        } catch (AEADBadTagException ae) { // Catching this specifically if DEK decryption fails
-            Log.e(TAG, "AEADBadTagException while decrypting DEK. Likely KEK auth issue or corrupted DEK.", ae);
-            callback.onFailure("Key authentication required or session key corrupt: " + ae.getMessage());
-            logAuditEvent("SESSION_UPLOAD_ERROR_DEK_DECRYPT_FAIL", ae.getMessage());
-        }
-        catch (Exception e) {
-            Log.e(TAG, "Error during upload preparation (DEK or audio stream)", e);
+        } catch (AEADBadTagException ae) {
+            Log.e(TAG, "AEADBadTagException while decrypting DEK. Likely KEK auth issue, corrupted DEK, or wrong key.", ae);
+            // This also often indicates an issue with the KEK (e.g., auth expired, or key changed/invalidated)
+            callback.onFailure("Key authentication error or session key corrupt: AEADBadTagException.");
+            logAuditEvent("SESSION_UPLOAD_ERROR_DEK_DECRYPT_AEAD", ae.getMessage());
+        } catch (Exception e) { // Catch other general exceptions during setup
+            Log.e(TAG, "General error during upload preparation (DEK decryption or initial setup).", e);
             callback.onFailure("Error preparing upload: " + e.getMessage());
-            logAuditEvent("SESSION_UPLOAD_PREPARATION_ERROR", e.getMessage() + " (DEK stream)");
-            // If we failed before API call and it's not an auth issue, audio file might still be there.
-            // The callbacks won't be called, so no cleanupEncryptedFile. This might be okay for a retry.
+            logAuditEvent("SESSION_UPLOAD_PREPARATION_ERROR_GENERAL", e.getMessage());
         } finally {
-            if (sessionDEK != null) {
-                sessionDEK = null;
-                Log.d(TAG, "Plaintext sessionDEK cleared from memory in repository.");
+            // Securely clear the plaintext DEK bytes from memory
+            if (plaintextDekBytes != null) {
+                Arrays.fill(plaintextDekBytes, (byte) 0);
+                Log.d(TAG, "Plaintext DEK bytes cleared from repository memory.");
             }
+            // The SecretKey object plaintextSessionDEK will be garbage collected.
         }
     }
 
-    private void cleanupEncryptedFile(File fileToClean) {
-        if (fileToClean != null && fileToClean.exists()) {
-            Log.d(TAG, "Cleaning up ENCRYPTED source file: " + fileToClean.getAbsolutePath());
-            AESUtil.secureDelete(fileToClean);
-            Log.d(TAG, "File cleanup finished for: " + fileToClean.getName());
-        } else if (fileToClean != null) {
-            Log.w(TAG, "Encrypted source file for cleanup not found (already deleted or never existed): " + fileToClean.getAbsolutePath());
-        } else {
-            Log.w(TAG, "Encrypted source file for cleanup was null.");
-        }
-    }
 
-    /**
-     * Creates a JSON string containing metadata using Gson.
-     */
     private String prepareMetadata(List<NoteCard> noteCards, String patientData, String therapistData) {
         JsonObject metadata = new JsonObject();
         JsonArray generalNotesArray = new JsonArray();
         JsonArray timedNotesArray = new JsonArray();
         String summaryContent = "";
 
-        // Separate notes and summary
         for (NoteCard card : noteCards) {
             if ("Summary".equals(card.getTitle())) {
                 summaryContent = card.getContent() != null ? card.getContent() : "";
-            }
-            else if (card.getTimestamp() != null && !card.getTimestamp().isEmpty()) {
+            } else if (card.getTimestamp() != null && !card.getTimestamp().isEmpty()) {
                 JsonObject noteObject = new JsonObject();
                 noteObject.addProperty("timestamp", card.getTimestamp());
-                noteObject.addProperty("content", card.getContent());
+                noteObject.addProperty("content", card.getContent() != null ? card.getContent() : "");
                 timedNotesArray.add(noteObject);
-
-            }else {
+            } else { // General note without specific timestamp
                 JsonObject noteObject = new JsonObject();
-                noteObject.addProperty("content", card.getContent());
+                // noteObject.addProperty("title", card.getTitle()); // Optionally include title if distinct
+                noteObject.addProperty("content", card.getContent() != null ? card.getContent() : "");
                 generalNotesArray.add(noteObject);
             }
-        }
+        }          SimpleDateFormat sdf = new SimpleDateFormat("dd-MM-yyyy", Locale.getDefault());
+        String currentDate = sdf.format(new Date());// Parse therapist data from malformed JSON string to proper JSON object
+        JsonObject therapistObject = parseActorData(therapistData, "therapist");
+        JsonObject patientObject = parseActorData(patientData, "patient");
 
-        SimpleDateFormat sdf = new SimpleDateFormat("dd-MM-yyyy", Locale.US);
-        String currentDatetime = sdf.format(new Date());
-
-        metadata.addProperty("therapist", therapistData);
-        metadata.addProperty("patient", patientData);
-        metadata.addProperty("session_date", currentDatetime);
+        metadata.addProperty("therapist", therapistObject.toString());
+        metadata.addProperty("patient", patientObject.toString());
+        metadata.addProperty("session_date", currentDate);
         metadata.addProperty("summary", summaryContent);
-        metadata.add("generalNotes", generalNotesArray);
-        metadata.add("timedNotes", timedNotesArray);
+        if (generalNotesArray.size() > 0) metadata.add("general_notes", generalNotesArray);
+        if (timedNotesArray.size() > 0) metadata.add("timed_notes", timedNotesArray);
+        // Add app version, device info, etc. if needed
+        // metadata.addProperty("app_version", BuildConfig.VERSION_NAME);
 
         return gson.toJson(metadata);
     }
 
-
     private void logAuditEvent(String eventType, String details) {
-        String userId = ephemeralPrefs.getUserId();
+        String userId = ephemeralPrefs.getUserId(); // Assumes EphemeralPrefs is initialized
         Log.i("AUDIT_EVENT", eventType + " - User: " + (userId != null ? userId : "UNKNOWN") + " - Details: " + details);
+    }
+
+    /**
+     * Parse malformed JSON string data from SessionManager/FormFragment into proper JSON object
+     * Input format: "{id: value, name: value, email: value, ...}"
+     * Output: proper JSON object with string values
+     */
+    private JsonObject parseActorData(String malformedJsonString, String actorType) {
+        JsonObject actorObject = new JsonObject();
+        
+        try {
+            // Remove surrounding braces and split by commas
+            String content = malformedJsonString.trim();
+            if (content.startsWith("{") && content.endsWith("}")) {
+                content = content.substring(1, content.length() - 1);
+            }
+            
+            // Split by comma and parse key-value pairs
+            String[] pairs = content.split(",\\s*");
+            for (String pair : pairs) {
+                String[] keyValue = pair.split(":\\s*", 2);
+                if (keyValue.length == 2) {
+                    String key = keyValue[0].trim();
+                    String value = keyValue[1].trim();
+                    
+                    // Remove any quotes from key
+                    if (key.startsWith("\"") && key.endsWith("\"")) {
+                        key = key.substring(1, key.length() - 1);
+                    }
+                    
+                    // Remove any quotes from value
+                    if (value.startsWith("\"") && value.endsWith("\"")) {
+                        value = value.substring(1, value.length() - 1);
+                    }
+                    
+                    actorObject.addProperty(key, value);
+                }
+            }
+            
+            Log.d(TAG, "Parsed " + actorType + " data: " + actorObject.toString());
+            
+        } catch (Exception e) {
+            Log.e(TAG, "Error parsing " + actorType + " data: " + malformedJsonString, e);
+            // Fallback: create minimal object
+            actorObject.addProperty("id", "unknown");
+            actorObject.addProperty("name", "Unknown");
+            actorObject.addProperty("error", "Failed to parse: " + e.getMessage());
+        }
+        
+        return actorObject;
     }
 }

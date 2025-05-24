@@ -290,8 +290,7 @@ public class TherapyApiImpl {
                 callback.onSuccess(mockResponse);
             }, 800);
             return;
-        }
-        apiService.uploadSessionData("Bearer " + token, file, metadata)
+        }        apiService.uploadSessionData("Bearer " + token, file, metadata)
                 .enqueue(createRetrofitCallback(callback, "uploadSessionData"));
     }
 
@@ -315,7 +314,7 @@ public class TherapyApiImpl {
             mockHandler.postDelayed(() -> callback.onSuccess(getMockTranscriptDetailResponse(dataId)), 800);
             return;
         }
-        apiService.getSessionTranscriptDetail(token, dataId).enqueue(createRetrofitCallback(callback, "getSessionTranscriptDetail"));
+        apiService.getSessionTranscriptDetail("Bearer " + token, dataId).enqueue(createRetrofitCallback(callback, "getSessionTranscriptDetail"));
     }
 
     public void submitFinalTranscript(String token, String dataId, List<TranscriptSentenceResponse> transcriptList, final ApiCallback<Void> callback) {
@@ -324,7 +323,7 @@ public class TherapyApiImpl {
             mockHandler.postDelayed(() -> callback.onSuccess(null), 400);
             return;
         }
-        apiService.submitFinalTranscript(token, dataId, transcriptList).enqueue(createRetrofitCallback(callback, "submitFinalTranscript"));
+        apiService.submitFinalTranscript("Bearer " + token, dataId, transcriptList).enqueue(createRetrofitCallback(callback, "submitFinalTranscript"));
     }
 
 

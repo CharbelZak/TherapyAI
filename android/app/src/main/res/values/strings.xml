@@ -348,6 +348,68 @@
     <string name="toast_auth_success_try_again">Retry previous action.</string>
     <string name="toast_auth_failed">Device credentials confirmation failed or was cancelled.</string>
     <string name="error_no_audio_file_or_key">Audio file or key missing from device</string>
+    <string name="error_cannot_add_note_no_session">Cannot add note.</string>
+    <string name="error_finalize_recording_failed">Failed to stop and finilize recording.</string>
+
+        <!-- SessionViewModel -->
+        <string name="error_summary_empty_for_submit_from_vm">Summary cannot be empty. Please add a summary before submitting.</string>
+
+        <!-- RecordingService -->
+        <string name="notification_recording_in_progress">Recording session in progress…</string>
+        <string name="notification_recording_paused">Recording paused</string>
+        <string name="notification_channel_name_recording">Audio Recording</string>
+        <string name="notification_channel_description_recording">Displays status while recording audio session</string>
+        <!-- R.string.app_name is typically already defined -->
+
+
+
+        <!-- SessionHostActivity -->
+        <string name="error_session_data_missing_critical">Error: Session data missing. Cannot start session.</string>
+        <string name="error_navigation_setup_failed_critical">Error: Navigation setup failed. Cannot continue.</string>
+
+        <string name="auth_dialog_title_secure_action">Authentication Required</string>
+        <string name="auth_dialog_description_secure_action">Please confirm your screen lock to continue with this secure action.</string>
+        <string name="error_launching_auth_intent">Could not start authentication process. Please try again.</string>
+        <string name="error_auth_intent_failed_os_issue">Could not create authentication request. Ensure your device screen lock is properly set up.</string>
+        <string name="error_device_not_secure_for_auth">Your device is not secured with a PIN, pattern, or password. This action cannot be performed without device security.</string>
+        <string name="toast_auth_success_try_again_start">Authentication successful. Please try starting the action again.</string>
+        <string name="toast_auth_failed_action_cancelled">Authentication failed or was cancelled. Action cannot proceed.</string>
+
+        <string name="toast_no_patient_details_yet">Patient details not available yet.</string>
+        <!-- title_patient_details, button_ok often generic -->
+        <!-- <string name="title_patient_details">Patient Details</string> -->
+        <!-- <string name="button_ok">OK</string> -->
+
+        <string name="toast_no_session_notes">No session notes available for this card.</string>
+        <!-- title_session_notes often generic -->
+        <!-- <string name="title_session_notes">Session Notes</string> -->
+
+        <string name="error_missing_data_for_upload_check_all_fields">Cannot submit. Essential session data is missing. Please ensure all information is complete.</string>
+        <string name="error_summary_cannot_be_empty_for_submit">Summary cannot be empty. Please add a summary before submitting the session.</string>
+        <string name="toast_operation_in_progress_wait">Operation in progress. Please wait…</string>
+
+        <!-- dialog_title_success often generic -->
+        <!-- <string name="dialog_title_success">Success</string> -->
+        <string name="dialog_message_session_submitted_successfully">Session submitted successfully!</string>
+        <string name="dialog_title_delete_session_confirmation">Delete Session?</string>
+        <string name="dialog_message_are_you_sure_delete_session">Are you sure you want to delete this session and all its data? This action cannot be undone.</string>
+        <string name="error_check_connection_and_retry">Please check your internet connection and try again.</string>
+        <string name="dialog_title_discard_session_confirmation">Discard Session?</string>
+
+        <string name="toast_session_discarded">Session discarded.</string>
+        <string name="toast_session_submitted">Session submitted.</string>
+
+        <!-- RecordingRepository -->
+        <string name="error_encrypted_audio_file_invalid">Encrypted audio file not found or is invalid.</string>
+        <string name="error_session_encryption_key_missing">Session encryption key is missing. Cannot proceed.</string>
+        <string name="error_user_session_token_missing_login_again">User session token is missing. Please log in again.</string>
+        <string name="error_key_auth_required_keystore_op">Key authentication required: User not authenticated for Keystore key operation.</string>
+        <string name="error_key_auth_aead_corrupt">Key authentication error or session key corrupt: AEADBadTagException.</string>
+        <string name="error_preparing_upload">Error preparing upload: %1$s</string> <!-- For parameterized error -->
+        <string name="error_upload_failed_generic">Upload failed: %1$s</string> <!-- For parameterized error -->
+
+        <!-- ReviewSubmitFragment (from previous context, if needed) -->
+        <string name="error_finding_note">Error finding note to edit.</string>
 
 
 </resources>

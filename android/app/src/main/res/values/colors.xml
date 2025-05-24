@@ -90,6 +90,7 @@
     <color name="sentiment_negative">#F44336</color>
     <color name="sentiment_mixed">#FFC107</color>
     <color name="therapist_indicator_color">#2196F3</color>
+    <color name="grey">#737373</color>
 
 
 

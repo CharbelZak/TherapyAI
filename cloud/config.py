@@ -65,7 +65,13 @@ CELERY_TASK_TRACK_STARTED = True
 
 # Firebase Cloud Messaging (FCM)
 FIREBASE_PROJECT_ID = os.getenv("FIREBASE_PROJECT_ID")
-GOOGLE_APPLICATION_CREDENTIALS = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
+
+# Firebase service account file path - try environment variable first, then fallback to standard locations
+GOOGLE_APPLICATION_CREDENTIALS = (
+    os.getenv("GOOGLE_APPLICATION_CREDENTIALS") or 
+    "/app/firebase_service_account.json" or 
+    "/app/secrets/firebase_service_account.json"
+)
 
 # Feature Flags (Example for password reset)
 FEATURE_ENABLE_PASSWORD_RESET = "False"
