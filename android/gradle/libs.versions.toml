@@ -27,6 +27,7 @@ annotations = "15.0"
 firebaseMessaging = "24.1.0"
 swiperefreshlayout = "1.1.0"
 googleServicesPlugin = "4.4.1"
+lifecycleProcess = "2.9.0"
 
 [libraries]
 audiovisualization = { module = "com.cleveroad:audiovisualization", version.ref = "audiovisualization" }
@@ -58,6 +59,7 @@ biometric = { group = "androidx.biometric", name = "biometric", version.ref = "b
 annotations = { group = "org.jetbrains", name = "annotations", version.ref = "annotations" }
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging", version.ref = "firebaseMessaging" }
 swiperefreshlayout = { group = "androidx.swiperefreshlayout", name = "swiperefreshlayout", version.ref = "swiperefreshlayout" }
+lifecycle-process = { group = "androidx.lifecycle", name = "lifecycle-process", version.ref = "lifecycleProcess" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

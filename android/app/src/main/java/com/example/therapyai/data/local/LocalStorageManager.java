@@ -161,4 +161,20 @@ public class LocalStorageManager {
     public static Uri getDefaultNotificationSoundUri() {
         return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
     }
+
+    public Boolean getBoolean(String key, boolean defaultValue) {
+        return prefs.getBoolean(key, defaultValue);
+    }
+
+    public int getInt(String key, int defaultValue) {
+        return prefs.getInt(key, defaultValue);
+    }
+
+    public void setInt(String key, int value) {
+        prefs.edit().putInt(key, value).apply();
+    }
+
+    public void setBoolean(String key, boolean value) {
+        prefs.edit().putBoolean(key, value).apply();
+    }
 }

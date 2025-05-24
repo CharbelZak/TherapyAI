@@ -52,9 +52,7 @@ public class NotificationService extends FirebaseMessagingService {
             title = remoteMessage.getData().get("title");
             body = remoteMessage.getData().get("body");
             dataId = remoteMessage.getData().get("dataId");
-            notificationType = remoteMessage.getData().get("notification_type");
-
-        } else if (remoteMessage.getNotification() != null) { // Fallback to notification payload
+            notificationType = remoteMessage.getData().get("notification_type");        } else if (remoteMessage.getNotification() != null) { // Fallback to notification payload
             Log.d(TAG, "Message Notification Payload: " + remoteMessage.getNotification().getBody());
             title = remoteMessage.getNotification().getTitle();
             body = remoteMessage.getNotification().getBody();
@@ -63,6 +61,13 @@ public class NotificationService extends FirebaseMessagingService {
         // Use default title/body if none provided
         if (title == null) title = getString(R.string.app_name);
         if (body == null) body = "You have a new notification.";
+        
+        // Set specific message for SESSION_READY notifications
+        if ("SESSION_READY".equals(notificationType)) {
+            if (body == null || body.equals("You have a new notification.")) {
+                body = "Session ready for processing";
+            }
+        }
 
 
 
@@ -81,8 +86,7 @@ public class NotificationService extends FirebaseMessagingService {
             else{
                 intent = new Intent(this, InboxActivity.class);
                 intent.putExtra("notification_source", notificationType);
-            }
-            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            }            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             pendingIntent = PendingIntent.getActivity(this, requestCode, intent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         } else {
@@ -95,7 +99,16 @@ public class NotificationService extends FirebaseMessagingService {
 
         // Call the specific helper method with the created PendingIntent
         NotificationHelper notificationHelper = new NotificationHelper(this);
-        notificationHelper.showNotificationWithPendingIntent(title, body, pendingIntent);
+        notificationHelper.showNotificationWithPendingIntent(title, body, pendingIntent, notificationType, dataId);
+        
+        // Update badge count for SESSION_READY notifications
+        if ("SESSION_READY".equals(notificationType)) {
+            try {
+                com.example.therapyai.data.repository.ProcessedDataRepository.getInstance().refreshPendingData();
+            } catch (Exception e) {
+                Log.w(TAG, "Failed to refresh pending data after notification: " + e.getMessage());
+            }
+        }
     }
 
     @Override

@@ -19,6 +19,7 @@ import com.example.therapyai.data.repository.ProcessedDataRepository;
 import com.example.therapyai.data.repository.RecordingRepository;
 import com.example.therapyai.data.repository.SearchRepository;
 import com.example.therapyai.util.HIPAAKeyManager;
+import com.example.therapyai.util.InAppNotificationManager;
 import com.google.firebase.FirebaseApp;
 
 import java.util.HashSet;
@@ -60,15 +61,15 @@ public class TherapyAIApp extends Application {
         } catch (Exception e) {
             Log.e(TAG, "CRITICAL ERROR initializing Firebase", e);
         }
-        Log.i(TAG, "Firebase Initialization Attempt Complete. Success = " + firebaseInitialized);
-
+        Log.i(TAG, "Firebase Initialization Attempt Complete. Success = " + firebaseInitialized);        
         SessionManager.init(this);
         EphemeralPrefs.init(this);
-        LocalStorageManager.init(this);
-
-        LocalStorageManager.getInstance().applyThemeFromPreferences();
+        LocalStorageManager.init(this);        LocalStorageManager.getInstance().applyThemeFromPreferences();
 
         initRepositories(false); // TODO: change to false when adding api source
+
+        // Initialize InAppNotificationManager (after repositories are initialized)
+        InAppNotificationManager.getInstance(this);
 
         db = AppDatabase.getDatabase(this);
 

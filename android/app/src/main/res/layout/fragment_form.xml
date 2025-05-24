@@ -97,9 +97,9 @@
                     android:textColor="@android:color/holo_green_dark"
                     android:visibility="gone"
                     android:gravity="center"
-                    android:layout_marginBottom="16dp"/>
-
-                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_marginBottom="16dp"/>                
+                    <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/tilPasscode"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
@@ -120,7 +120,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text=""
-                    android:textColor="@android:color/holo_red_dark"
+                    android:textColor="@color/m3_error_light"
                     android:visibility="gone"
                     android:gravity="center"
                     android:layout_marginBottom="16dp"/>
@@ -133,9 +133,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:visibility="gone">
-
+                android:visibility="gone">                
                 <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/tilFirstName"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
@@ -147,9 +147,9 @@
                         android:layout_height="wrap_content"
                         android:hint="First Name"
                         android:inputType="textPersonName"/>
-                </com.google.android.material.textfield.TextInputLayout>
-
+                </com.google.android.material.textfield.TextInputLayout>                
                 <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/tilLastName"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
@@ -161,9 +161,9 @@
                         android:layout_height="wrap_content"
                         android:hint="Last Name"
                         android:inputType="textPersonName"/>
-                </com.google.android.material.textfield.TextInputLayout>
-
+                </com.google.android.material.textfield.TextInputLayout>                
                 <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/tilEmail"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
@@ -175,9 +175,9 @@
                         android:layout_height="wrap_content"
                         android:hint="Email Address"
                         android:inputType="textEmailAddress"/>
-                </com.google.android.material.textfield.TextInputLayout>
-
+                </com.google.android.material.textfield.TextInputLayout>                
                 <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/tilDateOfBirth"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
@@ -190,9 +190,9 @@
                         android:hint="Date of Birth"
                         android:inputType="date"
                         />
-                </com.google.android.material.textfield.TextInputLayout>
-
+                </com.google.android.material.textfield.TextInputLayout>                
                 <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/tilPatientId"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"

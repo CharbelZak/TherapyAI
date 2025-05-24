@@ -37,6 +37,7 @@ import com.example.therapyai.ui.viewmodels.SessionViewModel;
 import com.example.therapyai.util.AESUtil;
 import com.example.therapyai.util.DateInputMask;
 import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
 
 import java.util.Arrays;
 import java.util.Calendar;
@@ -45,16 +46,17 @@ import java.util.Objects;
 
 public class FormFragment extends Fragment {
 
-    private static final String TAG = "FormFragment";
-
+    private static final String TAG = "FormFragment";    
     private RadioGroup radioGroup;
     private RadioButton radioQrCode, radioManual;
     private LinearLayout layoutQrCode, layoutManual;
     private TextInputEditText etPasscode;
+    private TextInputLayout tilPasscode;
     private Button btnScanQr;
     private TextView tvQrStatus;
     private TextView tvPassCodeStatus;
     private TextInputEditText etFirstName, etLastName,etEmail, etPatientId, etDateOfBirth;
+    private TextInputLayout tilFirstName, tilLastName, tilEmail, tilPatientId, tilDateOfBirth;
     private CheckBox checkboxAccept;
     private Button btnStartSession;
     private TextView formTitleTextView;
@@ -140,17 +142,22 @@ public class FormFragment extends Fragment {
 
         layoutQrCode = view.findViewById(R.id.layoutQrCode);
         layoutManual = view.findViewById(R.id.layoutManual);
-
         etPasscode = view.findViewById(R.id.etPasscode);
+        tilPasscode = view.findViewById(R.id.tilPasscode);
         btnScanQr = view.findViewById(R.id.btnScanQr);
         tvQrStatus = view.findViewById(R.id.tvQrStatus);
         tvPassCodeStatus = view.findViewById(R.id.tvPassCodeStatus);
 
         etFirstName = view.findViewById(R.id.etFirstName);
+        tilFirstName = view.findViewById(R.id.tilFirstName);
         etLastName = view.findViewById(R.id.etLastName);
+        tilLastName = view.findViewById(R.id.tilLastName);
         etEmail = view.findViewById(R.id.etEmail);
+        tilEmail = view.findViewById(R.id.tilEmail);
         etDateOfBirth = view.findViewById(R.id.etDateOfBirth);
+        tilDateOfBirth = view.findViewById(R.id.tilDateOfBirth);
         etPatientId = view.findViewById(R.id.etPatientId);
+        tilPatientId = view.findViewById(R.id.tilPatientId);
         checkboxAccept = view.findViewById(R.id.checkboxAccept);
 
         btnStartSession = view.findViewById(R.id.btnStartSession);
@@ -177,56 +184,60 @@ public class FormFragment extends Fragment {
         TextWatcher formWatcher = new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             public void onTextChanged(CharSequence s, int start, int before, int count) {}
-            public void afterTextChanged(Editable s) { 
+            public void afterTextChanged(Editable s) {
                 // Clear errors when user types
-                if (etFirstName.hasFocus()) etFirstName.setError(null);
-                if (etLastName.hasFocus()) etLastName.setError(null);
-                if (etEmail.hasFocus()) etEmail.setError(null);
-                if (etDateOfBirth.hasFocus()) etDateOfBirth.setError(null);
-                if (etPatientId.hasFocus()) etPatientId.setError(null);
-                if (etPasscode.hasFocus()) etPasscode.setError(null);
+                if (etFirstName.hasFocus()) clearFieldError(tilFirstName);
+                if (etLastName.hasFocus()) clearFieldError(tilLastName);
+                if (etEmail.hasFocus()) clearFieldError(tilEmail);
+                if (etDateOfBirth.hasFocus()) clearFieldError(tilDateOfBirth);
+                if (etPatientId.hasFocus()) clearFieldError(tilPatientId);
+                if (etPasscode.hasFocus()) clearFieldError(tilPasscode);
                 
                 updateStartSessionButtonState(); 
             }
-        };
-
-        etPasscode.addTextChangedListener(formWatcher);
+        };        etPasscode.addTextChangedListener(formWatcher);
         etPasscode.setOnFocusChangeListener((v, hasFocus) -> {
-            // Only clear errors when focus is gained, don't validate when focus is lost
             if (hasFocus) {
-                etPasscode.setError(null);
+                clearFieldError(tilPasscode);
+            } else {
+                // Validate when focus is lost
+                validatePasscodeField();
             }
         });
-        
-        etFirstName.addTextChangedListener(formWatcher);
-        etFirstName.setOnFocusChangeListener((v, hasFocus) -> {
-            // Only clear errors when focus is gained, don't validate when focus is lost
+          etFirstName.addTextChangedListener(formWatcher);
+          etFirstName.setOnFocusChangeListener((v, hasFocus) -> {
             if (hasFocus) {
-                etFirstName.setError(null);
+                clearFieldError(tilFirstName);
+            } else {
+                // Validate when focus is lost
+                validateFirstNameField();
             }
         });
-        
-        etLastName.addTextChangedListener(formWatcher);
-        etLastName.setOnFocusChangeListener((v, hasFocus) -> {
-            // Only clear errors when focus is gained, don't validate when focus is lost
+          etLastName.addTextChangedListener(formWatcher);
+          etLastName.setOnFocusChangeListener((v, hasFocus) -> {
             if (hasFocus) {
-                etLastName.setError(null);
+                clearFieldError(tilLastName);
+            } else {
+                // Validate when focus is lost
+                validateLastNameField();
             }
         });
-        
-        etEmail.addTextChangedListener(formWatcher);
-        etEmail.setOnFocusChangeListener((v, hasFocus) -> {
-            // Only clear errors when focus is gained, don't validate when focus is lost
+          etEmail.addTextChangedListener(formWatcher);
+          etEmail.setOnFocusChangeListener((v, hasFocus) -> {
             if (hasFocus) {
-                etEmail.setError(null);
+                clearFieldError(tilEmail);
+            } else {
+                // Validate when focus is lost
+                validateEmailField();
             }
         });
-        
-        etPatientId.addTextChangedListener(formWatcher);
-        etPatientId.setOnFocusChangeListener((v, hasFocus) -> {
-            // Only clear errors when focus is gained, don't validate when focus is lost
+          etPatientId.addTextChangedListener(formWatcher);
+          etPatientId.setOnFocusChangeListener((v, hasFocus) -> {
             if (hasFocus) {
-                etPatientId.setError(null);
+                clearFieldError(tilPatientId);
+            } else {
+                // Validate when focus is lost
+                validatePatientIdField();
             }
         });
 
@@ -238,7 +249,10 @@ public class FormFragment extends Fragment {
                     etDateOfBirth.setText("DD/MM/YYYY");
                     etDateOfBirth.setSelection(0);
                 }
-                etDateOfBirth.setError(null);
+                clearFieldError(tilDateOfBirth);
+            } else {
+                // Validate when focus is lost
+                validateDateOfBirthField();
             }
         });
         
@@ -431,14 +445,13 @@ public class FormFragment extends Fragment {
     private boolean validatePasscode() {
         String passcode = etPasscode.getText() == null ? "" : etPasscode.getText().toString().trim();
         return passcode.length() == 6 && TextUtils.isDigitsOnly(passcode);
-    }
-    
+    }    
     private boolean validateNames() {
         String firstName = etFirstName.getText() == null ? "" : etFirstName.getText().toString().trim();
         String lastName = etLastName.getText() == null ? "" : etLastName.getText().toString().trim();
         
-        boolean firstNameValid = !firstName.isEmpty();
-        boolean lastNameValid = !lastName.isEmpty();
+        boolean firstNameValid = !firstName.isEmpty() && firstName.length() >= 2 && firstName.matches("[a-zA-Z\\s]+");
+        boolean lastNameValid = !lastName.isEmpty() && lastName.length() >= 2 && lastName.matches("[a-zA-Z\\s]+");
         
         return firstNameValid && lastNameValid;
     }
@@ -446,8 +459,7 @@ public class FormFragment extends Fragment {
     private boolean validateEmail() {
         String email = etEmail.getText() == null ? "" : etEmail.getText().toString().trim();
         return !email.isEmpty() && Patterns.EMAIL_ADDRESS.matcher(email).matches();
-    }
-      private boolean validateDateOfBirth() {
+    }      private boolean validateDateOfBirth() {
         String dob = etDateOfBirth.getText() == null ? "" : etDateOfBirth.getText().toString().trim();
         
         // Check if empty or placeholder
@@ -456,8 +468,7 @@ public class FormFragment extends Fragment {
         }
         
         // Check if it matches the required format
-        boolean formatValid = dob.matches("\\d{2}/\\d{2}/\\d{4}");
-        if (!formatValid) {
+        if (!dob.matches("\\d{2}/\\d{2}/\\d{4}")) {
             return false;
         }
         
@@ -492,124 +503,171 @@ public class FormFragment extends Fragment {
         } catch (Exception e) {
             return false;
         }
-    }
-    
+    }    
     private boolean validatePatientId() {
         String patientId = etPatientId.getText() == null ? "" : etPatientId.getText().toString().trim();
         return patientId.length() == 9 && TextUtils.isDigitsOnly(patientId);
-    }    private void resetQrFields() {
+    }private void resetQrFields() {
         etPasscode.setText("");
-        etPasscode.setError(null);
+        clearFieldError(tilPasscode);
         isQrScanned = false;
         encryptedQrData = null;
         tvQrStatus.setVisibility(View.GONE);
         tvPassCodeStatus.setVisibility(View.GONE);
     }
-    
-    private void resetManualFields() {
+      private void resetManualFields() {
         etFirstName.setText("");
-        etFirstName.setError(null);
+        clearFieldError(tilFirstName);
         etLastName.setText("");
-        etLastName.setError(null);
+        clearFieldError(tilLastName);
         etEmail.setText("");
-        etEmail.setError(null);
+        clearFieldError(tilEmail);
         etDateOfBirth.setText("");
-        etDateOfBirth.setError(null);
+        clearFieldError(tilDateOfBirth);
         etPatientId.setText("");
-        etPatientId.setError(null);
+        clearFieldError(tilPatientId);
         checkboxAccept.setChecked(false);
-    }
-
-    private void showValidationErrors() {
-        StringBuilder errorMessage = new StringBuilder("Please fix the following issues:\n");
-        boolean hasErrors = false;
-        
+    }    private void showValidationErrors() {
+        // Validate all fields and show specific error messages
         if (radioQrCode.isChecked()) {
             if (!isQrScanned) {
-                errorMessage.append("• QR code needs to be scanned\n");
-                hasErrors = true;
+                Toast.makeText(requireContext(), "Please scan QR code first", Toast.LENGTH_SHORT).show();
+                return;
             }
-            
-            String passcode = etPasscode.getText() == null ? "" : etPasscode.getText().toString().trim();
-            if (passcode.isEmpty()) {
-                errorMessage.append("• PIN is required\n");
-                etPasscode.setError("PIN is required");
-                hasErrors = true;
-            } else if (passcode.length() != 6 || !TextUtils.isDigitsOnly(passcode)) {
-                errorMessage.append("• PIN must be 6 digits\n");
-                etPasscode.setError("PIN must be 6 digits");
-                hasErrors = true;
-            }
+            validatePasscodeField();
         } else if (radioManual.isChecked()) {
-            // Check names
-            String firstName = etFirstName.getText() == null ? "" : etFirstName.getText().toString().trim();
-            String lastName = etLastName.getText() == null ? "" : etLastName.getText().toString().trim();
-            
-            if (firstName.isEmpty()) {
-                errorMessage.append("• First name is required\n");
-                etFirstName.setError("First name is required");
-                hasErrors = true;
-            }
-            
-            if (lastName.isEmpty()) {
-                errorMessage.append("• Last name is required\n");
-                etLastName.setError("Last name is required");
-                hasErrors = true;
-            }
-            
-            // Check email
-            String email = etEmail.getText() == null ? "" : etEmail.getText().toString().trim();
-            if (email.isEmpty()) {
-                errorMessage.append("• Email is required\n");
-                etEmail.setError("Email is required");
-                hasErrors = true;
-            } else if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
-                errorMessage.append("• Email format is invalid\n");
-                etEmail.setError("Please enter a valid email address");
-                hasErrors = true;
-            }
-            
-            // Check DOB
-            String dob = etDateOfBirth.getText() == null ? "" : etDateOfBirth.getText().toString().trim();
-            if (dob.isEmpty() || dob.equals("DD/MM/YYYY")) {
-                errorMessage.append("• Date of birth is required\n");
-                etDateOfBirth.setError("Date of birth is required");
-                hasErrors = true;
-            } else if (!validateDateOfBirth()) {
-                errorMessage.append("• Date of birth is invalid (cannot be in the future)\n");
-                hasErrors = true;
-            }
-            
-            // Check patient ID
-            String patientId = etPatientId.getText() == null ? "" : etPatientId.getText().toString().trim();
-            if (patientId.isEmpty()) {
-                errorMessage.append("• Patient ID is required\n");
-                etPatientId.setError("Patient ID is required");
-                hasErrors = true;
-            } else if (patientId.length() != 9 || !TextUtils.isDigitsOnly(patientId)) {
-                errorMessage.append("• Patient ID must be 9 digits\n");
-                etPatientId.setError("Patient ID must be 9 digits");
-                hasErrors = true;
-            }
-            
-            // Check terms accepted
-            if (!checkboxAccept.isChecked()) {
-                errorMessage.append("• You must accept the terms and conditions\n");
-                hasErrors = true;
-            }
+            validateFirstNameField();
+            validateLastNameField();
+            validateEmailField();
+            validateDateOfBirthField();
+            validatePatientIdField();
+        }
+          if (!checkboxAccept.isChecked()) {
+            Toast.makeText(requireContext(), "Please accept the terms and conditions", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    // Helper method to safely clear field errors
+    private void clearFieldError(TextInputLayout textInputLayout) {
+        if (textInputLayout != null) {
+            textInputLayout.setError(null);
+        }
+    }
+
+    // Helper method to safely set field errors
+    private void setFieldError(TextInputLayout textInputLayout, String errorMessage) {
+        if (textInputLayout != null) {
+            textInputLayout.setError(errorMessage);
+        }
+    }    /**
+     * Individual field validation methods for real-time validation
+     */    private void validatePasscodeField() {
+        String passcode = etPasscode.getText() == null ? "" : etPasscode.getText().toString().trim();
+        
+        if (passcode.isEmpty()) {
+            setFieldError(tilPasscode, "PIN is required");
+        } else if (passcode.length() != 6) {
+            setFieldError(tilPasscode, "PIN must be exactly 6 digits");
+        } else if (!TextUtils.isDigitsOnly(passcode)) {
+            setFieldError(tilPasscode, "PIN must contain only numbers");
         } else {
-            errorMessage.append("• Please select an input method (QR or Manual)\n");
-            hasErrors = true;
+            clearFieldError(tilPasscode);
+        }
+    }
+      private void validateFirstNameField() {
+        String firstName = etFirstName.getText() == null ? "" : etFirstName.getText().toString().trim();
+        
+        if (firstName.isEmpty()) {
+            setFieldError(tilFirstName, "First name is required");
+        } else if (firstName.length() < 2) {
+            setFieldError(tilFirstName, "First name must be at least 2 characters");
+        } else if (!firstName.matches("[a-zA-Z\\s]+")) {
+            setFieldError(tilFirstName, "First name can only contain letters and spaces");
+        } else {
+            clearFieldError(tilFirstName);
+        }
+    }
+      private void validateLastNameField() {
+        String lastName = etLastName.getText() == null ? "" : etLastName.getText().toString().trim();
+        
+        if (lastName.isEmpty()) {
+            setFieldError(tilLastName, "Last name is required");
+        } else if (lastName.length() < 2) {
+            setFieldError(tilLastName, "Last name must be at least 2 characters");
+        } else if (!lastName.matches("[a-zA-Z\\s]+")) {
+            setFieldError(tilLastName, "Last name can only contain letters and spaces");
+        } else {
+            clearFieldError(tilLastName);
+        }
+    }
+      private void validateEmailField() {
+        String email = etEmail.getText() == null ? "" : etEmail.getText().toString().trim();
+        
+        if (email.isEmpty()) {
+            setFieldError(tilEmail, "Email is required");
+        } else if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+            setFieldError(tilEmail, "Please enter a valid email address");
+        } else {
+            clearFieldError(tilEmail);
+        }
+    }
+      private void validatePatientIdField() {
+        String patientId = etPatientId.getText() == null ? "" : etPatientId.getText().toString().trim();
+        
+        if (patientId.isEmpty()) {
+            setFieldError(tilPatientId, "Patient ID is required");
+        } else if (patientId.length() != 9) {
+            setFieldError(tilPatientId, "Patient ID must be exactly 9 digits");
+        } else if (!TextUtils.isDigitsOnly(patientId)) {
+            setFieldError(tilPatientId, "Patient ID must contain only numbers");
+        } else {
+            clearFieldError(tilPatientId);
+        }
+    }private void validateDateOfBirthField() {
+        String dob = etDateOfBirth.getText() == null ? "" : etDateOfBirth.getText().toString().trim();
+        
+        if (dob.isEmpty() || dob.equals("DD/MM/YYYY")) {
+            setFieldError(tilDateOfBirth, "Date of birth is required");
+            return;
         }
         
-        if (hasErrors) {
-            new AlertDialog.Builder(requireContext())
-                    .setTitle("Form Validation Failed")
-                    .setMessage(errorMessage.toString())
-                    .setPositiveButton("OK", (dialog, which) -> dialog.dismiss())
-                    .show();
-        } else {
-            Toast.makeText(requireContext(), "Please complete all required fields correctly", Toast.LENGTH_SHORT).show();
+        // Check format first
+        if (!dob.matches("\\d{2}/\\d{2}/\\d{4}")) {
+            setFieldError(tilDateOfBirth, "Please use DD/MM/YYYY format");
+            return;
+        }
+        
+        try {
+            String[] parts = dob.split("/");
+            int day = Integer.parseInt(parts[0]);
+            int month = Integer.parseInt(parts[1]);
+            int year = Integer.parseInt(parts[2]);
+            
+            // Check year range
+            if (year < 1900) {
+                setFieldError(tilDateOfBirth, "Year must be 1900 or later");
+                return;
+            }
+            
+            // Check if date is in the future
+            Calendar inputDate = Calendar.getInstance();
+            inputDate.set(year, month - 1, day);
+            Calendar today = Calendar.getInstance();
+            
+            if (inputDate.after(today)) {
+                setFieldError(tilDateOfBirth, "Date cannot be in the future");
+                return;
+            }
+            
+            // Check if date is valid (e.g., no February 30)
+            if (!isDateValid(year, month, day)) {
+                setFieldError(tilDateOfBirth, "Invalid date (e.g., February 30th doesn't exist)");
+                return;
+            }
+            
+            clearFieldError(tilDateOfBirth);
+        } catch (Exception e) {
+            setFieldError(tilDateOfBirth, "Invalid date format");
         }
     }
 

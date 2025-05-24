@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <attr name="colorPrimaryBackground" format="reference|color" />
+    <attr name="colorPrimary" format="reference|color" />
+    <attr name="colorError" format="reference|color" />
     <attr name="colorButton" format="reference|color" />
+
     <attr name="colorOnPrimaryBackground" format="reference|color" />
     <attr name="colorSecondaryBackground" format="reference|color"/>
 

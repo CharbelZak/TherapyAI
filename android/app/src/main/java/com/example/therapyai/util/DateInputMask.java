@@ -45,29 +45,10 @@ public class DateInputMask implements TextWatcher {
             // Enforce a max of 8 digits (DDMMYYYY)
             if (cleanLength < 8) {
                 // If user hasn't typed all 8 digits yet, pad with placeholder
-                clean = clean + ddmmyyyy.substring(cleanLength);
-            } else {
-                // If user typed full 8 digits, parse them
-                int day  = Integer.parseInt(clean.substring(0, 2));
-                int mon  = Integer.parseInt(clean.substring(2, 4));
-                int year = Integer.parseInt(clean.substring(4, 8));
-
-                // Basic checks for month
-                if (mon > 12) mon = 12;
-                cal.set(Calendar.MONTH, mon - 1);
-                cal.set(Calendar.YEAR, year);
-
-                // Max possible days for the given month/year
-                int maxDay = cal.getActualMaximum(Calendar.DATE);
-                if (day > maxDay) day = maxDay;
-                cal.set(Calendar.DAY_OF_MONTH, day);
-
-                // Reformat into a valid DDMMYYYY string
-                day  = cal.get(Calendar.DAY_OF_MONTH);
-                mon  = cal.get(Calendar.MONTH) + 1;
-                year = cal.get(Calendar.YEAR);
-
-                clean = String.format("%02d%02d%04d", day, mon, year);
+                clean = clean + ddmmyyyy.substring(cleanLength);              } else {
+                // If user typed full 8 digits, just format without any corrections
+                // Let validation handle all date checks
+                clean = clean.substring(0, 8);
             }
 
             // Insert slashes to create DD/MM/YYYY
