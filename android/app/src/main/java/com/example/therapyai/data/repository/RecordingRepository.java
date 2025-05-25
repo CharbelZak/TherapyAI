@@ -82,7 +82,10 @@ public class RecordingRepository {
                                        String therapistInfo,
                                        List<NoteCard> noteCards,
                                        RecordingSubmissionCallback callback,
-                                       UploadProgressCallback progressCallback) {        File encryptedAudioFile = new File(encryptedAudioFilePath);
+                                       UploadProgressCallback progressCallback) {
+
+        
+        File encryptedAudioFile = new File(encryptedAudioFilePath);
         SecretKey plaintextSessionDEK = null; // To hold the plaintext DEK for this operation
         byte[] plaintextDekBytes = null;      // Intermediate byte array for DEK
 

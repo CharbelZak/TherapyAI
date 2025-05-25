@@ -131,7 +131,7 @@ public class AudioFormatUtil {
     }
     
     /**
-     * ENHANCED VERSION: Wraps a PCM audio input stream with WAV format headers using streaming approach.
+     * Wraps a PCM audio input stream with WAV format headers using streaming approach.
      * Minimizes memory exposure of decrypted audio data for HIPAA compliance.
      * 
      * @param pcmInputStream Input stream containing raw PCM audio data (decrypted)
@@ -206,7 +206,9 @@ public class AudioFormatUtil {
      */
     public interface ProgressCallback {
         void onProgress(int progressPercent, String message);
-    }    /**
+    }
+
+    /**
      * Validates that the audio configuration meets HIPAA compliance requirements
      * @return true if configuration is valid for secure WAV conversion
      */
