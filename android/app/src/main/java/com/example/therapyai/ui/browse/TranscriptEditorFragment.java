@@ -15,6 +15,7 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.recyclerview.widget.DividerItemDecoration;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -81,8 +82,15 @@ public class TranscriptEditorFragment extends Fragment {
 
     private void setupRecyclerView() {
         transcriptAdapter = new TranscriptAdapter(new ArrayList<>(), requireContext(), this::onTranscriptDataChanged);
-        transcriptRecyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
+        LinearLayoutManager layoutManager = new LinearLayoutManager(requireContext());
+        transcriptRecyclerView.setLayoutManager(layoutManager);
         transcriptRecyclerView.setAdapter(transcriptAdapter);
+
+        DividerItemDecoration dividerItemDecoration = new DividerItemDecoration(
+                transcriptRecyclerView.getContext(),
+                layoutManager.getOrientation()
+        );
+        transcriptRecyclerView.addItemDecoration(dividerItemDecoration);
     }
 
     private void setupObservers() {
