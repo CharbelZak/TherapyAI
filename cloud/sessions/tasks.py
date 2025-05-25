@@ -8,6 +8,8 @@ import uuid
 import logging
 from io import BytesIO
 import threading
+import subprocess
+import struct
 
 from celery import shared_task
 from celery_app import celery
@@ -170,6 +172,7 @@ def process_audio_stt_task(self, processing_id: str):
         file_ext = os.path.splitext(original_filename)[1].lower().replace(".", "") or "m4a" # Default to m4a if no ext
 
         # Create temp files correctly within a 'with' block for automatic cleanup on exit/error
+        
         with tempfile.NamedTemporaryFile(suffix=f".{file_ext}", delete=False) as tmp_raw_file_obj, \
              tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp_wav_file_obj:
             downloaded_raw_audio_path = tmp_raw_file_obj.name
@@ -179,8 +182,14 @@ def process_audio_stt_task(self, processing_id: str):
             with open(downloaded_raw_audio_path, 'wb') as f_raw:
                 f_raw.write(raw_audio_blob_bytes)
             
+            # # Validate file integrity before processing
+            # if not _validate_audio_file_integrity(downloaded_raw_audio_path, file_ext, self.request.id):
+            #     raise ValueError(f"Audio file validation failed for {processing_id}. File appears to be corrupted or incomplete.")
+            
             logger.info(f"[STT TASK {self.request.id}] Attempting to convert '{downloaded_raw_audio_path}' (ext: {file_ext}) to WAV '{converted_wav_path}'.")
-            audio_segment = AudioSegment.from_file(downloaded_raw_audio_path) # pydub infers format
+            
+            # Try multiple conversion strategies for better compatibility
+            audio_segment = _convert_audio_with_fallback(downloaded_raw_audio_path, file_ext, self.request.id)
             
             target_channels = int(config.SPEECH_AUDIO_CHANNEL_COUNT)
             audio_segment = audio_segment.set_frame_rate(16000).set_sample_width(2)
@@ -191,6 +200,8 @@ def process_audio_stt_task(self, processing_id: str):
             logger.info(f"[STT TASK {self.request.id}] Audio converted to WAV: {converted_wav_path}, Channels: {target_channels}, Duration: {len(audio_segment)/1000.0}s")
         except Exception as conversion_err:
             logger.error(f"[STT TASK {self.request.id}] Error converting audio to WAV: {conversion_err}", exc_info=True)
+            # Mark task as failed with specific error details for better client feedback
+            _mark_processing_failed(processing_id, f"Audio conversion failed: {str(conversion_err)}", self.request.id)
             raise # Re-raise to fail the task and trigger retry/error handling
 
         # 3. Perform Speech-to-Text
@@ -596,3 +607,263 @@ def structure_dialogue_turns_with_initial_sentiment(flat_transcript_segments, in
             dialogue_turns.append(turn_entry)
             
     return dialogue_turns
+
+# def _validate_audio_file_integrity(file_path: str, file_ext: str, task_id: str) -> bool:
+#     """
+#     Validate audio file integrity before processing.
+    
+#     Args:
+#         file_path: Path to the audio file
+#         file_ext: File extension (m4a, mp3, wav, etc.)
+#         task_id: Task ID for logging
+        
+#     Returns:
+#         True if file appears valid, False otherwise
+#     """
+#     try:
+#         file_size = os.path.getsize(file_path)
+#         if file_size < 100:  # File too small to be valid audio
+#             logger.error(f"[STT TASK {task_id}] Audio file too small: {file_size} bytes")
+#             return False
+            
+#         # For M4A/MP4 files, check for essential atoms
+#         if file_ext in ['m4a', 'mp4', 'mov']:
+#             return _validate_mp4_file_structure(file_path, task_id)
+        
+#         # For other formats, try basic ffprobe validation
+#         return _validate_with_ffprobe(file_path, task_id)
+        
+#     except Exception as e:
+#         logger.error(f"[STT TASK {task_id}] File validation error: {e}")
+#         return False
+
+def _validate_mp4_file_structure(file_path: str, task_id: str) -> bool:
+    """
+    Validate MP4/M4A file structure by checking for required atoms.
+    
+    Args:
+        file_path: Path to the MP4/M4A file
+        task_id: Task ID for logging
+        
+    Returns:
+        True if file has required structure, False otherwise
+    """
+    try:
+        with open(file_path, 'rb') as f:
+            # Read first 64 bytes to look for file type box (ftyp)
+            header = f.read(64)
+            if b'ftyp' not in header:
+                logger.error(f"[STT TASK {task_id}] No ftyp atom found in MP4/M4A file")
+                return False
+            
+            # Look for moov atom in the file
+            f.seek(0)
+            file_data = f.read(8192)  # Read first 8KB to look for moov
+            if b'moov' not in file_data:
+                # Try reading more of the file
+                f.seek(0)
+                chunk_size = 65536  # 64KB chunks
+                found_moov = False
+                while True:
+                    chunk = f.read(chunk_size)
+                    if not chunk:
+                        break
+                    if b'moov' in chunk:
+                        found_moov = True
+                        break
+                
+                if not found_moov:
+                    logger.error(f"[STT TASK {task_id}] No moov atom found in MP4/M4A file - file appears incomplete")
+                    return False
+            
+            logger.info(f"[STT TASK {task_id}] MP4/M4A file structure validation passed")
+            return True
+            
+    except Exception as e:
+        logger.error(f"[STT TASK {task_id}] MP4/M4A validation error: {e}")
+        return False
+
+def _validate_with_ffprobe(file_path: str, task_id: str) -> bool:
+    """
+    Validate audio file using ffprobe.
+    
+    Args:
+        file_path: Path to the audio file
+        task_id: Task ID for logging
+        
+    Returns:
+        True if ffprobe can read the file, False otherwise
+    """
+    try:
+        result = subprocess.run([
+            'ffprobe', '-v', 'quiet', '-print_format', 'json', 
+            '-show_format', '-show_streams', file_path
+        ], capture_output=True, text=True, timeout=10)
+        
+        if result.returncode == 0:
+            # Try to parse the JSON output
+            probe_data = json.loads(result.stdout)
+            if 'streams' in probe_data and len(probe_data['streams']) > 0:
+                logger.info(f"[STT TASK {task_id}] ffprobe validation passed")
+                return True
+        
+        logger.error(f"[STT TASK {task_id}] ffprobe validation failed: {result.stderr}")
+        return False
+        
+    except (subprocess.TimeoutExpired, subprocess.CalledProcessError, json.JSONDecodeError) as e:
+        logger.error(f"[STT TASK {task_id}] ffprobe validation error: {e}")
+        return False
+
+def _convert_audio_with_fallback(file_path: str, file_ext: str, task_id: str) -> AudioSegment:
+    """
+    Convert audio file to AudioSegment with multiple fallback strategies.
+    
+    Args:
+        file_path: Path to the audio file
+        file_ext: File extension
+        task_id: Task ID for logging
+        
+    Returns:
+        AudioSegment object
+        
+    Raises:
+        Exception if all conversion methods fail
+    """
+    conversion_errors = []
+    
+    # Strategy 1: Let pydub auto-detect format
+    try:
+        logger.info(f"[STT TASK {task_id}] Trying auto-detection conversion")
+        audio_segment = AudioSegment.from_file(file_path)
+        logger.info(f"[STT TASK {task_id}] Auto-detection conversion successful")
+        return audio_segment
+    except Exception as e:
+        conversion_errors.append(f"Auto-detection: {str(e)}")
+        logger.warning(f"[STT TASK {task_id}] Auto-detection failed: {e}")
+    
+    # Strategy 2: Explicitly specify format
+    try:
+        logger.info(f"[STT TASK {task_id}] Trying explicit format conversion: {file_ext}")
+        audio_segment = AudioSegment.from_file(file_path, format=file_ext)
+        logger.info(f"[STT TASK {task_id}] Explicit format conversion successful")
+        return audio_segment
+    except Exception as e:
+        conversion_errors.append(f"Explicit format ({file_ext}): {str(e)}")
+        logger.warning(f"[STT TASK {task_id}] Explicit format conversion failed: {e}")
+    
+    # Strategy 3: Try common alternative formats
+    alternative_formats = ['mp4', 'm4a', 'mp3', 'wav', 'aac']
+    for fmt in alternative_formats:
+        if fmt == file_ext:
+            continue  # Already tried
+        try:
+            logger.info(f"[STT TASK {task_id}] Trying alternative format: {fmt}")
+            audio_segment = AudioSegment.from_file(file_path, format=fmt)
+            logger.info(f"[STT TASK {task_id}] Alternative format conversion successful: {fmt}")
+            return audio_segment
+        except Exception as e:
+            conversion_errors.append(f"Alternative format ({fmt}): {str(e)}")
+            logger.warning(f"[STT TASK {task_id}] Alternative format {fmt} failed: {e}")
+    
+    # Strategy 4: Try using ffmpeg directly to repair and convert
+    try:
+        logger.info(f"[STT TASK {task_id}] Trying ffmpeg repair and conversion")
+        repaired_file = _repair_audio_with_ffmpeg(file_path, task_id)
+        audio_segment = AudioSegment.from_file(repaired_file, format='wav')
+        logger.info(f"[STT TASK {task_id}] ffmpeg repair conversion successful")
+        # Clean up the temporary repaired file
+        try:
+            os.unlink(repaired_file)
+        except:
+            pass
+        return audio_segment
+    except Exception as e:
+        conversion_errors.append(f"ffmpeg repair: {str(e)}")
+        logger.warning(f"[STT TASK {task_id}] ffmpeg repair conversion failed: {e}")
+    
+    # All strategies failed
+    error_summary = "; ".join(conversion_errors)
+    raise Exception(f"All audio conversion strategies failed. Errors: {error_summary}")
+
+def _repair_audio_with_ffmpeg(input_path: str, task_id: str) -> str:
+    """
+    Attempt to repair audio file using ffmpeg and convert to WAV.
+    
+    Args:
+        input_path: Path to the corrupted audio file
+        task_id: Task ID for logging
+        
+    Returns:
+        Path to the repaired WAV file
+        
+    Raises:
+        Exception if repair fails
+    """
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp_file:
+        output_path = tmp_file.name
+    
+    try:
+        # Use ffmpeg with error recovery options
+        cmd = [
+            'ffmpeg', '-y',  # Overwrite output file
+            '-err_detect', 'ignore_err',  # Ignore errors
+            '-i', input_path,
+            '-c:a', 'pcm_s16le',  # Convert to uncompressed WAV
+            '-ar', '16000',  # 16kHz sample rate
+            '-ac', '1',  # Mono
+            '-f', 'wav',
+            output_path
+        ]
+        
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        
+        if result.returncode == 0 and os.path.exists(output_path) and os.path.getsize(output_path) > 0:
+            logger.info(f"[STT TASK {task_id}] ffmpeg repair successful")
+            return output_path
+        else:
+            logger.error(f"[STT TASK {task_id}] ffmpeg repair failed: {result.stderr}")
+            raise Exception(f"ffmpeg repair failed: {result.stderr}")
+            
+    except subprocess.TimeoutExpired:
+        logger.error(f"[STT TASK {task_id}] ffmpeg repair timed out")
+        raise Exception("ffmpeg repair timed out")
+    except Exception as e:
+        logger.error(f"[STT TASK {task_id}] ffmpeg repair error: {e}")
+        # Clean up failed output file
+        try:
+            os.unlink(output_path)
+        except:
+            pass
+        raise
+
+def _mark_processing_failed(processing_id: str, error_message: str, task_id: str):
+    """
+    Mark processing item as failed with detailed error information.
+    
+    Args:
+        processing_id: ID of the processing item
+        error_message: Detailed error message
+        task_id: Task ID for logging
+    """
+    try:
+        # Read current processing item
+        processing_item = session_processing_data_container.read_item(
+            item=processing_id, 
+            partition_key=processing_id
+        )
+        
+        # Update status and error details
+        processing_item["status"] = "FAILED"
+        processing_item["error_message"] = error_message
+        processing_item["failed_at"] = datetime.now(timezone.utc).isoformat()
+        
+        # Update the item
+        session_processing_data_container.replace_item(
+            item=processing_id,
+            body=processing_item
+        )
+        
+        logger.info(f"[STT TASK {task_id}] Marked processing {processing_id} as FAILED")
+        
+    except Exception as e:
+        logger.error(f"[STT TASK {task_id}] Failed to mark processing as failed: {e}")

@@ -193,12 +193,24 @@ public class AESUtil {
 
         return new CipherInputStream(encryptedInputStream, cipher);
     }
-
-
     public static SecretKey generateRandomAesKey() throws NoSuchAlgorithmException {
         KeyGenerator keyGen = KeyGenerator.getInstance("AES");
         keyGen.init(KEY_LENGTH_BITS); // AES-256
         return keyGen.generateKey();
+    }
+
+    /**
+     * Creates a Cipher configured for encryption with AES/GCM.
+     * The Cipher will generate its own IV when initialized.
+     * This is suitable for use with CipherOutputStream for real-time encryption.
+     * @param secretKey The key to use for encryption
+     * @return A Cipher configured for encryption mode
+     * @throws Exception If cipher initialization fails
+     */
+    public static Cipher createEncryptionCipher(SecretKey secretKey) throws Exception {
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey);
+        return cipher;
     }
 
     // --- Legacy CBC methods (for QR code - keep as is if used elsewhere) ---

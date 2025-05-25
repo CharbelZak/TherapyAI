@@ -70,13 +70,18 @@ public class RecordingRepository {
         void onFailure(String errorMessage); // errorMessage should be user-friendly or interpretable
     }
 
+    public interface UploadProgressCallback {
+        void onProgress(int progressPercent, String statusMessage);
+    }
 
+    
     public void uploadRecordingSession(String encryptedAudioFilePath,
                                        String encryptedDekBase64, // KEK-encrypted DEK (IV + Ciphertext), Base64
                                        String patientInfo,
                                        String therapistInfo,
                                        List<NoteCard> noteCards,
-                                       RecordingSubmissionCallback callback) {
+                                       RecordingSubmissionCallback callback,
+                                       UploadProgressCallback progressCallback) {
 
         File encryptedAudioFile = new File(encryptedAudioFilePath);
         SecretKey plaintextSessionDEK = null; // To hold the plaintext DEK for this operation
@@ -122,8 +127,7 @@ public class RecordingRepository {
                 @Override
                 public long contentLength() {
                     return -1; // Chunked transfer will be used by OkHttp
-                }
-
+                }                
                 @Override
                 public void writeTo(@NonNull BufferedSink sink) throws IOException {
                     if (!encryptedAudioFile.exists()) { // Double check file existence
@@ -131,6 +135,15 @@ public class RecordingRepository {
                         throw new IOException("Source audio file disappeared: " + encryptedAudioFile.getName());
                     }
                     Log.d(TAG, "Starting to stream and decrypt audio file for upload...");
+                    
+                    // Calculate progress based on encrypted file size (approximation)
+                    long encryptedFileSize = encryptedAudioFile.length();
+                    long estimatedDecryptedSize = Math.max(encryptedFileSize - AESUtil.GCM_IV_LENGTH, 0);
+                    
+                    if (progressCallback != null) {
+                        progressCallback.onProgress(0, "Starting upload...");
+                    }
+                    
                     try (FileInputStream fis = new FileInputStream(encryptedAudioFile);
                          CipherInputStream cis = AESUtil.createDecryptingInputStream(fis, finalPlaintextDEK)) {
                         // AESUtil.createDecryptingInputStream reads the audio IV from 'fis'
@@ -138,17 +151,37 @@ public class RecordingRepository {
                         byte[] buffer = new byte[8192]; // 8KB buffer
                         int bytesRead;
                         long totalBytesStreamed = 0;
+                        long lastProgressUpdate = 0;
+                        
                         while ((bytesRead = cis.read(buffer)) != -1) {
                             sink.write(buffer, 0, bytesRead);
                             totalBytesStreamed += bytesRead;
+                            
+                            // Update progress every 32KB or 5% increments to avoid too frequent updates
+                            if (progressCallback != null && 
+                                (totalBytesStreamed - lastProgressUpdate >= 32768 || 
+                                 totalBytesStreamed - lastProgressUpdate >= estimatedDecryptedSize * 0.05)) {
+                                
+                                int progressPercent = estimatedDecryptedSize > 0 ? 
+                                    (int) Math.min(95, (totalBytesStreamed * 100) / estimatedDecryptedSize) : 50;
+                                progressCallback.onProgress(progressPercent, 
+                                    "Uploading... " + formatBytes(totalBytesStreamed) + " sent");
+                                lastProgressUpdate = totalBytesStreamed;
+                            }
                         }
                         sink.flush(); // Ensure all data from buffer is written to sink
+                        
+                        if (progressCallback != null) {
+                            progressCallback.onProgress(95, "Upload complete, processing...");
+                        }
+                        
                         Log.i(TAG, "Finished streaming decrypted audio. Total bytes streamed: " + totalBytesStreamed);
                         if (totalBytesStreamed == 0 && encryptedAudioFile.length() > AESUtil.GCM_IV_LENGTH) {
                             Log.w(TAG, "Warning: Streamed 0 bytes of decrypted data, but encrypted file was not empty after IV.");
                         } else if (totalBytesStreamed == 0 && encryptedAudioFile.length() <= AESUtil.GCM_IV_LENGTH) {
                             Log.w(TAG, "Warning: Streamed 0 bytes of decrypted data, encrypted file was likely only IV or empty.");
-                        }                    } catch (AEADBadTagException ate) {
+                        }
+                    } catch (AEADBadTagException ate) {
                         Log.e(TAG, "AEAD authentication failed during audio decryption - possible file corruption or wrong key", ate);
                         throw new IOException("Audio file authentication failed during decryption: " + ate.getMessage(), ate);
                     } catch (Exception e) { // Catch general exceptions from crypto or IO during streaming
@@ -177,11 +210,13 @@ public class RecordingRepository {
                     token,
                     filePart,
                     metadataBody,
-                    new TherapyApiImpl.ApiCallback<SessionSubmissionResponse>() {
-                        @Override
+                    new TherapyApiImpl.ApiCallback<SessionSubmissionResponse>() {                        @Override
                         public void onSuccess(SessionSubmissionResponse result) {
                             Log.i(TAG, "Session upload (DEK decrypted stream) successful. Session ID: " + result.getSessionId());
                             logAuditEvent("SESSION_UPLOAD_SUCCESS", "Session ID: " + result.getSessionId());
+                            if (progressCallback != null) {
+                                progressCallback.onProgress(100, "Upload completed successfully!");
+                            }
                             callback.onSuccess(result);
                             // File cleanup is handled by SessionHostActivity after success dialog
                         }
@@ -190,6 +225,9 @@ public class RecordingRepository {
                         public void onError(String error) {
                             Log.e(TAG, "Session upload (DEK decrypted stream) API call failed. Error: " + error);
                             logAuditEvent("SESSION_UPLOAD_FAILURE_API", "API Error: " + error);
+                            if (progressCallback != null) {
+                                progressCallback.onProgress(0, "Upload failed: " + error);
+                            }
                             callback.onFailure("Upload failed: " + error);
                             // File cleanup is NOT done here on failure, allowing for retry. SessionHostActivity handles cleanup.
                         }
@@ -219,6 +257,16 @@ public class RecordingRepository {
         }
     }
 
+    // Overloaded method for backward compatibility
+    public void uploadRecordingSession(String encryptedAudioFilePath,
+                                       String encryptedDekBase64,
+                                       String patientInfo,
+                                       String therapistInfo,
+                                       List<NoteCard> noteCards,
+                                       RecordingSubmissionCallback callback) {
+        uploadRecordingSession(encryptedAudioFilePath, encryptedDekBase64, patientInfo, 
+                             therapistInfo, noteCards, callback, null);
+    }
 
     private String prepareMetadata(List<NoteCard> noteCards, String patientData, String therapistData) {
         JsonObject metadata = new JsonObject();
@@ -258,8 +306,18 @@ public class RecordingRepository {
     }
 
     private void logAuditEvent(String eventType, String details) {
-        String userId = ephemeralPrefs.getUserId(); // Assumes EphemeralPrefs is initialized
+        String userId = ephemeralPrefs.getUserId();
         Log.i("AUDIT_EVENT", eventType + " - User: " + (userId != null ? userId : "UNKNOWN") + " - Details: " + details);
+    }
+
+    /**
+     * Format bytes into human readable format
+     */
+    private String formatBytes(long bytes) {
+        if (bytes < 1024) return bytes + " B";
+        else if (bytes < 1024 * 1024) return String.format("%.1f KB", bytes / 1024.0);
+        else if (bytes < 1024 * 1024 * 1024) return String.format("%.1f MB", bytes / (1024.0 * 1024.0));
+        else return String.format("%.1f GB", bytes / (1024.0 * 1024.0 * 1024.0));
     }
 
     /**

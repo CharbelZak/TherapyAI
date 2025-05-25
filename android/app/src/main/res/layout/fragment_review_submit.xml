@@ -33,16 +33,14 @@
         app:layout_constraintBottom_toTopOf="@id/actionButtonsLayout_review"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        tools:listitem="@layout/item_note_card_editable" />
-
-    <!-- Action Buttons Layout -->
+        tools:listitem="@layout/item_note_card_editable" />    <!-- Action Buttons Layout -->
     <LinearLayout
         android:id="@+id/actionButtonsLayout_review"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center"
-        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintBottom_toTopOf="@id/uploadProgressLayout_review"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
@@ -75,6 +73,50 @@
             android:layout_marginStart="8dp"
             app:iconGravity="textStart"
             />
+    </LinearLayout>
+
+    <!-- Upload Progress Layout -->
+    <LinearLayout
+        android:id="@+id/uploadProgressLayout_review"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone"
+        android:layout_marginTop="16dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <!-- Progress Bar -->
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/uploadProgressBar_review"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            app:indicatorColor="?attr/colorPrimary"
+            app:trackColor="?attr/colorSurfaceVariant" />
+
+        <!-- Progress Text -->
+        <TextView
+            android:id="@+id/uploadProgressText_review"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/upload_progress_preparing"
+            android:textAlignment="center"
+            android:textSize="14sp"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+
+        <!-- Progress Percentage -->
+        <TextView
+            android:id="@+id/uploadProgressPercent_review"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="0%"
+            android:textAlignment="center"
+            android:textSize="12sp"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:layout_marginTop="4dp" />
+
     </LinearLayout>
 
 

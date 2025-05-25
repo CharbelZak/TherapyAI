@@ -77,3 +77,5 @@ converted_audio.wav
 docker-compose.yml
 .dockerignore
 /cloud/generate_pass.py
+.gitignore
+/self_notes

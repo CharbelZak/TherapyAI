@@ -56,6 +56,13 @@ public class SessionViewModel extends ViewModel {
     private final MutableLiveData<Boolean> _isLoading = new MutableLiveData<>(false);
     public LiveData<Boolean> isLoading = _isLoading;
 
+    // NEW: Upload progress tracking
+    private final MutableLiveData<Integer> _uploadProgress = new MutableLiveData<>(0);
+    public LiveData<Integer> uploadProgress = _uploadProgress;
+
+    private final MutableLiveData<String> _uploadStatus = new MutableLiveData<>("");
+    public LiveData<String> uploadStatus = _uploadStatus;
+
     private final MutableLiveData<Event<Unit>> _triggerSubmit = new MutableLiveData<>();
     public LiveData<Event<Unit>> triggerSubmit = _triggerSubmit;
 
@@ -283,6 +290,26 @@ public class SessionViewModel extends ViewModel {
         Log.e(TAG, "Error message posted: " + message);
         setLoading(false);
         _errorMessage.setValue(new Event<>(message));
+    }
+
+    public void updateUploadProgress(int progress) {
+        if (progress < 0 || progress > 100) {
+            Log.w(TAG, "Invalid upload progress value: " + progress);
+            return;
+        }
+        _uploadProgress.setValue(progress);
+        Log.d(TAG, "Upload progress updated: " + progress + "%");
+    }
+
+    public void updateUploadStatus(String status) {
+        _uploadStatus.setValue(status);
+        Log.d(TAG, "Upload status updated: " + status);
+    }
+
+    public void resetUploadProgress() {
+        _uploadProgress.setValue(0);
+        _uploadStatus.setValue("");
+        Log.d(TAG, "Upload progress reset");
     }
 
     public static class Unit {

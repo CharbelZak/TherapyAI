@@ -6,6 +6,8 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -21,6 +23,7 @@ import com.example.therapyai.data.local.models.NoteCard;
 import com.example.therapyai.ui.adapters.NoteCardAdapter; // Ensure this adapter exists and works
 import com.example.therapyai.ui.viewmodels.SessionViewModel; // <<< Use SessionViewModel
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.progressindicator.LinearProgressIndicator;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,10 +33,15 @@ public class ReviewSubmitFragment extends Fragment {
 
     private static final String TAG = "ReviewSubmitFragment";
     private SessionViewModel viewModel;
-    private RecyclerView cardRecyclerView;
-    private NoteCardAdapter noteCardAdapter;
+    private RecyclerView cardRecyclerView;    private NoteCardAdapter noteCardAdapter;
     private MaterialButton btnDeleteSession;
     private MaterialButton btnSendSession;
+    
+    // Progress UI elements
+    private LinearLayout uploadProgressLayout;
+    private LinearProgressIndicator uploadProgressBar;
+    private TextView uploadProgressText;
+    private TextView uploadProgressPercent;
 
     public static ReviewSubmitFragment newInstance() {
         return new ReviewSubmitFragment();
@@ -75,12 +83,16 @@ public class ReviewSubmitFragment extends Fragment {
         }
 
         setupViewModelObservers();
-    }
-
-    private void initializeViews(View view) {
+    }    private void initializeViews(View view) {
         cardRecyclerView = view.findViewById(R.id.cardRecyclerView_review);
         btnDeleteSession = view.findViewById(R.id.btnDeleteSession_review);
         btnSendSession = view.findViewById(R.id.btnSendSession_review);
+        
+        // Initialize progress UI elements
+        uploadProgressLayout = view.findViewById(R.id.uploadProgressLayout_review);
+        uploadProgressBar = view.findViewById(R.id.uploadProgressBar_review);
+        uploadProgressText = view.findViewById(R.id.uploadProgressText_review);
+        uploadProgressPercent = view.findViewById(R.id.uploadProgressPercent_review);
     }
 
     private void setupRecyclerView() {
@@ -109,12 +121,27 @@ public class ReviewSubmitFragment extends Fragment {
             } else if (noteCardAdapter != null) {
                 noteCardAdapter.updateNotes(new ArrayList<>());
             }
-        });
-
-        viewModel.isLoading.observe(getViewLifecycleOwner(), isLoading -> {
+        });        viewModel.isLoading.observe(getViewLifecycleOwner(), isLoading -> {
             Log.d(TAG,"Observed isLoading update: " + isLoading);
             if (btnDeleteSession != null) btnDeleteSession.setEnabled(!isLoading);
             if (btnSendSession != null) btnSendSession.setEnabled(!isLoading);
+            
+            // Show/hide progress layout based on loading state
+            if (uploadProgressLayout != null) {
+                uploadProgressLayout.setVisibility(isLoading ? View.VISIBLE : View.GONE);
+            }
+        });
+
+        // Observe upload progress
+        viewModel.uploadProgress.observe(getViewLifecycleOwner(), progress -> {
+            Log.d(TAG, "Observed upload progress update: " + progress + "%");
+            updateProgressUI(progress);
+        });
+
+        // Observe upload status
+        viewModel.uploadStatus.observe(getViewLifecycleOwner(), status -> {
+            Log.d(TAG, "Observed upload status update: " + status);
+            updateStatusUI(status);
         });
     }
 
@@ -189,6 +216,19 @@ public class ReviewSubmitFragment extends Fragment {
         });
 
         dialog.show();
+    }
+
+    private void updateProgressUI(int progress) {
+        if (uploadProgressBar != null && uploadProgressPercent != null) {
+            uploadProgressBar.setProgress(progress);
+            uploadProgressPercent.setText(progress + "%");
+        }
+    }
+
+    private void updateStatusUI(String status) {
+        if (uploadProgressText != null && status != null && !status.isEmpty()) {
+            uploadProgressText.setText(status);
+        }
     }
 
     @Override

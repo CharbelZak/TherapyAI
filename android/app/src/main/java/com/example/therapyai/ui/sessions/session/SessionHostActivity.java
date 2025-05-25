@@ -320,7 +320,7 @@ public class SessionHostActivity extends BaseSessionActivity {
                 if (encryptedDekBase64 == null || encryptedDekBase64.isEmpty()) {
                     handleUploadError("Session encryption key (DEK) for audio is missing.");
                     return;
-                }
+                }                
                 Log.d(TAG, "Uploading Default Audio. Path: " + encryptedAudioPath + ". DEK (b64 prefix): " + (encryptedDekBase64.length() > 16 ? encryptedDekBase64.substring(0,16) : encryptedDekBase64));
                 repository.uploadRecordingSession(
                         encryptedAudioPath,
@@ -328,7 +328,8 @@ public class SessionHostActivity extends BaseSessionActivity {
                         patientInfo,
                         therapistInfo,
                         notesToUpload,
-                        createSubmissionCallback()
+                        createSubmissionCallback(),
+                        createProgressCallback()
                 );
                 break;
             // Add cases for "VR", "Physio" if they also produce encrypted files with DEKs
@@ -382,6 +383,19 @@ public class SessionHostActivity extends BaseSessionActivity {
         };
     }
 
+    private RecordingRepository.UploadProgressCallback createProgressCallback() {
+        return new RecordingRepository.UploadProgressCallback() {
+            @Override
+            public void onProgress(int progressPercent, String statusMessage) {
+                // Ensure UI updates are on the main thread
+                runOnUiThread(() -> {
+                    viewModel.updateUploadProgress(progressPercent);
+                    viewModel.updateUploadStatus(statusMessage);
+                    Log.d(TAG, "Upload progress: " + progressPercent + "% - " + statusMessage);
+                });
+            }
+        };
+    }
 
     private void handleUploadError(String errorMessage) {
         runOnUiThread(() -> {

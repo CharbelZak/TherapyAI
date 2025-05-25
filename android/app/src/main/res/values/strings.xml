@@ -51,6 +51,12 @@
     <string name="button_delete_session">Delete</string>
     <string name="button_submit_session">Submit</string>
 
+    <!-- Upload Progress -->
+    <string name="upload_progress_preparing">Preparing upload...</string>
+    <string name="upload_progress_uploading">Uploading audio...</string>
+    <string name="upload_progress_complete">Upload completed successfully!</string>
+    <string name="upload_progress_failed">Upload failed</string>
+
     <!-- Dialogs & Toasts (AudioRecordActivity) -->
     <string name="button_next">Next</string>
     <string name="button_back">Back</string>

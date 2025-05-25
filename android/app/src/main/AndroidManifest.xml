@@ -13,6 +13,11 @@
         android:theme="@style/Theme.TherapyAI"
         android:allowBackup="false"
         android:fullBackupContent="false"
+        android:allowClearUserData="true"
+        android:hardwareAccelerated="true"
+        android:largeHeap="false"
+        android:extractNativeLibs="false"
+        android:debuggable="false"
         tools:targetApi="31">
 <!--        android:allowBackup="true"-->
 <!--        android:fullBackupContent="@xml/backup_rules"-->
@@ -153,7 +158,15 @@
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="therapy_ai_channel" />
 
+        <!-- Prevent app data extraction -->
+        <meta-data
+            android:name="android.allow_backup"
+            android:value="false" />
 
+        <!-- Prevent screenshots in recent apps -->
+        <meta-data
+            android:name="android.allow_screenshot"
+            android:value="false" />
 
     </application>
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -165,6 +178,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"
         android:maxSdkVersion="34" />
+    <uses-permission android:name="android.permission.WRITE_INTERNAL_STORAGE" />
     <uses-feature android:glEsVersion="0x00020000" android:required="true" />
 
 

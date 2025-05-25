@@ -7,6 +7,8 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import android.os.Binder;
 import android.os.Build;
@@ -41,15 +43,24 @@ public class RecordingService extends Service {
 
     private static final String TAG = "RecordingService";
     private static final String CHANNEL_ID = "RecordingServiceChannel";
-    private static final int NOTIFICATION_ID = 1;
-
-    private final IBinder binder = new LocalBinder();
-    private MediaRecorder mediaRecorder;    // --- Encryption Specific ---
-    private File rawRecordingFile;                  // Temporary raw audio file
-    private File encryptedRecordingFile;            // Final encrypted audio file
+    private static final int NOTIFICATION_ID = 1;    private final IBinder binder = new LocalBinder();
+    // Real-time encryption components
+    private AudioRecord audioRecord;
+    private CipherOutputStream cipherOutputStream;
+    private FileOutputStream fileOutputStream;
+    private Thread recordingThread;
+    
+    // --- Encryption Specific ---
+    private File encryptedRecordingFile;            // Final encrypted audio file (no temp raw file needed)
     private SecretKey currentSessionDEK_plaintext = null; // Plaintext DEK for audio encryption
     private String currentEncryptedDEK_b64 = null;   // KEK-encrypted DEK, base64 encoded
     // --- End Encryption Specific ---
+
+    // Audio recording configuration
+    private static final int SAMPLE_RATE = 44100;
+    private static final int CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO;
+    private static final int AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT;
+    private static final int BUFFER_SIZE = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT);
 
     private volatile boolean isRecording = false;
     private volatile boolean isPaused = false;
@@ -131,15 +142,14 @@ public class RecordingService extends Service {
             Log.d(TAG, "Plaintext DEK cleared from service memory.");
         }
         currentEncryptedDEK_b64 = null; // This is already encrypted, but good practice
-    }
-    /**
-     * Starts the recording process with post-recording encryption.
+    }    /**
+     * Starts the recording process with real-time encryption.
      * 1. Generates a Data Encryption Key (DEK).
      * 2. Encrypts the DEK with a Key Encryption Key (KEK) from Android Keystore.
-     * 3. Stores the encrypted DEK (Base64) to be retrieved later.
-     * 4. Records audio to temporary file, then encrypts it with the plaintext DEK.
+     * 3. Sets up AudioRecord with CipherOutputStream for real-time encryption.
+     * 4. Records audio directly to encrypted file (no temporary raw file).
      *
-     * @throws IOException If file operations or MediaRecorder setup fails.
+     * @throws IOException If file operations or AudioRecord setup fails.
      * @throws SecurityException If KEK access requires user authentication and it's not provided,
      *                           or other security issues arise during key generation/encryption.
      */
@@ -148,7 +158,7 @@ public class RecordingService extends Service {
             Log.w(TAG, "startRecording called but already recording.");
             return;
         }
-        Log.i(TAG, "Attempting to start recording with encryption...");
+        Log.i(TAG, "Attempting to start real-time encrypted recording...");
 
         // --- Key Generation and Encryption ---
         byte[] dekBytesPlain = null;
@@ -157,186 +167,268 @@ public class RecordingService extends Service {
         try {
             // 1. Generate plaintext DEK for this session
             currentSessionDEK_plaintext = AESUtil.generateRandomAesKey();
-            dekBytesPlain = currentSessionDEK_plaintext.getEncoded(); // Get bytes for encryption
+            dekBytesPlain = currentSessionDEK_plaintext.getEncoded();
             Log.d(TAG, "Plaintext DEK generated for audio encryption. Hash: " + Arrays.hashCode(dekBytesPlain));
 
             // 2. Get KEK from Android Keystore
-            SecretKey kek = HIPAAKeyManager.getOrCreateKey(); // This can throw UserNotAuthenticatedException
+            SecretKey kek = HIPAAKeyManager.getOrCreateKey();
 
-            // 3. Encrypt plaintext DEK with KEK (AES/GCM will prepend its own IV)
+            // 3. Encrypt plaintext DEK with KEK
             kekEncryptedDekWithIv = AESUtil.encryptAesGcm(dekBytesPlain, kek);
             currentEncryptedDEK_b64 = Base64.encodeToString(kekEncryptedDekWithIv, Base64.NO_WRAP);
-            Log.d(TAG, "DEK encrypted with KEK. Encrypted DEK (b64 prefix): " + (currentEncryptedDEK_b64.length() > 16 ? currentEncryptedDEK_b64.substring(0,16) : currentEncryptedDEK_b64));
+            Log.d(TAG, "DEK encrypted with KEK. Encrypted DEK (b64 prefix): " + 
+                    (currentEncryptedDEK_b64.length() > 16 ? currentEncryptedDEK_b64.substring(0,16) : currentEncryptedDEK_b64));
 
-            // --- File and MediaRecorder Setup ---
-            rawRecordingFile = new File(getCacheDir(), "raw_audio_" + System.currentTimeMillis() + ".m4a");
+            // --- Real-time Encryption Setup ---
             encryptedRecordingFile = new File(getCacheDir(), "enc_audio_" + System.currentTimeMillis() + ".aes");
 
-            // Clean up any existing files
-            if (rawRecordingFile.exists() && !rawRecordingFile.delete()) {
-                Log.w(TAG, "Could not delete existing temp raw file: " + rawRecordingFile.getName());
-            }
+            // Clean up any existing file
             if (encryptedRecordingFile.exists() && !encryptedRecordingFile.delete()) {
-                Log.w(TAG, "Could not delete existing temp encrypted file: " + encryptedRecordingFile.getName());
+                Log.w(TAG, "Could not delete existing encrypted file: " + encryptedRecordingFile.getName());
+            }            // Set up encrypted output stream
+            fileOutputStream = new FileOutputStream(encryptedRecordingFile);
+            Cipher cipher = AESUtil.createEncryptionCipher(currentSessionDEK_plaintext);
+            
+            // Write the IV to the beginning of the file (required for decryption)
+            byte[] iv = cipher.getIV();
+            if (iv == null || iv.length != AESUtil.GCM_IV_LENGTH) {
+                throw new SecurityException("Generated IV is not of the expected GCM length.");
+            }
+            fileOutputStream.write(iv);
+            
+            cipherOutputStream = new CipherOutputStream(fileOutputStream, cipher);
+
+            // Set up AudioRecord for real-time recording
+            audioRecord = new AudioRecord(
+                    MediaRecorder.AudioSource.MIC,
+                    SAMPLE_RATE,
+                    CHANNEL_CONFIG,
+                    AUDIO_FORMAT,
+                    BUFFER_SIZE * 2 // Double buffer size for better performance
+            );
+
+            if (audioRecord.getState() != AudioRecord.STATE_INITIALIZED) {
+                throw new IOException("AudioRecord initialization failed");
             }
 
-            mediaRecorder = new MediaRecorder();
-            mediaRecorder.setAudioSource(MediaRecorder.AudioSource.MIC);
-            mediaRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4); // AAC in MP4 container
-            mediaRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
-            mediaRecorder.setAudioChannels(1); // Mono
-            mediaRecorder.setAudioEncodingBitRate(128000); // 128 kbps
-            mediaRecorder.setAudioSamplingRate(44100); // 44.1 kHz
-
-            // Record to temporary unencrypted file first
-            mediaRecorder.setOutputFile(rawRecordingFile.getAbsolutePath());
-
-            mediaRecorder.prepare();
-            mediaRecorder.start();
-
+            // Start recording
+            audioRecord.startRecording();
             isRecording = true;
             isPaused = false;
-            Log.i(TAG, "Recording started. Raw audio -> " + rawRecordingFile.getAbsolutePath());
+
+            // Start recording thread for real-time encryption
+            startRecordingThread();
+
+            Log.i(TAG, "Real-time encrypted recording started. Output -> " + encryptedRecordingFile.getAbsolutePath());
 
             startForeground(NOTIFICATION_ID, createNotification(getString(R.string.status_recording)));
             startTimeMillis = SystemClock.elapsedRealtime();
             timeWhenPausedMillis = 0;
-            startAmplitudeUpdates();
 
         } catch (UserNotAuthenticatedException unae) {
             Log.e(TAG, "Keystore key authentication required (likely for KEK).", unae);
-            stopRecordingInternal(false, true); // encryptionSetupFailed = true
+            stopRecordingInternal(false, true);
             clearSensitiveKeys();
             throw new SecurityException("User authentication required for Keystore key.", unae);
-        } catch (Exception e) { // Includes IOException, GeneralSecurityException
-            Log.e(TAG, "Failed to start recording or encryption setup.", e);
-            stopRecordingInternal(false, true); // encryptionSetupFailed = true
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to start real-time encrypted recording.", e);
+            stopRecordingInternal(false, true);
             clearSensitiveKeys();
             if (e instanceof IOException) throw (IOException) e;
-            throw new SecurityException("Encryption setup or recording start failed: " + e.getMessage(), e);
+            throw new SecurityException("Real-time encryption setup or recording start failed: " + e.getMessage(), e);
         } finally {
             // Securely clear intermediate byte arrays
             if (dekBytesPlain != null) Arrays.fill(dekBytesPlain, (byte) 0);
             if (kekEncryptedDekWithIv != null) Arrays.fill(kekEncryptedDekWithIv, (byte) 0);
-        }
+        }    }
+
+    /**
+     * Starts the recording thread that reads from AudioRecord and writes encrypted data to file.
+     */
+    private void startRecordingThread() {
+        recordingThread = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
+                byte[] audioBuffer = new byte[BUFFER_SIZE];
+                int maxAmplitude = 0;
+                long lastAmplitudeUpdate = 0;
+                
+                try {
+                    while (isRecording && !Thread.currentThread().isInterrupted()) {
+                        if (!isPaused) {
+                            int bytesRead = audioRecord.read(audioBuffer, 0, audioBuffer.length);
+                            
+                            if (bytesRead > 0) {
+                                // Write encrypted audio data directly to file
+                                cipherOutputStream.write(audioBuffer, 0, bytesRead);
+                                
+                                // Calculate amplitude for UI feedback (similar to MediaRecorder.getMaxAmplitude())
+                                int currentMaxAmplitude = calculateAmplitude(audioBuffer, bytesRead);
+                                if (currentMaxAmplitude > maxAmplitude) {
+                                    maxAmplitude = currentMaxAmplitude;
+                                }
+                                
+                                // Update amplitude every 100ms (similar to MediaRecorder behavior)
+                                long currentTime = System.currentTimeMillis();
+                                if (currentTime - lastAmplitudeUpdate >= 100) {
+                                    final int amplitudeToReport = maxAmplitude;
+                                    amplitudeHandler.post(() -> {
+                                        if (amplitudeListener != null) {
+                                            amplitudeListener.onAmplitudeChanged(amplitudeToReport);
+                                        }
+                                    });
+                                    maxAmplitude = 0;
+                                    lastAmplitudeUpdate = currentTime;
+                                }
+                            } else if (bytesRead < 0) {
+                                Log.e(TAG, "AudioRecord read error: " + bytesRead);
+                                break;
+                            }
+                        } else {
+                            // Paused - just sleep to avoid busy waiting
+                            try {
+                                Thread.sleep(10);
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                                break;
+                            }
+                        }
+                    }
+                } catch (IOException e) {
+                    Log.e(TAG, "Error writing encrypted audio data", e);
+                } finally {
+                    // Clear sensitive audio buffer
+                    Arrays.fill(audioBuffer, (byte) 0);
+                }
+                
+                Log.d(TAG, "Recording thread finished");
+            }
+        });
+        recordingThread.start();
     }
+
+    /**
+     * Calculates amplitude from PCM audio data (similar to MediaRecorder.getMaxAmplitude()).
+     */
+    private int calculateAmplitude(byte[] audioBuffer, int bytesRead) {
+        int maxAmplitude = 0;
+        // Process 16-bit PCM data (2 bytes per sample)
+        for (int i = 0; i < bytesRead - 1; i += 2) {
+            short sample = (short) ((audioBuffer[i + 1] << 8) | (audioBuffer[i] & 0xFF));
+            int amplitude = Math.abs(sample);
+            if (amplitude > maxAmplitude) {
+                maxAmplitude = amplitude;
+            }
+        }
+        // Scale to match MediaRecorder range (0-32767)
+        return maxAmplitude;
+    }
+
     private void stopRecordingInternal(boolean stopForegroundService, boolean encryptionSetupFailed) {
         Log.d(TAG, "stopRecordingInternal called. stopForeground=" + stopForegroundService + ", encryptionSetupFailed=" + encryptionSetupFailed);
 
-        if (mediaRecorder != null) {
-            if (isRecording || isPaused) { // Only stop if it was actually started/paused
-                try {
-                    mediaRecorder.stop();
-                    Log.d(TAG, "MediaRecorder stopped.");
-                } catch (RuntimeException e) { // MediaRecorder.stop() can throw RuntimeException
-                    Log.e(TAG, "Error stopping MediaRecorder: " + e.getMessage());
-                    // Continue cleanup
-                }
-            }
-            mediaRecorder.reset();
-            mediaRecorder.release();
-            Log.d(TAG, "MediaRecorder reset and released.");
-            mediaRecorder = null;
-        }        // If recording was successful and we have both files, encrypt the raw file
-        if (!encryptionSetupFailed && rawRecordingFile != null && rawRecordingFile.exists() && 
-            currentSessionDEK_plaintext != null && encryptedRecordingFile != null) {
+        // Stop recording thread first
+        if (recordingThread != null && recordingThread.isAlive()) {
+            recordingThread.interrupt();
             try {
-                Log.d(TAG, "Encrypting raw audio file...");
-                AESUtil.encryptFile(rawRecordingFile, encryptedRecordingFile, currentSessionDEK_plaintext);
-                Log.d(TAG, "Audio file encrypted successfully.");
-                
-                // Validate the encryption worked
-                if (validateEncryptedRecording()) {
-                    Log.i(TAG, "Encryption validation passed.");
-                } else {
-                    Log.e(TAG, "Encryption validation failed - treating as encryption error");
-                    throw new Exception("Encrypted file validation failed");
+                recordingThread.join(1000); // Wait up to 1 second for thread to finish
+            } catch (InterruptedException e) {
+                Log.w(TAG, "Interrupted while waiting for recording thread to finish");
+                Thread.currentThread().interrupt();
+            }
+            recordingThread = null;
+        }
+
+        // Stop AudioRecord
+        if (audioRecord != null) {
+            try {
+                if (audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
+                    audioRecord.stop();
+                    Log.d(TAG, "AudioRecord stopped.");
                 }
-                
-                // Securely delete the raw file
-                AESUtil.secureDelete(rawRecordingFile);
-                rawRecordingFile = null;
-            } catch (Exception e) {
-                Log.e(TAG, "Failed to encrypt audio file", e);
-                // Clean up both files on encryption failure
-                if (rawRecordingFile != null && rawRecordingFile.exists()) {
-                    AESUtil.secureDelete(rawRecordingFile);
-                }
-                if (encryptedRecordingFile != null && encryptedRecordingFile.exists()) {
+            } catch (IllegalStateException e) {
+                Log.e(TAG, "Error stopping AudioRecord: " + e.getMessage());
+            }
+            audioRecord.release();
+            audioRecord = null;
+        }
+
+        // Close encryption streams
+        if (cipherOutputStream != null) {
+            try {
+                cipherOutputStream.close(); // This finalizes the encryption
+                Log.d(TAG, "CipherOutputStream closed and encryption finalized.");
+            } catch (IOException e) {
+                Log.e(TAG, "Error closing CipherOutputStream", e);
+            }
+            cipherOutputStream = null;
+        }
+
+        if (fileOutputStream != null) {
+            try {
+                fileOutputStream.close();
+                Log.d(TAG, "FileOutputStream closed.");
+            } catch (IOException e) {
+                Log.e(TAG, "Error closing FileOutputStream", e);
+            }
+            fileOutputStream = null;
+        }
+
+        // Validate encryption if recording was successful
+        if (!encryptionSetupFailed && encryptedRecordingFile != null && encryptedRecordingFile.exists() && 
+            currentSessionDEK_plaintext != null) {
+            if (validateEncryptedRecording()) {
+                Log.i(TAG, "Real-time encryption validation passed.");
+            } else {
+                Log.e(TAG, "Real-time encryption validation failed");
+                // Clean up invalid encrypted file
+                if (encryptedRecordingFile.exists()) {
                     AESUtil.secureDelete(encryptedRecordingFile);
                 }
                 encryptedRecordingFile = null;
-                rawRecordingFile = null;
             }
         }
 
         isRecording = false;
         isPaused = false;
-        stopAmplitudeUpdates();
-        // startTimeMillis and timeWhenPausedMillis are reset when starting or by explicit clear.
 
         if (stopForegroundService) {
             Log.d(TAG, "Stopping foreground service state.");
-            stopForeground(true); // True removes notification
+            stopForeground(true);
         }
 
         if (encryptionSetupFailed) {
             Log.w(TAG, "Encryption setup failed. Cleaning up potentially incomplete/invalid files.");
-            if (rawRecordingFile != null && rawRecordingFile.exists()) {
-                Log.d(TAG,"Deleting raw file due to encryption setup failure: " + rawRecordingFile.getAbsolutePath());
-                AESUtil.secureDelete(rawRecordingFile); // Use secure delete
-            }
             if (encryptedRecordingFile != null && encryptedRecordingFile.exists()) {
                 Log.d(TAG,"Deleting encrypted file due to encryption setup failure: " + encryptedRecordingFile.getAbsolutePath());
-                AESUtil.secureDelete(encryptedRecordingFile); // Use secure delete
+                AESUtil.secureDelete(encryptedRecordingFile);
             }
             encryptedRecordingFile = null;
-            rawRecordingFile = null;
-            // Sensitive keys (currentSessionDEK_plaintext, currentEncryptedDEK_b64)
-            // should be cleared by the caller (startRecording) or onDestroy.
-            // Here, we ensure currentEncryptedDEK_b64 is nulled if it was an encryption setup failure.
             currentEncryptedDEK_b64 = null;
-            currentSessionDEK_plaintext = null; // Also clear plaintext DEK
+            currentSessionDEK_plaintext = null;
         }
-        // Do not clear currentSessionDEK_plaintext here if not an encryption setup failure,
-        // as it might be needed briefly by the client after stopping.
-        // However, currentEncryptedDEK_b64 should remain available if recording was successful.
-    }
-
-    public void pauseRecording() {
-        if (!isRecording || isPaused || mediaRecorder == null) return;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            try {
-                mediaRecorder.pause();
-                isPaused = true;
-                timeWhenPausedMillis = SystemClock.elapsedRealtime() - startTimeMillis;
-                updateNotification(getString(R.string.status_paused));
-                Log.i(TAG, "Recording paused.");
-                stopAmplitudeUpdates();
-            } catch (IllegalStateException e) {
-                Log.e(TAG, "Failed to pause MediaRecorder", e);
-            }
-        } else {
-            Log.w(TAG, "Pause functionality requires Android N+");
-            // For older versions, you might just stop amplitude updates and visually indicate pause.
+    }    public void pauseRecording() {
+        if (!isRecording || isPaused || audioRecord == null) return;
+        try {
+            isPaused = true;
+            timeWhenPausedMillis = SystemClock.elapsedRealtime() - startTimeMillis;
+            updateNotification(getString(R.string.status_paused));
+            Log.i(TAG, "Recording paused.");
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to pause recording", e);
         }
     }
 
     public void resumeRecording() {
-        if (!isRecording || !isPaused || mediaRecorder == null) return;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            try {
-                mediaRecorder.resume();
-                isPaused = false;
-                startTimeMillis = SystemClock.elapsedRealtime() - timeWhenPausedMillis; // Adjust start time
-                updateNotification(getString(R.string.status_recording));
-                Log.i(TAG, "Recording resumed.");
-                startAmplitudeUpdates();
-            } catch (IllegalStateException e) {
-                Log.e(TAG, "Failed to resume MediaRecorder", e);
-            }
-        } else {
-            Log.w(TAG, "Resume functionality requires Android N+");
+        if (!isRecording || !isPaused || audioRecord == null) return;
+        try {
+            isPaused = false;
+            startTimeMillis = SystemClock.elapsedRealtime() - timeWhenPausedMillis; // Adjust start time
+            updateNotification(getString(R.string.status_recording));
+            Log.i(TAG, "Recording resumed.");
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to resume recording", e);
         }
     }
 
@@ -367,43 +459,10 @@ public class RecordingService extends Service {
      */
     public String getEncryptedDEK_Base64() {
         return currentEncryptedDEK_b64;
-    }
-
-    public long getElapsedTimeMillis() {
+    }    public long getElapsedTimeMillis() {
         if (!isRecording && startTimeMillis == 0) return 0; // Not started or explicitly stopped and reset
         if (!isRecording && startTimeMillis != 0) return timeWhenPausedMillis; // Was paused then stopped
         return isPaused ? timeWhenPausedMillis : (SystemClock.elapsedRealtime() - startTimeMillis);
-    }
-
-    private void startAmplitudeUpdates() {
-        if (amplitudeRunnable != null) return; // Already running
-        amplitudeRunnable = new Runnable() {
-            @Override
-            public void run() {
-                if (mediaRecorder != null && isRecording && !isPaused && amplitudeListener != null) {
-                    try {
-                        int amplitude = mediaRecorder.getMaxAmplitude();
-                        amplitudeHandler.post(() -> {
-                            if (amplitudeListener != null) amplitudeListener.onAmplitudeChanged(amplitude);
-                        });
-                        amplitudeHandler.postDelayed(this, 100); // Update rate
-                    } catch (IllegalStateException e) {
-                        Log.e(TAG, "Amplitude Error: Recorder state likely changed or released.", e);
-                        stopAmplitudeUpdates(); // Stop if error
-                    }
-                } else {
-                    stopAmplitudeUpdates(); // Stop if conditions not met
-                }
-            }
-        };
-        amplitudeHandler.post(amplitudeRunnable);
-    }
-
-    private void stopAmplitudeUpdates() {
-        if (amplitudeRunnable != null) {
-            amplitudeHandler.removeCallbacks(amplitudeRunnable);
-            amplitudeRunnable = null;
-        }
     }
 
     public void setAmplitudeListener(AmplitudeListener listener) { this.amplitudeListener = listener; }
@@ -478,23 +537,17 @@ public class RecordingService extends Service {
                 AESUtil.secureDelete(tempDecryptedFile);
             }
         }
-    }
-
-    /**
+    }    /**
      * Provides diagnostic information about the current recording state.
      * Useful for debugging encryption issues.
      */
     public String getDiagnosticInfo() {
         StringBuilder info = new StringBuilder();
-        info.append("RecordingService Diagnostic Info:\n");
+        info.append("RecordingService Diagnostic Info (Real-time Encryption):\n");
         info.append("- isRecording: ").append(isRecording).append("\n");
         info.append("- isPaused: ").append(isPaused).append("\n");
-        info.append("- rawRecordingFile: ").append(rawRecordingFile != null ? rawRecordingFile.getAbsolutePath() : "null");
-        if (rawRecordingFile != null) {
-            info.append(" (exists: ").append(rawRecordingFile.exists()).append(", size: ");
-            info.append(rawRecordingFile.exists() ? rawRecordingFile.length() : "N/A").append(")");
-        }
-        info.append("\n");
+        info.append("- audioRecord: ").append(audioRecord != null ? "present (state: " + audioRecord.getState() + ")" : "null").append("\n");
+        info.append("- recordingThread: ").append(recordingThread != null ? "present (alive: " + recordingThread.isAlive() + ")" : "null").append("\n");
         info.append("- encryptedRecordingFile: ").append(encryptedRecordingFile != null ? encryptedRecordingFile.getAbsolutePath() : "null");
         if (encryptedRecordingFile != null) {
             info.append(" (exists: ").append(encryptedRecordingFile.exists()).append(", size: ");
@@ -503,6 +556,7 @@ public class RecordingService extends Service {
         info.append("\n");
         info.append("- currentSessionDEK_plaintext: ").append(currentSessionDEK_plaintext != null ? "present" : "null").append("\n");
         info.append("- currentEncryptedDEK_b64: ").append(currentEncryptedDEK_b64 != null ? "present (length: " + currentEncryptedDEK_b64.length() + ")" : "null").append("\n");
+        info.append("- cipherOutputStream: ").append(cipherOutputStream != null ? "present" : "null").append("\n");
         return info.toString();
     }
 }
