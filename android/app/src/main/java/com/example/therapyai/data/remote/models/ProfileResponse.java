@@ -8,6 +8,11 @@ public class ProfileResponse {
     private String email;
     private String dateOfBirth;
     private String pictureUrl;
+
+    public ProfileResponse() {
+        // Default constructor
+    }
+
     // Getters
     public String getId() { return id; }
     public String getFullName() { return fullName; }

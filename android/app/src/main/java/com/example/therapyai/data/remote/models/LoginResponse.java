@@ -7,6 +7,8 @@ public class LoginResponse {
     private String userFullName;
     private String userType;
     private String dateOfBirth;
+    public LoginResponse() {
+    }
 
     public String getToken() {
         return token;

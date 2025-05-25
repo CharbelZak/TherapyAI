@@ -5,12 +5,15 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextPaint;
 import android.text.method.LinkMovementMethod;
 import android.text.style.ClickableSpan;
+import android.util.Log;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
@@ -51,6 +54,7 @@ public class LoginActivity extends AppCompatActivity {
     // BiometricPrompt objects
     private BiometricPrompt biometricPrompt;
     private BiometricPrompt.PromptInfo promptInfo;
+    private boolean isAuthenticating = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -149,6 +153,7 @@ public class LoginActivity extends AppCompatActivity {
 
         switch (authResult) {
             case BiometricManager.BIOMETRIC_SUCCESS:
+                isAuthenticating = true;
                 biometricPrompt.authenticate(promptInfo);
                 break;
 
@@ -169,29 +174,42 @@ public class LoginActivity extends AppCompatActivity {
 
         biometricPrompt = new BiometricPrompt(this, executor, new BiometricPrompt.AuthenticationCallback() {
             @Override
-            public void onAuthenticationError(int errorCode,
-                                              @NonNull CharSequence errString) {
+            public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
                 super.onAuthenticationError(errorCode, errString);
-                Toast.makeText(LoginActivity.this, "Auth error: " + errString, Toast.LENGTH_SHORT).show();
-                loginProgressBar.setVisibility(View.GONE);
+                Log.d("LoginActivity", "Biometric Auth Error. Code: " + errorCode + " Msg: " + errString + " isFinishing: " + isFinishing());
+                isAuthenticating = false; // Reset flag
+
+                if (!isFinishing() && !isDestroyed()) {
+                    loginProgressBar.setVisibility(View.GONE); // Only hide if not finishing
+                    Toast.makeText(LoginActivity.this, "Auth error: " + errString, Toast.LENGTH_SHORT).show();
+                }
             }
 
             @Override
-            public void onAuthenticationSucceeded(
-                    @NonNull BiometricPrompt.AuthenticationResult result) {
+            public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
                 super.onAuthenticationSucceeded(result);
-                // The user has authenticated via biometric or device credential
+                Log.d("LoginActivity", "Biometric Auth Succeeded. isFinishing: " + isFinishing());
+                isAuthenticating = false; // Reset flag
                 if (pendingEmail != null && pendingPassword != null) {
                     logInUser(pendingEmail, pendingPassword);
                     pendingEmail = null;
                     pendingPassword = null;
+                } else {
+                    if (!isFinishing() && !isDestroyed()) {
+                        loginProgressBar.setVisibility(View.GONE);
+                    }
                 }
             }
 
             @Override
             public void onAuthenticationFailed() {
                 super.onAuthenticationFailed();
-                Toast.makeText(LoginActivity.this, "Biometric authentication failed.", Toast.LENGTH_SHORT).show();
+                Log.d("LoginActivity", "Biometric Auth Failed. isFinishing: " + isFinishing());
+                isAuthenticating = false; // Reset flag
+                if (!isFinishing() && !isDestroyed()) {
+                    loginProgressBar.setVisibility(View.GONE); // Only hide if not finishing
+                    Toast.makeText(LoginActivity.this, "Biometric authentication failed.", Toast.LENGTH_SHORT).show();
+                }
             }
         });
 
@@ -319,7 +337,8 @@ public class LoginActivity extends AppCompatActivity {
             Intent intent = new Intent(this, WelcomeActivity.class);
             intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
             startActivity(intent);
-            finish();
+            finishAfterTransition();
+            overridePendingTransition(0, 0);
             return true;
         }
         return super.onOptionsItemSelected(item);
@@ -329,7 +348,8 @@ public class LoginActivity extends AppCompatActivity {
         Intent intent = new Intent(LoginActivity.this, MainActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);
-        finish();
+        finishAfterTransition();
+        overridePendingTransition(0, 0);
     }
 
     private void hideKeyboard() {
@@ -339,5 +359,26 @@ public class LoginActivity extends AppCompatActivity {
                     getSystemService(Context.INPUT_METHOD_SERVICE);
             imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
         }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (isAuthenticating && biometricPrompt != null) {
+            biometricPrompt.cancelAuthentication(); // Will trigger onAuthenticationError
+            isAuthenticating = false; // Reset flag here too
+        }
+    }
+
+    @Override
+    protected void onDestroy() { // Good practice to dismiss dialogs
+        super.onDestroy();
+        // If you made termsDialog and forgotPasswordDialog class members:
+        // if (termsDialog != null && termsDialog.isShowing()) {
+        //     termsDialog.dismiss();
+        // }
+        // if (forgotPasswordDialog != null && forgotPasswordDialog.isShowing()) {
+        //     forgotPasswordDialog.dismiss();
+        // }
     }
 }

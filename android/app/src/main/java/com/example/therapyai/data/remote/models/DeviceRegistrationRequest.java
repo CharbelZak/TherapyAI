@@ -1,11 +1,14 @@
 package com.example.therapyai.data.remote.models;
 
 public class DeviceRegistrationRequest {
-    final String token;
-    final String platform;
-    final String user_id;
-    final String user_type;
+    private String token;
+    private String platform;
+    private String user_id;
+    private String user_type;
 
+    public DeviceRegistrationRequest() {
+
+    }
     public DeviceRegistrationRequest(String token,
                                      String platform,
                                      String user_id,

@@ -8,6 +8,10 @@ public class TimedNoteResponse {
     @SerializedName("content")
     private String content;
 
+    // Default constructor
+    public TimedNoteResponse() {
+    }
+
     // Getters
     public String getTimestamp() { return timestamp; }
     public String getContent() { return content; }

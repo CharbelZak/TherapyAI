@@ -1,11 +1,11 @@
 package com.example.therapyai.data.remote.models;
 
 public class PasswordChangeRequest {
-
-
     private String tokenSec;
     private String newPassword;
 
+    public PasswordChangeRequest() {
+    }
     public String getTokenSec() {
         return tokenSec;
     }

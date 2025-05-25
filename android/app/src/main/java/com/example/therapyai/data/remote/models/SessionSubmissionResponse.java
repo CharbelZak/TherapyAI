@@ -12,6 +12,9 @@ public class SessionSubmissionResponse {
     @SerializedName("message")
     private String message;
 
+    public SessionSubmissionResponse() {
+    }
+
     public String getSessionId() {
         return sessionId;
     }

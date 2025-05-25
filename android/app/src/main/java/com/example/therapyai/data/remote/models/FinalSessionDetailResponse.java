@@ -22,6 +22,9 @@ public class FinalSessionDetailResponse {
     private double neutral;
     private double negative;
 
+    public FinalSessionDetailResponse() {
+    }
+
 
     private List<SentimentScoreEntry> sentiment_scores;
 

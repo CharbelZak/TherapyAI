@@ -4,6 +4,9 @@ public class PasswordResetResponse {
     private boolean success;
     private String message;
 
+    public PasswordResetResponse() {
+    }
+
     public boolean isSuccess() {
         return success;
     }

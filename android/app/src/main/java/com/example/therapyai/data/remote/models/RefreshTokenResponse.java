@@ -5,6 +5,9 @@ public class RefreshTokenResponse {
     private String refreshToken;
     private long expiresIn;
 
+    public RefreshTokenResponse() {
+    }
+
     public String getAccessToken() { return accessToken; }
     public void setAccessToken(String accessToken) { this.accessToken = accessToken; }
 

@@ -17,7 +17,6 @@
         android:hardwareAccelerated="true"
         android:largeHeap="false"
         android:extractNativeLibs="false"
-        android:debuggable="false"
         tools:targetApi="31">
 <!--        android:allowBackup="true"-->
 <!--        android:fullBackupContent="@xml/backup_rules"-->

@@ -5,6 +5,11 @@ public class TranscriptSentenceResponse {
     private String text;
     private String timestamp;
 
+    // Default constructor
+    public TranscriptSentenceResponse() {
+        // No-arg constructor for serialization/deserialization
+    }
+
     // Getters and Setters
     public String getSpeaker() { return speaker; }
     public void setSpeaker(String speaker) { this.speaker = speaker; }

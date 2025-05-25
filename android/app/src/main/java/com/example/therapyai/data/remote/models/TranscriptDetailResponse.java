@@ -8,6 +8,10 @@ public class TranscriptDetailResponse {
     private String summary;
     private List<TranscriptSentenceResponse> transcript;
 
+    public TranscriptDetailResponse() {
+        // Default constructor
+    }
+
     // Getters and Setters
     public String getPatientName() { return patientName; }
     public void setPatientName(String patientName) { this.patientName = patientName; }

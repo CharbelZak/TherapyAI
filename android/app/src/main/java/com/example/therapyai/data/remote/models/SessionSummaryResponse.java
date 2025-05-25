@@ -13,6 +13,9 @@ public class SessionSummaryResponse {
     private double neutral;
     private double negative;
 
+    public SessionSummaryResponse() {
+    }
+
 
     public String getId() { return id; }
     public String getPatientId() { return patientId; }
