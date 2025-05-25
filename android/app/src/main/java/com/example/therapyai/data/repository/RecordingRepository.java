@@ -13,6 +13,7 @@ import com.example.therapyai.data.local.models.NoteCard;
 import com.example.therapyai.data.remote.TherapyApiImpl;
 import com.example.therapyai.data.remote.models.SessionSubmissionResponse;
 import com.example.therapyai.util.AESUtil;
+import com.example.therapyai.util.AudioFormatUtil;
 import com.example.therapyai.util.HIPAAKeyManager;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
@@ -74,20 +75,27 @@ public class RecordingRepository {
         void onProgress(int progressPercent, String statusMessage);
     }
 
-    
+
     public void uploadRecordingSession(String encryptedAudioFilePath,
                                        String encryptedDekBase64, // KEK-encrypted DEK (IV + Ciphertext), Base64
                                        String patientInfo,
                                        String therapistInfo,
                                        List<NoteCard> noteCards,
                                        RecordingSubmissionCallback callback,
-                                       UploadProgressCallback progressCallback) {
-
-        File encryptedAudioFile = new File(encryptedAudioFilePath);
+                                       UploadProgressCallback progressCallback) {        File encryptedAudioFile = new File(encryptedAudioFilePath);
         SecretKey plaintextSessionDEK = null; // To hold the plaintext DEK for this operation
         byte[] plaintextDekBytes = null;      // Intermediate byte array for DEK
 
-        try {            if (!encryptedAudioFile.exists() || encryptedAudioFile.length() <= AESUtil.GCM_IV_LENGTH) {
+        try {
+            // HIPAA Compliance: Validate audio configuration before processing
+            if (!AudioFormatUtil.validateAudioConfiguration()) {
+                Log.e(TAG, "HIPAA Compliance Error: Audio configuration validation failed");
+                callback.onFailure("Audio configuration does not meet security requirements.");
+                logAuditEvent("SESSION_UPLOAD_ERROR_CONFIG", "Audio configuration failed HIPAA validation");
+                return;
+            }
+
+            if (!encryptedAudioFile.exists() || encryptedAudioFile.length() <= AESUtil.GCM_IV_LENGTH) {
                 Log.e(TAG, "Encrypted audio file is missing or too small: " + encryptedAudioFilePath + 
                     " (exists: " + encryptedAudioFile.exists() + ", length: " + 
                     (encryptedAudioFile.exists() ? encryptedAudioFile.length() : "N/A") + ")");
@@ -113,14 +121,12 @@ public class RecordingRepository {
             plaintextSessionDEK = new SecretKeySpec(plaintextDekBytes, "AES");
             Log.d(TAG, "DEK decrypted successfully using KEK. Plaintext DEK Hash: " + Arrays.hashCode(plaintextDekBytes));
 
-            // --- Final reference for lambda requires effectively final ---
             final SecretKey finalPlaintextDEK = plaintextSessionDEK;
 
-            RequestBody requestFile = new RequestBody() {
-                @Nullable
+            RequestBody requestFile = new RequestBody() {                @Nullable
                 @Override
                 public MediaType contentType() {
-                    return MediaType.parse("application/octet-stream"); // Standard for binary file
+                    return MediaType.parse(AudioFormatUtil.getAudioMimeType()); // WAV format
                 }
 
                 // We don't know the decrypted content length beforehand easily for streaming
@@ -129,12 +135,11 @@ public class RecordingRepository {
                     return -1; // Chunked transfer will be used by OkHttp
                 }                
                 @Override
-                public void writeTo(@NonNull BufferedSink sink) throws IOException {
-                    if (!encryptedAudioFile.exists()) { // Double check file existence
+                public void writeTo(@NonNull BufferedSink sink) throws IOException {                    if (!encryptedAudioFile.exists()) { // Double check file existence
                         Log.e(TAG, "FATAL: Encrypted audio file disappeared before writeTo: " + encryptedAudioFile.getAbsolutePath());
                         throw new IOException("Source audio file disappeared: " + encryptedAudioFile.getName());
                     }
-                    Log.d(TAG, "Starting to stream and decrypt audio file for upload...");
+                    Log.d(TAG, "Starting to stream, decrypt, and convert audio file for upload...");
                     
                     // Calculate progress based on encrypted file size (approximation)
                     long encryptedFileSize = encryptedAudioFile.length();
@@ -146,54 +151,42 @@ public class RecordingRepository {
                     
                     try (FileInputStream fis = new FileInputStream(encryptedAudioFile);
                          CipherInputStream cis = AESUtil.createDecryptingInputStream(fis, finalPlaintextDEK)) {
-                        // AESUtil.createDecryptingInputStream reads the audio IV from 'fis'
-
-                        byte[] buffer = new byte[8192]; // 8KB buffer
-                        int bytesRead;
-                        long totalBytesStreamed = 0;
-                        long lastProgressUpdate = 0;
-                        
-                        while ((bytesRead = cis.read(buffer)) != -1) {
-                            sink.write(buffer, 0, bytesRead);
-                            totalBytesStreamed += bytesRead;
+                        // AESUtil.createDecryptingInputStream reads the audio IV from 'fis'                        // Convert raw PCM stream to WAV format with proper headers
+                        // This fixes the metadata corruption issue by providing correct audio format
+                        // Use streaming approach to minimize memory exposure for HIPAA compliance
+                        AudioFormatUtil.ProgressCallback wavProgressCallback = (progressCallback != null) ? 
+                            (percent, message) -> progressCallback.onProgress(percent, message) : null;
                             
-                            // Update progress every 32KB or 5% increments to avoid too frequent updates
-                            if (progressCallback != null && 
-                                (totalBytesStreamed - lastProgressUpdate >= 32768 || 
-                                 totalBytesStreamed - lastProgressUpdate >= estimatedDecryptedSize * 0.05)) {
-                                
-                                int progressPercent = estimatedDecryptedSize > 0 ? 
-                                    (int) Math.min(95, (totalBytesStreamed * 100) / estimatedDecryptedSize) : 50;
-                                progressCallback.onProgress(progressPercent, 
-                                    "Uploading... " + formatBytes(totalBytesStreamed) + " sent");
-                                lastProgressUpdate = totalBytesStreamed;
-                            }
-                        }
+                        long totalBytesWritten = AudioFormatUtil.wrapPcmWithWavHeadersStreaming(
+                            cis, 
+                            sink.outputStream(), 
+                            estimatedDecryptedSize,
+                            wavProgressCallback
+                        );
+                        
                         sink.flush(); // Ensure all data from buffer is written to sink
                         
                         if (progressCallback != null) {
-                            progressCallback.onProgress(95, "Upload complete, processing...");
+                            progressCallback.onProgress(100, "WAV conversion and upload complete!");
                         }
                         
-                        Log.i(TAG, "Finished streaming decrypted audio. Total bytes streamed: " + totalBytesStreamed);
-                        if (totalBytesStreamed == 0 && encryptedAudioFile.length() > AESUtil.GCM_IV_LENGTH) {
-                            Log.w(TAG, "Warning: Streamed 0 bytes of decrypted data, but encrypted file was not empty after IV.");
-                        } else if (totalBytesStreamed == 0 && encryptedAudioFile.length() <= AESUtil.GCM_IV_LENGTH) {
-                            Log.w(TAG, "Warning: Streamed 0 bytes of decrypted data, encrypted file was likely only IV or empty.");
+                        Log.i(TAG, "Finished streaming WAV-formatted audio. Total bytes written: " + totalBytesWritten);
+                        if (totalBytesWritten == 0) {
+                            Log.w(TAG, "Warning: No audio data was written to output stream.");
+                        } else {
+                            Log.i(TAG, "Successfully converted PCM to WAV format for cloud upload. Fixed metadata corruption issue.");
                         }
                     } catch (AEADBadTagException ate) {
                         Log.e(TAG, "AEAD authentication failed during audio decryption - possible file corruption or wrong key", ate);
                         throw new IOException("Audio file authentication failed during decryption: " + ate.getMessage(), ate);
                     } catch (Exception e) { // Catch general exceptions from crypto or IO during streaming
-                        Log.e(TAG, "Error during streaming and decryption of audio for upload.", e);
+                        Log.e(TAG, "Error during streaming, WAV conversion, or upload.", e);
                         // Propagate as IOException to OkHttp to signal failure
-                        throw new IOException("Audio decryption or streaming failed: " + e.getMessage(), e);
+                        throw new IOException("Audio decryption, WAV conversion, or streaming failed: " + e.getMessage(), e);
                     }
                 }
-            };
-
-            // Generate a unique file name for the server
-            String originalFileName = "session_audio_" + UUID.randomUUID().toString() + ".m4a"; // Assuming m4a is the underlying format
+            };            // Generate a unique file name for the server with correct WAV extension
+            String originalFileName = "session_audio_" + UUID.randomUUID().toString() + AudioFormatUtil.getAudioFileExtension();
             MultipartBody.Part filePart = MultipartBody.Part.createFormData("audio_file", originalFileName, requestFile);
 
             String metadataJson = prepareMetadata(noteCards, patientInfo, therapistInfo);

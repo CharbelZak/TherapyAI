@@ -408,7 +408,8 @@ public class RecordingService extends Service {
             currentEncryptedDEK_b64 = null;
             currentSessionDEK_plaintext = null;
         }
-    }    public void pauseRecording() {
+    }
+    public void pauseRecording() {
         if (!isRecording || isPaused || audioRecord == null) return;
         try {
             isPaused = true;
@@ -537,7 +538,8 @@ public class RecordingService extends Service {
                 AESUtil.secureDelete(tempDecryptedFile);
             }
         }
-    }    /**
+    }
+    /**
      * Provides diagnostic information about the current recording state.
      * Useful for debugging encryption issues.
      */
