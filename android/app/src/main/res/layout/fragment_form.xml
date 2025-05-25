@@ -87,24 +87,23 @@
                     android:layout_height="wrap_content"
                     android:text="Scan QR Code"
                     android:enabled="true"
-                    android:layout_marginBottom="8dp" />
-
-                <TextView
+                    android:layout_marginBottom="8dp" />                <TextView
                     android:id="@+id/tvQrStatus"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text=""
-                    android:textColor="@android:color/holo_green_dark"
+                    android:textColor="#4CAF50"
                     android:visibility="gone"
                     android:gravity="center"
-                    android:layout_marginBottom="16dp"/>                
+                    android:layout_marginBottom="16dp"/>
+
                     <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/tilPasscode"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:layout_marginBottom="16dp"
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+                    style="@style/Widget.TherapyAI.TextInputLayout">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/etPasscode"
@@ -113,14 +112,13 @@
                         android:hint="Enter 6-digit passcode"
                         android:inputType="numberPassword"
                         android:maxLength="6" />
-                </com.google.android.material.textfield.TextInputLayout>
-
+                </com.google.android.material.textfield.TextInputLayout>                
                 <TextView
                     android:id="@+id/tvPassCodeStatus"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text=""
-                    android:textColor="@color/m3_error_light"
+                    android:textColor="#FF5252"
                     android:visibility="gone"
                     android:gravity="center"
                     android:layout_marginBottom="16dp"/>
@@ -133,13 +131,13 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:visibility="gone">                
+                android:visibility="gone">                  
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/tilFirstName"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+                    style="@style/Widget.TherapyAI.TextInputLayout">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/etFirstName"
@@ -147,13 +145,13 @@
                         android:layout_height="wrap_content"
                         android:hint="First Name"
                         android:inputType="textPersonName"/>
-                </com.google.android.material.textfield.TextInputLayout>                
+                </com.google.android.material.textfield.TextInputLayout>                  
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/tilLastName"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+                    style="@style/Widget.TherapyAI.TextInputLayout">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/etLastName"
@@ -161,13 +159,13 @@
                         android:layout_height="wrap_content"
                         android:hint="Last Name"
                         android:inputType="textPersonName"/>
-                </com.google.android.material.textfield.TextInputLayout>                
+                </com.google.android.material.textfield.TextInputLayout>                  
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/tilEmail"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+                    style="@style/Widget.TherapyAI.TextInputLayout">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/etEmail"
@@ -175,13 +173,13 @@
                         android:layout_height="wrap_content"
                         android:hint="Email Address"
                         android:inputType="textEmailAddress"/>
-                </com.google.android.material.textfield.TextInputLayout>                
+                </com.google.android.material.textfield.TextInputLayout>                  
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/tilDateOfBirth"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+                    style="@style/Widget.TherapyAI.TextInputLayout">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/etDateOfBirth"
@@ -190,14 +188,14 @@
                         android:hint="Date of Birth"
                         android:inputType="date"
                         />
-                </com.google.android.material.textfield.TextInputLayout>                
+                </com.google.android.material.textfield.TextInputLayout>                  
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/tilPatientId"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:layout_marginBottom="16dp"
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+                    style="@style/Widget.TherapyAI.TextInputLayout">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/etPatientId"

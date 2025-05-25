@@ -29,7 +29,7 @@
                 android:textStyle="bold"
                 android:textSize="16sp"
                 android:layout_gravity="center_vertical"
-                android:textColor="?attr/colorOnPrimaryBackground"
+                android:textColor="?attr/colorOnSurface"
                 />
 
             <!--    horizontal line. E.g.:-->
@@ -37,7 +37,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginTop="18dp"
-                android:background="?attr/colorOnPrimaryBackground" />
+                android:background="?attr/colorOnSurface" />
 
         </LinearLayout>
 
@@ -56,14 +56,14 @@
                 android:layout_width="24dp"
                 android:layout_height="24dp"
                 android:src="@drawable/baseline_inbox_24"
-                app:tint="?attr/colorOnPrimaryBackground" />
+                app:tint="?attr/colorOnSurface" />
 
 <!--            <TextView-->
 <!--                android:layout_width="wrap_content"-->
 <!--                android:layout_height="wrap_content"-->
 <!--                android:layout_marginStart="16dp"-->
 <!--                android:text="Sessions To Be Processed"-->
-<!--                android:textColor="?attr/colorOnPrimaryBackground"-->
+<!--                android:textColor="?attr/colorOnSurface"-->
 <!--                android:textSize="18sp" />-->
 
             <LinearLayout
@@ -79,7 +79,7 @@
                     android:text="Inbox"
                     android:textSize="18sp"
                     android:textStyle="bold"
-                    android:textColor="?attr/colorOnPrimaryBackground"
+                    android:textColor="?attr/colorOnSurface"
                     />
 
                 <TextView
@@ -87,7 +87,7 @@
                     android:layout_height="wrap_content"
                     android:text="Process Sessions"
                     android:textSize="14sp"
-                    android:textColor="?attr/colorOnPrimaryBackground"
+                    android:textColor="?attr/colorOnSurface"
                     />
             </LinearLayout>
 
@@ -103,7 +103,7 @@
                     android:background="@drawable/badge_background"
                     android:gravity="center"
                     android:text="0"
-                    android:textColor="?attr/colorOnPrimaryBackground"
+                    android:textColor="?attr/colorOnError"
                     android:textSize="12sp"
                     android:visibility="gone" />
             </FrameLayout>
@@ -124,7 +124,7 @@
                 android:layout_width="24dp"
                 android:layout_height="24dp"
                 android:src="@drawable/baseline_compare_24"
-                app:tint="?attr/colorOnPrimaryBackground" />
+                app:tint="?attr/colorOnSurface" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -136,7 +136,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Theme"
-                    android:textColor="?attr/colorOnPrimaryBackground"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="18sp" />
 
                 <TextView
@@ -144,7 +144,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="System"
-                    android:textColor="?attr/colorOnPrimaryBackground"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="14sp" />
             </LinearLayout>
         </LinearLayout>
@@ -163,14 +163,14 @@
                 android:layout_width="24dp"
                 android:layout_height="24dp"
                 android:src="@drawable/baseline_circle_notifications_24"
-                app:tint="?attr/colorOnPrimaryBackground" />
+                app:tint="?attr/colorOnSurface" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="16dp"
                 android:text="Notifications"
-                android:textColor="?attr/colorOnPrimaryBackground"
+                android:textColor="?attr/colorOnSurface"
                 android:textSize="18sp" />
         </LinearLayout>
 
@@ -189,7 +189,7 @@
                 android:layout_width="24dp"
                 android:layout_height="24dp"
                 android:src="@drawable/baseline_arrow_right_alt_24"
-                app:tint="?attr/colorOnPrimaryBackground" />
+                app:tint="?attr/colorOnSurface" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -201,7 +201,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Card Swipe Right Action"
-                    android:textColor="?attr/colorOnPrimaryBackground"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="18sp" />
 
                 <TextView
@@ -209,7 +209,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Delete"
-                    android:textColor="?attr/colorOnPrimaryBackground"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="14sp" />
             </LinearLayout>
         </LinearLayout>
@@ -229,7 +229,7 @@
                 android:textStyle="bold"
                 android:textSize="16sp"
                 android:layout_gravity="center_vertical"
-                android:textColor="?attr/colorOnPrimaryBackground"
+                android:textColor="?attr/colorOnSurface"
                 />
 
             <!--    horizontal line. E.g.:-->
@@ -237,7 +237,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginTop="18dp"
-                android:background="?attr/colorOnPrimaryBackground" />
+                android:background="?attr/colorOnSurface" />
 
         </LinearLayout>
 
@@ -257,14 +257,14 @@
                 android:layout_width="24dp"
                 android:layout_height="24dp"
                 android:src="@drawable/baseline_home_work_24"
-                app:tint="?attr/colorOnPrimaryBackground" />
+                app:tint="?attr/colorOnSurface" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="16dp"
                 android:text="About"
-                android:textColor="?attr/colorOnPrimaryBackground"
+                android:textColor="?attr/colorOnSurface"
                 android:textSize="18sp" />
         </LinearLayout>
 
@@ -283,14 +283,14 @@
                 android:layout_width="24dp"
                 android:layout_height="24dp"
                 android:src="@drawable/baseline_contact_support_24"
-                app:tint="?attr/colorOnPrimaryBackground" />
+                app:tint="?attr/colorOnSurface" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="16dp"
                 android:text="Ticket Support"
-                android:textColor="?attr/colorOnPrimaryBackground"
+                android:textColor="?attr/colorOnSurface"
                 android:textSize="18sp" />
         </LinearLayout>
 
@@ -309,7 +309,7 @@
                 android:textStyle="bold"
                 android:textSize="16sp"
                 android:layout_gravity="center_vertical"
-                android:textColor="?attr/colorOnPrimaryBackground"
+                android:textColor="?attr/colorOnSurface"
                 />
 
             <!--    horizontal line. E.g.:-->
@@ -317,7 +317,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginTop="18dp"
-                android:background="?attr/colorOnPrimaryBackground" />
+                android:background="?attr/colorOnSurface" />
 
         </LinearLayout>
 
@@ -336,14 +336,14 @@
                 android:layout_width="24dp"
                 android:layout_height="24dp"
                 android:src="@drawable/baseline_account_circle_24"
-                app:tint="?attr/colorOnPrimaryBackground" />
+                app:tint="?attr/colorOnSurface" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="16dp"
                 android:text="Account"
-                android:textColor="?attr/colorOnPrimaryBackground"
+                android:textColor="?attr/colorOnSurface"
                 android:textSize="18sp" />
         </LinearLayout>
 
@@ -362,14 +362,14 @@
                 android:layout_width="24dp"
                 android:layout_height="24dp"
                 android:src="@drawable/baseline_logout_24"
-                app:tint="?attr/colorOnPrimaryBackground" />
+                app:tint="?attr/colorOnSurface" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="16dp"
                 android:text="Log Out"
-                android:textColor="?attr/colorOnPrimaryBackground"
+                android:textColor="?attr/colorOnSurface"
                 android:textSize="18sp" />
         </LinearLayout>
     </LinearLayout>

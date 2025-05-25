@@ -38,6 +38,9 @@ public interface CategoryDao {
     @Update
     void updateCategory(CategoryItem category);
 
+    @Query("UPDATE categories SET name = :newName WHERE name = :oldName")
+    int renameCategoryValues(String oldName, String newName); // Returns num rows affected
+
     @Update
     void updateAll(List<CategoryItem> categories);
 

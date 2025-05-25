@@ -121,16 +121,16 @@ public class TherapistSessionFragment extends Fragment implements
                     sessionCardAdapter.filter(currentSearchQuery);
                 }
             }
-        });
-
+        });        
         categoryViewModel.categoryListLiveData.observe(getViewLifecycleOwner(), categories -> {
             Log.d(TAG, "Observer: Category list updated.");
             if (categoryAdapter != null) {
                 categoryItemList = new ArrayList<>(categories);
                 categoryAdapter.setCategories(categories);
                 
-                // Ensure "All" category is selected by default
-                selectCategoryUI("All");
+                // Preserve current selection instead of always defaulting to "All"
+                String categoryToSelect = (selectedCategory != null && !selectedCategory.isEmpty()) ? selectedCategory : "All";
+                selectCategoryUI(categoryToSelect);
                 categoryAdapter.notifyDataSetChanged();
             } else {
                 categoryItemList = new ArrayList<>();

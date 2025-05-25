@@ -229,46 +229,31 @@ public class CategoryViewModel extends AndroidViewModel {
                     return;
                 }
 
-                // 2. Get the category item to update
-                categoryRepository.getCategoryByName(oldName, new CategoryRepository.LoadSingleCategoryCallback() {
+                // 2. Get cards associated with the old name (using CardRepo)
+                cardRepository.loadCardsByCategory(oldName, new CardRepository.LoadCardsCallback() {
                     @Override
-                    public void onCategoryLoaded(@Nullable CategoryItem categoryToUpdate) {
-                        if (categoryToUpdate == null) {
-                            _errorLiveData.postValue("Category '" + oldName + "' not found for update.");
-                            _isLoading.postValue(false);
-                            return;
-                        }
-
-                        // 3. Get cards associated with the old name (using CardRepo)
-                        cardRepository.loadCardsByCategory(oldName, new CardRepository.LoadCardsCallback() {
+                    public void onCardsLoaded(List<CardItem> cardsToUpdate) {
+                        // 3. Tell CardRepo to rename category within those cards
+                        cardRepository.renameCategoryInCards(oldName, finalNewName, cardsToUpdate, new CardRepository.OperationCallback() {
                             @Override
-                            public void onCardsLoaded(List<CardItem> cardsToUpdate) {
-                                // 4. Tell CardRepo to rename category within those cards
-                                cardRepository.renameCategoryInCards(oldName, finalNewName, cardsToUpdate, new CardRepository.OperationCallback() {
+                            public void onSuccess() {
+                                // 4. If card update succeeds, RENAME the category item itself in the database
+                                categoryRepository.renameCategoryInDb(oldName, finalNewName, new CategoryRepository.OperationCallback() {
                                     @Override
                                     public void onSuccess() {
-                                        // 5. If card update succeeds, update the category name itself
-                                        categoryToUpdate.setName(finalNewName);
-                                        categoryRepository.updateCategory(categoryToUpdate, new CategoryRepository.OperationCallback() {
-                                            @Override
-                                            public void onSuccess() {
-                                                Log.d(TAG, "ViewModel: Category rename fully successful. Reloading categories.");
-                                                loadAllCategories(); // Reload category list (triggers loading=false)
-                                            }
-                                            @Override
-                                            public void onError(Exception e) { handleOperationError("updating category item itself", e); }
-                                        });
+                                        Log.d(TAG, "ViewModel: Category rename fully successful. Reloading categories.");
+                                        loadAllCategories(); // Reload category list (triggers loading=false)
                                     }
                                     @Override
-                                    public void onError(Exception e) { handleOperationError("renaming category in cards", e); }
+                                    public void onError(Exception e) { handleOperationError("renaming category item itself", e); }
                                 });
                             }
                             @Override
-                            public void onError(Exception e) { handleOperationError("fetching cards for category rename", e); }
+                            public void onError(Exception e) { handleOperationError("renaming category in cards", e); }
                         });
                     }
                     @Override
-                    public void onError(Exception e) { handleOperationError("fetching category to rename", e); }
+                    public void onError(Exception e) { handleOperationError("fetching cards for category rename", e); }
                 });
             }
             @Override

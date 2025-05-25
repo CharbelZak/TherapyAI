@@ -45,6 +45,28 @@ public class CategoryRepository {
     // --- Public Data Access Methods ---
 
     /**
+     * Renames a category directly in the database.
+     * @param oldName The current name of the category.
+     * @param newName The new name for the category.
+     * @param callback Optional callback for success/failure.
+     */
+    public void renameCategoryInDb(String oldName, String newName, @Nullable OperationCallback callback) {
+        databaseExecutor.execute(() -> {
+            try {
+                // Note: This only changes the name. If other attributes like 'isDefault' or 'position'
+                // need to change based on the name change (which they shouldn't for a simple rename),
+                // that logic would be more complex. For now, this just renames.
+                int rowsAffected = categoryDao.renameCategoryValues(oldName, newName);
+                Log.d(TAG, "Repo: Renamed category in DB from '" + oldName + "' to '" + newName + "'. Rows affected: " + rowsAffected);
+                if (callback != null) callback.onSuccess();
+            } catch (Exception e) {
+                Log.e(TAG, "Repo: Error renaming category in DB: " + oldName + " -> " + newName, e);
+                if (callback != null) callback.onError(e);
+            }
+        });
+    }
+
+    /**
      * Gets all categories (including defaults) asynchronously.
      * @param callback Callback to handle the result list or error.
      */

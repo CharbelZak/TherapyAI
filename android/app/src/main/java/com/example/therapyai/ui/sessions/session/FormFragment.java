@@ -579,8 +579,8 @@ public class FormFragment extends Fragment {
         
         if (firstName.isEmpty()) {
             setFieldError(tilFirstName, "First name is required");
-        } else if (firstName.length() < 2) {
-            setFieldError(tilFirstName, "First name must be at least 2 characters");
+//        } else if (firstName.length() < 2) {
+//            setFieldError(tilFirstName, "First name must be at least 2 characters");
         } else if (!firstName.matches("[a-zA-Z\\s]+")) {
             setFieldError(tilFirstName, "First name can only contain letters and spaces");
         } else {
@@ -592,8 +592,8 @@ public class FormFragment extends Fragment {
         
         if (lastName.isEmpty()) {
             setFieldError(tilLastName, "Last name is required");
-        } else if (lastName.length() < 2) {
-            setFieldError(tilLastName, "Last name must be at least 2 characters");
+//        } else if (lastName.length() < 2) {
+//            setFieldError(tilLastName, "Last name must be at least 2 characters");
         } else if (!lastName.matches("[a-zA-Z\\s]+")) {
             setFieldError(tilLastName, "Last name can only contain letters and spaces");
         } else {

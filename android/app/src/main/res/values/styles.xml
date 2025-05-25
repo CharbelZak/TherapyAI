@@ -48,8 +48,7 @@
     <style name="circleImageView">
         <item name="cornerSize">50%</item>
         <item name="cornerFamily">rounded</item>
-    </style>
-
+    </style>    
     <array name="rainbow">
         <item>#FF0000</item>
         <item>#FF7F00</item>
@@ -59,5 +58,12 @@
         <item>#4B0082</item>
         <item>#8F00FF</item>
     </array>
+
+    <!-- Custom TextInputLayout style with better error visibility in dark mode -->
+    <style name="Widget.TherapyAI.TextInputLayout" parent="Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+        <!-- Force the error text to be more visible in both light and dark modes -->
+        <item name="errorTextColor">#FF5252</item> <!-- Brighter red -->
+        <item name="boxStrokeErrorColor">#FF5252</item> <!-- Matching stroke color -->
+    </style>
 
 </resources>

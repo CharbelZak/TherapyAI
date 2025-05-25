@@ -13,7 +13,7 @@ import java.util.List;
 
 @Dao
 public interface CardDao {
-    @Query("SELECT * FROM card_items")
+    @Query("SELECT * FROM card_items ORDER BY position ASC")
     List<CardItem> getAllCards();
 
     @Query("SELECT * FROM card_items WHERE id = :id LIMIT 1")

@@ -116,11 +116,13 @@ public class CardViewModel extends AndroidViewModel {
 
     public void updateCardOrder(List<CardItem> orderedCards) {
         Log.d(TAG, "ViewModel: Requesting update order for " + orderedCards.size() + " cards.");
+        _isLoading.postValue(true);
         cardRepository.updateCardOrder(orderedCards, new CardRepository.OperationCallback() {
             @Override
             public void onSuccess() {
                 Log.d(TAG, "ViewModel: Card order updated via repo.");
                 _isLoading.postValue(false);
+                loadCardsInternal(currentLoadedCategory);
             }
             @Override
             public void onError(Exception e) {

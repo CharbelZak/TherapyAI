@@ -192,14 +192,20 @@ public class CardRepository {
     }
 
     /**
-     * Removes a specific category from a list of cards asynchronously.
+     * Removes a specific category from a list of cards asynchronously.     * 
      * @param categoryName Category to remove.
      * @param cardsToUpdate List of cards potentially containing the category.
      * @param callback Optional callback for success/failure notification.
      */
     public void removeCategoryFromCards(String categoryName, List<CardItem> cardsToUpdate, @Nullable OperationCallback callback) {
-        if (cardsToUpdate == null || cardsToUpdate.isEmpty() || categoryName == null) {
+        if (cardsToUpdate == null || categoryName == null) {
             if (callback != null) callback.onError(new IllegalArgumentException("Invalid arguments for category removal"));
+            return;
+        }
+        // If the list is empty, it's a valid case - just nothing to do
+        if (cardsToUpdate.isEmpty()) {
+            Log.d(TAG, "Repo: No cards to update for category removal: " + categoryName);
+            if (callback != null) callback.onSuccess();
             return;
         }
         databaseExecutor.execute(() -> {
@@ -234,10 +240,16 @@ public class CardRepository {
      * @param newName The new category name.
      * @param cardsToUpdate List of cards potentially containing the old category.
      * @param callback Optional callback for success/failure notification.
-     */
+     */    
     public void renameCategoryInCards(String oldName, String newName, List<CardItem> cardsToUpdate, @Nullable OperationCallback callback) {
-        if (cardsToUpdate == null || cardsToUpdate.isEmpty() || oldName == null || newName == null || oldName.equals(newName)) {
+        if (cardsToUpdate == null || oldName == null || newName == null || oldName.equals(newName)) {
             if (callback != null) callback.onError(new IllegalArgumentException("Invalid arguments for category rename"));
+            return;
+        }
+        // If the list is empty, it's a valid case - just nothing to do
+        if (cardsToUpdate.isEmpty()) {
+            Log.d(TAG, "Repo: No cards to update for category rename: " + oldName + " -> " + newName);
+            if (callback != null) callback.onSuccess();
             return;
         }
         databaseExecutor.execute(() -> {

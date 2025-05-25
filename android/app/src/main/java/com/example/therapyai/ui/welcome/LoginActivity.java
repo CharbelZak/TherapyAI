@@ -298,7 +298,8 @@ public class LoginActivity extends AppCompatActivity {
     private void showForgotPasswordDialog() {
         new AlertDialog.Builder(this)
                 .setTitle("Forgot Password")
-                .setMessage("Reset your password flow goes here.")
+                .setMessage("Feature un-supported yet. Spanish House developers, please tailor this feature to " +
+                        "the spanish house account handling policies.")
                 .setPositiveButton("OK", (dialog, which) -> dialog.dismiss())
                 .show();
     }

@@ -36,7 +36,7 @@ public class PatientQRFragment extends Fragment {
     public View onCreateView(LayoutInflater inflater, ViewGroup container,
                              Bundle savedInstanceState) {
 
-        View view = inflater.inflate(R.layout.fragment_patient_session, container, false);
+        View view = inflater.inflate(R.layout.fragment_patient_qr, container, false);
         View DialogView = inflater.inflate(R.layout.dialog_qr_code, container, false);
         acceptButton = view.findViewById(R.id.acceptButton);
         passphraseTextView = DialogView.findViewById(R.id.passphraseTextView);
@@ -130,11 +130,7 @@ public class PatientQRFragment extends Fragment {
         new AlertDialog.Builder(getContext())
                 .setTitle(R.string.terms_and_conditions_title)
                 .setMessage(R.string.terms_content_placeholder) // Load your actual terms here
-                .setPositiveButton(R.string.accept, (dialog, which) -> {
-
-                    dialog.dismiss();
-                })
-                .setNegativeButton(R.string.decline, (dialog, which) -> {
+                .setPositiveButton("Close", (dialog, which) -> {
                     dialog.dismiss();
                 })
                 .show();

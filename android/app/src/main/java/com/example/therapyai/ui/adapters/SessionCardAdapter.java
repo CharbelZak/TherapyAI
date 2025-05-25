@@ -67,13 +67,21 @@ public class SessionCardAdapter extends RecyclerView.Adapter<SessionCardAdapter.
         if (position < 0 || position >= cardItems.size()) {
             Log.e("SessionCardAdapter", "Invalid position in onBindViewHolder: " + position);
             return; // Avoid crash
-        }
-
+        }        
         CardItem item = cardItems.get(position);
 
         // Set basic content
         holder.titleTextView.setText(item.getTitle());
         holder.descriptionTextView.setText(item.getDescription());
+        
+        // Set session type if available
+        String sessionType = item.getType();
+        if (sessionType != null && !sessionType.isEmpty()) {
+            holder.sessionTypeTextView.setText(sessionType);
+            holder.sessionTypeTextView.setVisibility(View.VISIBLE);
+        } else {
+            holder.sessionTypeTextView.setVisibility(View.GONE);
+        }
 
         // Configure visibility based on edit mode
         holder.dragHandle.setVisibility(isEditMode ? View.VISIBLE : View.GONE);
@@ -436,11 +444,13 @@ public class SessionCardAdapter extends RecyclerView.Adapter<SessionCardAdapter.
             }
         }
         return RecyclerView.NO_POSITION; // Not found in the current display list
-    }
-
+    }    
+    
+    
     static class CardViewHolder extends RecyclerView.ViewHolder {
         TextView titleTextView;
         TextView descriptionTextView;
+        TextView sessionTypeTextView;
         ImageView dragHandle;
         ImageButton editButton;
         ImageButton deleteButton;
@@ -450,6 +460,7 @@ public class SessionCardAdapter extends RecyclerView.Adapter<SessionCardAdapter.
             super(itemView);
             titleTextView = itemView.findViewById(R.id.titleTextView);
             descriptionTextView = itemView.findViewById(R.id.descriptionTextView);
+            sessionTypeTextView = itemView.findViewById(R.id.sessionTypeTextView);
             dragHandle = itemView.findViewById(R.id.dragHandle);
             editButton = itemView.findViewById(R.id.editButton);
             deleteButton = itemView.findViewById(R.id.deleteButton);
