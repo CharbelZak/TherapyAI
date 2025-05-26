@@ -53,7 +53,7 @@
             android:layout_weight="1"
             android:text="@string/button_delete_session"
             android:textColor="?attr/colorOnError"
-            app:backgroundTint="?attr/colorErrorContainer"
+            app:backgroundTint="?attr/colorError"
             app:icon="@drawable/baseline_delete_forever_24"
             app:iconTint="?attr/colorOnError"
             android:layout_marginEnd="8dp"
