@@ -18,7 +18,7 @@
                 android:id="@+id/termsTextView"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Full terms and conditions will go here."
+                android:text="@string/login_terms_services"
                 android:textSize="16sp" />
         </ScrollView>
 
