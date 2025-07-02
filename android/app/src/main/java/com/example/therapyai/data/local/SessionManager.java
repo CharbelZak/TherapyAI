@@ -278,11 +278,24 @@ public class SessionManager {
     }
 
     public UserType getUserType() {
+        // DIAGNOSTIC: Log the context of getUserType call
+        Log.d(TAG, "DIAGNOSTIC: getUserType() called");
+        Log.d(TAG, "DIAGNOSTIC: Inactivity timer paused: " + isInactivityTimerPaused);
+        Log.d(TAG, "DIAGNOSTIC: Last activity time: " + lastActivityTime);
+        Log.d(TAG, "DIAGNOSTIC: Current time: " + System.currentTimeMillis());
+        Log.d(TAG, "DIAGNOSTIC: Time since last activity: " + (System.currentTimeMillis() - lastActivityTime) + "ms");
+        
         String stored = EphemeralPrefs.getInstance().getUserType();
-        if (stored == null) return null;
+        if (stored == null) {
+            Log.w(TAG, "DIAGNOSTIC: getUserType() returned null - no stored user type found");
+            return null;
+        }
         try {
-            return UserType.valueOf(stored.toUpperCase());
+            UserType result = UserType.valueOf(stored.toUpperCase());
+            Log.d(TAG, "DIAGNOSTIC: getUserType() successful: " + result);
+            return result;
         } catch (IllegalArgumentException e) {
+            Log.e(TAG, "DIAGNOSTIC: getUserType() failed to parse stored value: " + stored, e);
             return null;
         }
     }
