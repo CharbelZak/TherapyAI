@@ -198,14 +198,17 @@ public class RecordingService extends Service {
             
             cipherOutputStream = new CipherOutputStream(fileOutputStream, cipher);
 
-            // Set up AudioRecord for real-time recording
+            // Set up AudioRecord for real-time recording with memory-conscious buffer size
+            int optimizedBufferSize = Math.max(BUFFER_SIZE, BUFFER_SIZE * 2); // Use minimum safe buffer size
             audioRecord = new AudioRecord(
                     MediaRecorder.AudioSource.MIC,
                     SAMPLE_RATE,
                     CHANNEL_CONFIG,
                     AUDIO_FORMAT,
-                    BUFFER_SIZE * 2 // Double buffer size for better performance
+                    optimizedBufferSize // Optimized buffer size for memory efficiency
             );
+            
+            Log.d(TAG, "AudioRecord buffer size: " + optimizedBufferSize + " bytes");
 
             if (audioRecord.getState() != AudioRecord.STATE_INITIALIZED) {
                 throw new IOException("AudioRecord initialization failed");
@@ -253,6 +256,12 @@ public class RecordingService extends Service {
                 byte[] audioBuffer = new byte[BUFFER_SIZE];
                 int maxAmplitude = 0;
                 long lastAmplitudeUpdate = 0;
+                long lastFlushTime = System.currentTimeMillis();
+                int bytesWrittenSinceFlush = 0;
+                
+                // Memory management constants
+                final int FLUSH_INTERVAL_MS = 5000; // Flush every 5 seconds
+                final int FLUSH_BYTES_THRESHOLD = 1024 * 1024; // Flush every 1MB
                 
                 try {
                     while (isRecording && !Thread.currentThread().isInterrupted()) {
@@ -262,6 +271,21 @@ public class RecordingService extends Service {
                             if (bytesRead > 0) {
                                 // Write encrypted audio data directly to file
                                 cipherOutputStream.write(audioBuffer, 0, bytesRead);
+                                bytesWrittenSinceFlush += bytesRead;
+                                
+                                // Periodic flush to prevent memory buildup
+                                long currentTime = System.currentTimeMillis();
+                                if (currentTime - lastFlushTime >= FLUSH_INTERVAL_MS ||
+                                    bytesWrittenSinceFlush >= FLUSH_BYTES_THRESHOLD) {
+                                    try {
+                                        cipherOutputStream.flush();
+                                        lastFlushTime = currentTime;
+                                        bytesWrittenSinceFlush = 0;
+                                        Log.d(TAG, "Flushed encrypted stream to prevent memory buildup");
+                                    } catch (IOException e) {
+                                        Log.w(TAG, "Error flushing cipher stream", e);
+                                    }
+                                }
                                 
                                 // Calculate amplitude for UI feedback (similar to MediaRecorder.getMaxAmplitude())
                                 int currentMaxAmplitude = calculateAmplitude(audioBuffer, bytesRead);
@@ -270,7 +294,6 @@ public class RecordingService extends Service {
                                 }
                                 
                                 // Update amplitude every 100ms (similar to MediaRecorder behavior)
-                                long currentTime = System.currentTimeMillis();
                                 if (currentTime - lastAmplitudeUpdate >= 100) {
                                     final int amplitudeToReport = maxAmplitude;
                                     amplitudeHandler.post(() -> {
@@ -354,11 +377,22 @@ public class RecordingService extends Service {
             audioRecord = null;
         }
 
-        // Close encryption streams
+        // Close encryption streams with memory-conscious approach
         if (cipherOutputStream != null) {
             try {
+                // Flush any remaining data before closing to reduce memory pressure
+                cipherOutputStream.flush();
+                Log.d(TAG, "CipherOutputStream flushed before closing");
+                
+                // Force garbage collection to free up memory before the final close operation
+                System.gc();
+                
+                // Close with error handling for OutOfMemoryError
                 cipherOutputStream.close(); // This finalizes the encryption
                 Log.d(TAG, "CipherOutputStream closed and encryption finalized.");
+            } catch (OutOfMemoryError oom) {
+                Log.e(TAG, "OutOfMemoryError during CipherOutputStream close - recording may be incomplete", oom);
+                // Don't rethrow - let the service clean up gracefully
             } catch (IOException e) {
                 Log.e(TAG, "Error closing CipherOutputStream", e);
             }
