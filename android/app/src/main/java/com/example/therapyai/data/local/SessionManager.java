@@ -312,6 +312,11 @@ public class SessionManager {
         Log.d(TAG, "DIAGNOSTIC: ABSOLUTE_TIMEOUT: " + ABSOLUTE_TIMEOUT + "ms");
         
         isInactivityTimerPaused = true;
+        
+        // IMPORTANT: Refresh the last activity time when pausing to prevent session timeout
+        // This ensures that time spent in BaseSessionActivity doesn't count against session validity
+        updateLastActivityTime();
+        
         // Remove any pending inactivity checks or delayed logouts
         if (inactivityRunnable != null) {
             handler.removeCallbacks(inactivityRunnable);

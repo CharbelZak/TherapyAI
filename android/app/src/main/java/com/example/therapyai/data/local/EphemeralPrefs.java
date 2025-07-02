@@ -132,7 +132,15 @@ public class EphemeralPrefs {
             } catch (Exception e) {
                 Log.e(TAG, "DIAGNOSTIC: Could not get timing info", e);
             }
-            SessionManager.getInstance().requestReAuthentication();
+            
+            // Handle the case where the key was recreated after app crash but encrypted data still exists
+            if (shouldClearDataAndForceLogout(key)) {
+                Log.w(TAG, "Key mismatch detected (likely after app crash). Clearing all encrypted data and forcing logout.");
+                clearAll(); // Clear all encrypted data since it's now unreadable
+                SessionManager.getInstance().forceLogout();
+            } else {
+                SessionManager.getInstance().requestReAuthentication();
+            }
             return null;
         }
         catch (Exception e) { // Catch other crypto or general exceptions
@@ -170,6 +178,33 @@ public class EphemeralPrefs {
         } catch (Exception e) {
             Log.e(TAG, "Error determining session recovery", e);
             return false;
+        }
+    }
+    
+    /**
+     * Determine if we should clear all data and force logout vs request re-authentication
+     */
+    private boolean shouldClearDataAndForceLogout(String key) {
+        try {
+            // If this is a critical user credential key and we're getting decryption failures,
+            // it's likely the key was recreated after an app crash
+            boolean isUserCredentialKey = key.equals(KEY_USER_TYPE) || key.equals(KEY_USER_EMAIL) || key.equals(KEY_USER_ID);
+            
+            // Check if the app recently started (potential crash recovery)
+            boolean recentAppStart = (System.currentTimeMillis() - getAppStartTime()) < 60000; // 60 seconds
+            
+            // If we have user credential failures soon after app start, it's likely a key mismatch from crash
+            boolean shouldClearData = isUserCredentialKey && recentAppStart;
+            
+            Log.d(TAG, "shouldClearDataAndForceLogout: key=" + key +
+                  ", isUserCredentialKey=" + isUserCredentialKey +
+                  ", recentAppStart=" + recentAppStart +
+                  ", shouldClearData=" + shouldClearData);
+                  
+            return shouldClearData;
+        } catch (Exception e) {
+            Log.e(TAG, "Error determining clear data decision", e);
+            return false; // Default to re-auth on error
         }
     }
     

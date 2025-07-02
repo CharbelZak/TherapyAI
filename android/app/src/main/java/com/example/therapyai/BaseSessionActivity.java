@@ -1,6 +1,8 @@
 package com.example.therapyai;
 
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.view.WindowManager;
 
@@ -13,6 +15,11 @@ import org.jetbrains.annotations.Nullable;
 
 public abstract class BaseSessionActivity extends AppCompatActivity {
     private static final String TAG = "BaseSessionActivity";
+    
+    // Session refresh mechanism
+    private static final long SESSION_REFRESH_INTERVAL = 5 * 60 * 1000; // 5 minutes
+    private Handler sessionRefreshHandler;
+    private Runnable sessionRefreshRunnable;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -40,6 +47,9 @@ public abstract class BaseSessionActivity extends AppCompatActivity {
         
         // Notify AppStateTracker that we're in a session activity
         AppStateTracker.getInstance().enterSessionState();
+        
+        // Start background session refresh to prevent timeout
+        startSessionRefresh();
     }
 
     @Override
@@ -61,5 +71,54 @@ public abstract class BaseSessionActivity extends AppCompatActivity {
         
         // Notify AppStateTracker that we're leaving the session activity
         AppStateTracker.getInstance().exitSessionState();
+        
+        // Stop background session refresh
+        stopSessionRefresh();
+    }
+    
+    /**
+     * Start background session refresh to keep the session alive while user is actively using the activity
+     */
+    private void startSessionRefresh() {
+        Log.d(TAG, "Starting background session refresh every " + (SESSION_REFRESH_INTERVAL / 1000) + " seconds");
+        
+        if (sessionRefreshHandler == null) {
+            sessionRefreshHandler = new Handler(Looper.getMainLooper());
+        }
+        
+        sessionRefreshRunnable = new Runnable() {
+            @Override
+            public void run() {
+                // Refresh the session timer to prevent timeout
+                Log.d(TAG, "Background session refresh - updating last activity time");
+                SessionManager.getInstance().updateLastActivityTime();
+                
+                // Schedule next refresh
+                sessionRefreshHandler.postDelayed(this, SESSION_REFRESH_INTERVAL);
+            }
+        };
+        
+        // Start the first refresh
+        sessionRefreshHandler.postDelayed(sessionRefreshRunnable, SESSION_REFRESH_INTERVAL);
+    }
+    
+    /**
+     * Stop the background session refresh
+     */
+    private void stopSessionRefresh() {
+        Log.d(TAG, "Stopping background session refresh");
+        
+        if (sessionRefreshHandler != null && sessionRefreshRunnable != null) {
+            sessionRefreshHandler.removeCallbacks(sessionRefreshRunnable);
+            sessionRefreshRunnable = null;
+        }
+    }
+    
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        
+        // Ensure we clean up the session refresh handler
+        stopSessionRefresh();
     }
 }
