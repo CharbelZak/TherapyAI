@@ -79,3 +79,4 @@ docker-compose.yml
 /cloud/generate_pass.py
 .gitignore
 /self_notes
+android/log.out

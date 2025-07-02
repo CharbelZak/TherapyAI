@@ -14,16 +14,11 @@ public class HIPAAKeyManager {
     private static final String TAG = "HIPAAKeyManager";
 
     public static SecretKey getOrCreateKey() throws Exception {
-        // DIAGNOSTIC: Log keystore access attempt
-        Log.d(TAG, "DIAGNOSTIC: Attempting to get or create HIPAA key");
-        Log.d(TAG, "DIAGNOSTIC: Current time: " + System.currentTimeMillis());
-        Log.d(TAG, "DIAGNOSTIC: Thread: " + Thread.currentThread().getName());
-        
         KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
         keyStore.load(null);
 
         if (!keyStore.containsAlias(KEY_ALIAS)) {
-            Log.d(TAG, "DIAGNOSTIC: Key does not exist, creating new key with 12-hour auth validity");
+            Log.d(TAG, "Creating new HIPAA key with 12-hour authentication validity");
             KeyGenerator keyGenerator = KeyGenerator.getInstance(
                     KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
 
@@ -37,20 +32,10 @@ public class HIPAAKeyManager {
                     .setUserAuthenticationValidityDurationSeconds(60 * 60 * 12) // 12 hours - workday
                     .build());
 
-            SecretKey newKey = keyGenerator.generateKey();
-            Log.d(TAG, "DIAGNOSTIC: New key created successfully");
-            return newKey;
+            return keyGenerator.generateKey();
         }
 
-        Log.d(TAG, "DIAGNOSTIC: Key exists, retrieving from keystore");
-        try {
-            SecretKey existingKey = (SecretKey) keyStore.getKey(KEY_ALIAS, null);
-            Log.d(TAG, "DIAGNOSTIC: Existing key retrieved successfully");
-            return existingKey;
-        } catch (Exception e) {
-            Log.e(TAG, "DIAGNOSTIC: Failed to retrieve existing key: " + e.getClass().getSimpleName() + " - " + e.getMessage(), e);
-            throw e;
-        }
+        return (SecretKey) keyStore.getKey(KEY_ALIAS, null);
     }
 
     public static void deleteKey() throws Exception {
