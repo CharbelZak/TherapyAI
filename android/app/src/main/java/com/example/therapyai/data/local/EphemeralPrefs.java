@@ -71,9 +71,8 @@ public class EphemeralPrefs {
             Log.e(TAG, "Encryption failed: User not authenticated for Keystore key. Requesting re-auth.", unae);
             SessionManager.getInstance().requestReAuthentication();
         } catch (AEADBadTagException ae) { // Catch specific crypto exception that often indicates auth issues with GCM
-            Log.e(TAG, "Encryption failed: AEADBadTagException, possibly due to Keystore auth issue. Clearing data and forcing logout.", ae);
-            clearAll();
-            SessionManager.getInstance().forceLogout();
+            Log.e(TAG, "Encryption failed: AEADBadTagException, possibly due to Keystore auth issue. Requesting re-auth.", ae);
+            SessionManager.getInstance().requestReAuthentication();
         }
         catch (Exception e) { // Catch other crypto or general exceptions
             Log.e(TAG, "Encryption failed with general exception: " + e.getMessage() + ". Forcing logout.", e);
@@ -85,39 +84,42 @@ public class EphemeralPrefs {
         String base64 = sharedPreferences.getString(key, null);
         if (base64 == null) return null;
 
+        // DIAGNOSTIC: Log the decryption attempt context
+        Log.d(TAG, "DIAGNOSTIC: Attempting to decrypt key: " + key);
+        Log.d(TAG, "DIAGNOSTIC: Current thread: " + Thread.currentThread().getName());
+        Log.d(TAG, "DIAGNOSTIC: App process PID: " + android.os.Process.myPid());
+        
         try {
             SecretKey ephemeralKey = getMasterKey();
             if (ephemeralKey == null) {
-                Log.e(TAG, "No master key found for decryption. Requesting re-auth.");
+                Log.e(TAG, "DIAGNOSTIC: No master key found for decryption. Requesting re-auth.");
                 SessionManager.getInstance().requestReAuthentication();
                 return null;
             }
             
+            // DIAGNOSTIC: Log key state before decryption
+            Log.d(TAG, "DIAGNOSTIC: Master key obtained successfully. Key algorithm: " + ephemeralKey.getAlgorithm());
+            
             byte[] cipherData = Base64.decode(base64, Base64.NO_WRAP);
+            Log.d(TAG, "DIAGNOSTIC: Cipher data length: " + cipherData.length);
+            
             byte[] decrypted = AESUtil.decryptAesGcm(cipherData, ephemeralKey);
+            Log.d(TAG, "DIAGNOSTIC: Decryption successful for key: " + key);
             return new String(decrypted, "UTF-8");
         } catch (UserNotAuthenticatedException unae) {
-            Log.e(TAG, "Decryption failed: User not authenticated for Keystore key. Requesting re-auth.", unae);
+            Log.e(TAG, "DIAGNOSTIC: UserNotAuthenticatedException - Keystore key not authenticated. Time since last auth may have exceeded validity period.", unae);
             SessionManager.getInstance().requestReAuthentication();
             return null;
         } catch (AEADBadTagException ae) { // Catch specific crypto exception
-            Log.e(TAG, "Decryption failed: AEADBadTagException - Keystore key was invalidated/recreated for key: " + key, ae);
-            
-            // Check if this is a session recovery scenario
-            if (shouldAttemptSessionRecovery(key)) {
-                Log.w(TAG, "AEADBadTagException during potential session recovery for key: " + key + ". Attempting re-authentication.");
-                SessionManager.getInstance().requestReAuthentication();
-                return null;
-            } else {
-                Log.w(TAG, "AEADBadTagException outside recovery context for key: " + key + ". Clearing data and forcing logout.");
-                // Key has been invalidated/recreated - clear all encrypted data and force logout
-                clearAll();
-                SessionManager.getInstance().forceLogout();
-                return null;
-            }
+            Log.e(TAG, "DIAGNOSTIC: AEADBadTagException - GCM tag verification failed. This typically indicates:", ae);
+            Log.e(TAG, "DIAGNOSTIC: 1. Key authentication expired during long session");
+            Log.e(TAG, "DIAGNOSTIC: 2. Key was recreated/invalidated while encrypted data still exists");
+            Log.e(TAG, "DIAGNOSTIC: 3. Data corruption or wrong key being used");
+            SessionManager.getInstance().requestReAuthentication();
+            return null;
         }
         catch (Exception e) { // Catch other crypto or general exceptions
-            Log.e(TAG, "Decryption failed with general exception: " + e.getClass().getSimpleName() + " - " + e.getMessage(), e);
+            Log.e(TAG, "DIAGNOSTIC: General decryption exception: " + e.getClass().getSimpleName() + " - " + e.getMessage(), e);
             SessionManager.getInstance().forceLogout(); // For other unexpected errors, logout might be safer
             return null;
         }

@@ -26,6 +26,12 @@ public abstract class BaseSessionActivity extends AppCompatActivity {
     }    @Override
     protected void onResume() {
         super.onResume();
+        
+        // DIAGNOSTIC: Log session activity lifecycle
+        Log.d(TAG, "DIAGNOSTIC: BaseSessionActivity.onResume() - " + this.getClass().getSimpleName());
+        Log.d(TAG, "DIAGNOSTIC: Task ID: " + getTaskId());
+        Log.d(TAG, "DIAGNOSTIC: Current time: " + System.currentTimeMillis());
+        
         // Pause the inactivity timer while this form is active
         Log.d(TAG, "onResume: Pausing session inactivity timer.");
         SessionManager.getInstance().pauseInactivityTimer();
@@ -37,6 +43,13 @@ public abstract class BaseSessionActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        
+        // DIAGNOSTIC: Log session activity lifecycle
+        Log.d(TAG, "DIAGNOSTIC: BaseSessionActivity.onPause() - " + this.getClass().getSimpleName());
+        Log.d(TAG, "DIAGNOSTIC: Task ID: " + getTaskId());
+        Log.d(TAG, "DIAGNOSTIC: Current time: " + System.currentTimeMillis());
+        Log.d(TAG, "DIAGNOSTIC: Is finishing: " + isFinishing());
+        
         // Resume the inactivity timer when leaving this form
         Log.d(TAG, "onPause: Resuming session inactivity timer.");
         SessionManager.getInstance().resumeInactivityTimer();

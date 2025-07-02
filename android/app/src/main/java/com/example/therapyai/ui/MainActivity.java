@@ -37,15 +37,25 @@ public class MainActivity extends BaseSignedActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        Log.d("MainActivity", "onCreate");
-
+        
+        // DIAGNOSTIC: Log MainActivity creation context
+        Log.d(TAG, "DIAGNOSTIC: MainActivity.onCreate() started");
+        Log.d(TAG, "DIAGNOSTIC: Intent extras: " + (getIntent().getExtras() != null ? getIntent().getExtras().keySet() : "none"));
+        Log.d(TAG, "DIAGNOSTIC: Task ID: " + getTaskId());
+        Log.d(TAG, "DIAGNOSTIC: Process PID: " + android.os.Process.myPid());
+        
         setContentView(R.layout.activity_main);
 
+        Log.d(TAG, "DIAGNOSTIC: About to call SessionManager.getInstance().getUserType()");
         currentType = SessionManager.getInstance().getUserType();
+        
         if (currentType == null) {
+            Log.w(TAG, "DIAGNOSTIC: currentType is null, calling logoutAndGoToWelcome()");
             logoutAndGoToWelcome();
             return;
         }
+        
+        Log.d(TAG, "DIAGNOSTIC: MainActivity.onCreate() completed successfully with userType: " + currentType);
 
         Log.d("UserType", "Use Type: " + currentType);
 
