@@ -259,9 +259,9 @@ public class RecordingService extends Service {
                 long lastFlushTime = System.currentTimeMillis();
                 int bytesWrittenSinceFlush = 0;
                 
-                // Memory management constants
-                final int FLUSH_INTERVAL_MS = 5000; // Flush every 5 seconds
-                final int FLUSH_BYTES_THRESHOLD = 1024 * 1024; // Flush every 1MB
+                // More aggressive memory management constants
+                final int FLUSH_INTERVAL_MS = 2000; // Flush every 2 seconds (more frequent)
+                final int FLUSH_BYTES_THRESHOLD = 256 * 1024; // Flush every 256KB (much smaller)
                 
                 try {
                     while (isRecording && !Thread.currentThread().isInterrupted()) {
@@ -281,9 +281,20 @@ public class RecordingService extends Service {
                                         cipherOutputStream.flush();
                                         lastFlushTime = currentTime;
                                         bytesWrittenSinceFlush = 0;
+                                        
+                                        // Trigger garbage collection after every few flushes to free memory
+                                        if ((currentTime / FLUSH_INTERVAL_MS) % 10 == 0) {
+                                            System.gc();
+                                            Log.d(TAG, "Triggered GC after cipher flush");
+                                        }
+                                        
                                         Log.d(TAG, "Flushed encrypted stream to prevent memory buildup");
                                     } catch (IOException e) {
                                         Log.w(TAG, "Error flushing cipher stream", e);
+                                    } catch (OutOfMemoryError oom) {
+                                        Log.e(TAG, "OutOfMemoryError during flush - stopping recording", oom);
+                                        isRecording = false;
+                                        break;
                                     }
                                 }
                                 
