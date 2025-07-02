@@ -306,23 +306,37 @@ public class SessionManager {
      * The absolute background timeout (15 mins) still applies.
      */
     public void pauseInactivityTimer() {
-        Log.d(TAG, "Pausing inactivity timer.");
+        Log.d(TAG, "DIAGNOSTIC: Pausing inactivity timer.");
+        Log.d(TAG, "DIAGNOSTIC: Timer already paused: " + isInactivityTimerPaused);
+        Log.d(TAG, "DIAGNOSTIC: Time since last activity: " + (System.currentTimeMillis() - lastActivityTime) + "ms");
+        Log.d(TAG, "DIAGNOSTIC: ABSOLUTE_TIMEOUT: " + ABSOLUTE_TIMEOUT + "ms");
+        
         isInactivityTimerPaused = true;
         // Remove any pending inactivity checks or delayed logouts
         if (inactivityRunnable != null) {
             handler.removeCallbacks(inactivityRunnable);
+            Log.d(TAG, "DIAGNOSTIC: Removed pending inactivity runnable");
         }
         cancelDelayedLogout(); // Ensure delayed logout is also cancelled
+        Log.d(TAG, "DIAGNOSTIC: Inactivity timer paused successfully");
     }
 
     /**
      * Resumes the inactivity timer checks. Resets the last activity time.
      */
     public void resumeInactivityTimer() {
-        if (!isInactivityTimerPaused) return; // Only resume if it was paused
-        Log.d(TAG, "Resuming inactivity timer.");
+        if (!isInactivityTimerPaused) {
+            Log.d(TAG, "DIAGNOSTIC: resumeInactivityTimer called but timer was not paused");
+            return; // Only resume if it was paused
+        }
+        Log.d(TAG, "DIAGNOSTIC: Resuming inactivity timer.");
+        Log.d(TAG, "DIAGNOSTIC: Time since last activity before resume: " + (System.currentTimeMillis() - lastActivityTime) + "ms");
+        
         isInactivityTimerPaused = false;
         updateLastActivityTime(); // Restart the timer logic immediately
+        
+        Log.d(TAG, "DIAGNOSTIC: Time since last activity after updateLastActivityTime: " + (System.currentTimeMillis() - lastActivityTime) + "ms");
+        Log.d(TAG, "DIAGNOSTIC: Inactivity timer resumed successfully");
     }
 
     /**
@@ -385,5 +399,12 @@ public class SessionManager {
     }
     public String getUserDateOfBirth() {
         return EphemeralPrefs.getInstance().getUserDateOfBirth();
+    }
+
+    /**
+     * Get the last activity time for diagnostic purposes
+     */
+    public long getLastActivityTime() {
+        return lastActivityTime;
     }
 }

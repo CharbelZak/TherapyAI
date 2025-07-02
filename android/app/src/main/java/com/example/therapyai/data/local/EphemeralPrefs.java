@@ -107,14 +107,31 @@ public class EphemeralPrefs {
             Log.d(TAG, "DIAGNOSTIC: Decryption successful for key: " + key);
             return new String(decrypted, "UTF-8");
         } catch (UserNotAuthenticatedException unae) {
-            Log.e(TAG, "DIAGNOSTIC: UserNotAuthenticatedException - Keystore key not authenticated. Time since last auth may have exceeded validity period.", unae);
+            Log.e(TAG, "DIAGNOSTIC: UserNotAuthenticatedException - Keystore key not authenticated for key: " + key, unae);
+            Log.e(TAG, "DIAGNOSTIC: This usually means the 12-hour authentication period expired");
+            Log.e(TAG, "DIAGNOSTIC: Session manager inactivity timer paused: " +
+                (SessionManager.getInstance() != null ? "unknown" : "SessionManager not available"));
+            try {
+                Log.e(TAG, "DIAGNOSTIC: Time since last activity: " +
+                    (System.currentTimeMillis() - SessionManager.getInstance().getLastActivityTime()) + "ms");
+            } catch (Exception e) {
+                Log.e(TAG, "DIAGNOSTIC: Could not get last activity time", e);
+            }
             SessionManager.getInstance().requestReAuthentication();
             return null;
         } catch (AEADBadTagException ae) { // Catch specific crypto exception
-            Log.e(TAG, "DIAGNOSTIC: AEADBadTagException - GCM tag verification failed. This typically indicates:", ae);
+            Log.e(TAG, "DIAGNOSTIC: AEADBadTagException for key: " + key + " - GCM tag verification failed.", ae);
+            Log.e(TAG, "DIAGNOSTIC: This typically indicates:");
             Log.e(TAG, "DIAGNOSTIC: 1. Key authentication expired during long session");
             Log.e(TAG, "DIAGNOSTIC: 2. Key was recreated/invalidated while encrypted data still exists");
             Log.e(TAG, "DIAGNOSTIC: 3. Data corruption or wrong key being used");
+            try {
+                Log.e(TAG, "DIAGNOSTIC: Time since last activity: " +
+                    (System.currentTimeMillis() - SessionManager.getInstance().getLastActivityTime()) + "ms");
+                Log.e(TAG, "DIAGNOSTIC: Session timeout thresholds - Inactivity: " + (14 * 60 * 1000) + "ms, Absolute: " + (15 * 60 * 1000) + "ms");
+            } catch (Exception e) {
+                Log.e(TAG, "DIAGNOSTIC: Could not get timing info", e);
+            }
             SessionManager.getInstance().requestReAuthentication();
             return null;
         }

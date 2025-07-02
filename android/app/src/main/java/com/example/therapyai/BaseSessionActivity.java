@@ -34,6 +34,8 @@ public abstract class BaseSessionActivity extends AppCompatActivity {
         
         // Pause the inactivity timer while this form is active
         Log.d(TAG, "onResume: Pausing session inactivity timer.");
+        Log.d(TAG, "DIAGNOSTIC: Before pause - Session valid: " + SessionManager.getInstance().isSessionValid());
+        Log.d(TAG, "DIAGNOSTIC: Before pause - Last activity time: " + SessionManager.getInstance().getLastActivityTime());
         SessionManager.getInstance().pauseInactivityTimer();
         
         // Notify AppStateTracker that we're in a session activity
@@ -52,7 +54,10 @@ public abstract class BaseSessionActivity extends AppCompatActivity {
         
         // Resume the inactivity timer when leaving this form
         Log.d(TAG, "onPause: Resuming session inactivity timer.");
+        Log.d(TAG, "DIAGNOSTIC: Before resume - Session valid: " + SessionManager.getInstance().isSessionValid());
+        Log.d(TAG, "DIAGNOSTIC: Before resume - Last activity time: " + SessionManager.getInstance().getLastActivityTime());
         SessionManager.getInstance().resumeInactivityTimer();
+        Log.d(TAG, "DIAGNOSTIC: After resume - Last activity time: " + SessionManager.getInstance().getLastActivityTime());
         
         // Notify AppStateTracker that we're leaving the session activity
         AppStateTracker.getInstance().exitSessionState();
