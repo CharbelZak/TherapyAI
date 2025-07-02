@@ -17,7 +17,7 @@ public abstract class BaseSessionActivity extends AppCompatActivity {
     private static final String TAG = "BaseSessionActivity";
     
     // Session refresh mechanism
-    private static final long SESSION_REFRESH_INTERVAL = 5 * 60 * 1000; // 5 minutes
+    private static final long SESSION_REFRESH_INTERVAL = 3 * 60 * 1000; // 3 minutes (more frequent to ensure session stays alive)
     private Handler sessionRefreshHandler;
     private Runnable sessionRefreshRunnable;
 

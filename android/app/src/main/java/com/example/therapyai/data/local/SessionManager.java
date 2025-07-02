@@ -66,6 +66,9 @@ public class SessionManager {
     private SessionManager(Context context) {
         this.appContext = context.getApplicationContext();
         this.handler = new Handler(Looper.getMainLooper());
+        // Initialize lastActivityTime to current time to prevent immediate timeouts
+        this.lastActivityTime = System.currentTimeMillis();
+        Log.d(TAG, "DIAGNOSTIC: SessionManager initialized with lastActivityTime: " + lastActivityTime);
     }
 
     public static synchronized void init(Context context) {
@@ -86,12 +89,16 @@ public class SessionManager {
      * Resets the inactivity timer.
      */
     public void updateLastActivityTime() {
+        long previousTime = lastActivityTime;
         lastActivityTime = System.currentTimeMillis();
+        Log.d(TAG, "DIAGNOSTIC: updateLastActivityTime() - Previous: " + previousTime + ", New: " + lastActivityTime);
+        
         cancelDelayedLogout(); // Cancel pending delayed logout
         if (!isInactivityTimerPaused) {
             resetInactivityTimer();
+            Log.d(TAG, "DIAGNOSTIC: Timer not paused - reset inactivity timer");
         } else {
-            Log.d(TAG, "Inactivity timer is paused, not resetting callbacks.");
+            Log.d(TAG, "DIAGNOSTIC: Timer paused - updated timestamp but not resetting callbacks");
         }
     }
 
@@ -101,12 +108,25 @@ public class SessionManager {
      * - 2) The user hasn't exceeded the absolute timeout (15min)
      */
     public boolean isSessionValid() {
-
+        Log.d(TAG, "DIAGNOSTIC: isSessionValid() called");
+        
         if (getUserType() == null || getUserId() == null) {
+            Log.d(TAG, "DIAGNOSTIC: Session invalid - missing user data");
             return false;
         }
-        long inactiveDuration = System.currentTimeMillis() - lastActivityTime;
-        return (inactiveDuration <= ABSOLUTE_TIMEOUT);
+        
+        long currentTime = System.currentTimeMillis();
+        long inactiveDuration = currentTime - lastActivityTime;
+        boolean isValid = (inactiveDuration <= ABSOLUTE_TIMEOUT);
+        
+        Log.d(TAG, "DIAGNOSTIC: Session validation - Current: " + currentTime +
+               ", Last activity: " + lastActivityTime +
+               ", Inactive duration: " + inactiveDuration + "ms" +
+               ", Absolute timeout: " + ABSOLUTE_TIMEOUT + "ms" +
+               ", Timer paused: " + isInactivityTimerPaused +
+               ", Valid: " + isValid);
+               
+        return isValid;
     }
 
     /**
