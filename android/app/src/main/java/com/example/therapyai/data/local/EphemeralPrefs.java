@@ -101,12 +101,20 @@ public class EphemeralPrefs {
             SessionManager.getInstance().requestReAuthentication();
             return null;
         } catch (AEADBadTagException ae) { // Catch specific crypto exception
-            Log.e(TAG, "Decryption failed: AEADBadTagException - Keystore key was invalidated/recreated. Clearing encrypted data and forcing logout.", ae);
+            Log.e(TAG, "Decryption failed: AEADBadTagException - Keystore key was invalidated/recreated for key: " + key, ae);
             
-            // Key has been invalidated/recreated - clear all encrypted data and force logout
-            clearAll();
-            SessionManager.getInstance().forceLogout();
-            return null;
+            // Check if this is a session recovery scenario
+            if (shouldAttemptSessionRecovery(key)) {
+                Log.w(TAG, "AEADBadTagException during potential session recovery for key: " + key + ". Attempting re-authentication.");
+                SessionManager.getInstance().requestReAuthentication();
+                return null;
+            } else {
+                Log.w(TAG, "AEADBadTagException outside recovery context for key: " + key + ". Clearing data and forcing logout.");
+                // Key has been invalidated/recreated - clear all encrypted data and force logout
+                clearAll();
+                SessionManager.getInstance().forceLogout();
+                return null;
+            }
         }
         catch (Exception e) { // Catch other crypto or general exceptions
             Log.e(TAG, "Decryption failed with general exception: " + e.getClass().getSimpleName() + " - " + e.getMessage(), e);
@@ -114,6 +122,50 @@ public class EphemeralPrefs {
             return null;
         }
     }
+    /**
+     * Determine if we should attempt session recovery based on the key being decrypted
+     * and whether we're currently in a session or just restarted from a crash
+     */
+    private boolean shouldAttemptSessionRecovery(String key) {
+        try {
+            // Check if we're currently in a session
+            boolean currentlyInSession = com.example.therapyai.util.AppStateTracker.getInstance().isInSession();
+            
+            // Check if this is a user credential key (these should always force logout if failing)
+            boolean isUserCredentialKey = key.equals(KEY_USER_TYPE) || key.equals(KEY_USER_EMAIL) || key.equals(KEY_USER_PASSWORD);
+            
+            // Only attempt recovery if:
+            // 1. We're currently in a session, OR
+            // 2. This is not a critical user credential key
+            // 3. The app recently started (potential crash recovery)
+            boolean recentAppStart = (System.currentTimeMillis() - getAppStartTime()) < 30000; // 30 seconds
+            
+            boolean shouldRecover = currentlyInSession || (!isUserCredentialKey && recentAppStart);
+            
+            Log.d(TAG, "Session recovery decision: currentlyInSession=" + currentlyInSession +
+                  ", isUserCredentialKey=" + isUserCredentialKey +
+                  ", recentAppStart=" + recentAppStart +
+                  ", shouldRecover=" + shouldRecover);
+                  
+            return shouldRecover;
+        } catch (Exception e) {
+            Log.e(TAG, "Error determining session recovery", e);
+            return false;
+        }
+    }
+    
+    /**
+     * Get app start time for crash recovery detection
+     */
+    private long getAppStartTime() {
+        try {
+            // Use a simple approach - check when the Application class was initialized
+            return SessionManager.getInstance().getAppStartTime();
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
     /**
      * Master Key from Keystore
      */

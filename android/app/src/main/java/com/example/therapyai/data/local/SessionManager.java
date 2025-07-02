@@ -26,6 +26,7 @@ public class SessionManager {
     private static final long ABSOLUTE_TIMEOUT   = 15 * 60 * 1000; // 15 minutes
 
     private static SessionManager instance;
+    private long appStartTime = System.currentTimeMillis();
 
     private final Context appContext;
     private final Handler handler;
@@ -320,6 +321,13 @@ public class SessionManager {
         }
         
         updateLastActivityTime(); // Restart the timer logic immediately
+    }
+
+    /**
+     * Get the app start time for crash recovery detection
+     */
+    public long getAppStartTime() {
+        return appStartTime;
     }
 
     public void setUserId(String userId) {
