@@ -46,7 +46,7 @@ public class RecordingService extends Service {
     private static final int NOTIFICATION_ID = 1;    private final IBinder binder = new LocalBinder();
     // Real-time encryption components
     private AudioRecord audioRecord;
-    private CipherOutputStream cipherOutputStream;
+    private Cipher encryptionCipher; // MODIFIED: Replaced CipherOutputStream with a direct Cipher object
     private FileOutputStream fileOutputStream;
     private Thread recordingThread;
     
@@ -147,7 +147,7 @@ public class RecordingService extends Service {
      * 1. Generates a Data Encryption Key (DEK).
      * 2. Encrypts the DEK with a Key Encryption Key (KEK) from Android Keystore.
      * 3. Sets up AudioRecord with CipherOutputStream for real-time encryption.
-     * 4. Records audio directly to encrypted file (no temporary raw file).
+     * 4. Records audio directly to encrypted file (no temporary raw file needed).
      *
      * @throws IOException If file operations or AudioRecord setup fails.
      * @throws SecurityException If KEK access requires user authentication and it's not provided,
@@ -176,7 +176,7 @@ public class RecordingService extends Service {
             // 3. Encrypt plaintext DEK with KEK
             kekEncryptedDekWithIv = AESUtil.encryptAesGcm(dekBytesPlain, kek);
             currentEncryptedDEK_b64 = Base64.encodeToString(kekEncryptedDekWithIv, Base64.NO_WRAP);
-            Log.d(TAG, "DEK encrypted with KEK. Encrypted DEK (b64 prefix): " + 
+            Log.d(TAG, "DEK encrypted with KEK. Encrypted DEK (b64 prefix): " +
                     (currentEncryptedDEK_b64.length() > 16 ? currentEncryptedDEK_b64.substring(0,16) : currentEncryptedDEK_b64));
 
             // --- Real-time Encryption Setup ---
@@ -187,16 +187,18 @@ public class RecordingService extends Service {
                 Log.w(TAG, "Could not delete existing encrypted file: " + encryptedRecordingFile.getName());
             }            // Set up encrypted output stream
             fileOutputStream = new FileOutputStream(encryptedRecordingFile);
-            Cipher cipher = AESUtil.createEncryptionCipher(currentSessionDEK_plaintext);
-            
+            // MODIFIED: Create and store a Cipher instance instead of CipherOutputStream
+            encryptionCipher = AESUtil.createEncryptionCipher(currentSessionDEK_plaintext);
+
             // Write the IV to the beginning of the file (required for decryption)
-            byte[] iv = cipher.getIV();
+            byte[] iv = encryptionCipher.getIV();
             if (iv == null || iv.length != AESUtil.GCM_IV_LENGTH) {
                 throw new SecurityException("Generated IV is not of the expected GCM length.");
             }
             fileOutputStream.write(iv);
             
-            cipherOutputStream = new CipherOutputStream(fileOutputStream, cipher);
+            // REMOVED: CipherOutputStream is no longer used.
+            // cipherOutputStream = new CipherOutputStream(fileOutputStream, cipher);
 
             // Set up AudioRecord for real-time recording with memory-conscious buffer size
             int optimizedBufferSize = Math.max(BUFFER_SIZE, BUFFER_SIZE * 2); // Use minimum safe buffer size
@@ -246,7 +248,8 @@ public class RecordingService extends Service {
         }    }
 
     /**
-     * Starts the recording thread that reads from AudioRecord and writes encrypted data to file.
+     * This thread manually encrypts chunks of data using Cipher.update()
+     * to avoid the large memory footprint of CipherOutputStream, thus preventing OOM errors.
      */
     private void startRecordingThread() {
         recordingThread = new Thread(new Runnable() {
@@ -256,54 +259,27 @@ public class RecordingService extends Service {
                 byte[] audioBuffer = new byte[BUFFER_SIZE];
                 int maxAmplitude = 0;
                 long lastAmplitudeUpdate = 0;
-                long lastFlushTime = System.currentTimeMillis();
-                int bytesWrittenSinceFlush = 0;
-                
-                // More aggressive memory management constants
-                final int FLUSH_INTERVAL_MS = 2000; // Flush every 2 seconds (more frequent)
-                final int FLUSH_BYTES_THRESHOLD = 256 * 1024; // Flush every 256KB (much smaller)
-                
+
                 try {
                     while (isRecording && !Thread.currentThread().isInterrupted()) {
                         if (!isPaused) {
                             int bytesRead = audioRecord.read(audioBuffer, 0, audioBuffer.length);
-                            
+
                             if (bytesRead > 0) {
-                                // Write encrypted audio data directly to file
-                                cipherOutputStream.write(audioBuffer, 0, bytesRead);
-                                bytesWrittenSinceFlush += bytesRead;
-                                
-                                // Periodic flush to prevent memory buildup
-                                long currentTime = System.currentTimeMillis();
-                                if (currentTime - lastFlushTime >= FLUSH_INTERVAL_MS ||
-                                    bytesWrittenSinceFlush >= FLUSH_BYTES_THRESHOLD) {
-                                    try {
-                                        cipherOutputStream.flush();
-                                        lastFlushTime = currentTime;
-                                        bytesWrittenSinceFlush = 0;
-                                        
-                                        // Trigger garbage collection after every few flushes to free memory
-                                        if ((currentTime / FLUSH_INTERVAL_MS) % 10 == 0) {
-                                            System.gc();
-                                            Log.d(TAG, "Triggered GC after cipher flush");
-                                        }
-                                        
-                                        Log.d(TAG, "Flushed encrypted stream to prevent memory buildup");
-                                    } catch (IOException e) {
-                                        Log.w(TAG, "Error flushing cipher stream", e);
-                                    } catch (OutOfMemoryError oom) {
-                                        Log.e(TAG, "OutOfMemoryError during flush - stopping recording", oom);
-                                        isRecording = false;
-                                        break;
-                                    }
+                                // Manually encrypt the chunk and write directly to the file stream.
+                                // This is highly memory efficient.
+                                byte[] encryptedChunk = encryptionCipher.update(audioBuffer, 0, bytesRead);
+                                if (encryptedChunk != null) {
+                                    fileOutputStream.write(encryptedChunk);
                                 }
-                                
+
                                 // Calculate amplitude for UI feedback (similar to MediaRecorder.getMaxAmplitude())
+                                long currentTime = System.currentTimeMillis();
                                 int currentMaxAmplitude = calculateAmplitude(audioBuffer, bytesRead);
                                 if (currentMaxAmplitude > maxAmplitude) {
                                     maxAmplitude = currentMaxAmplitude;
                                 }
-                                
+
                                 // Update amplitude every 100ms (similar to MediaRecorder behavior)
                                 if (currentTime - lastAmplitudeUpdate >= 100) {
                                     final int amplitudeToReport = maxAmplitude;
@@ -322,7 +298,7 @@ public class RecordingService extends Service {
                         } else {
                             // Paused - just sleep to avoid busy waiting
                             try {
-                                Thread.sleep(10);
+                                Thread.sleep(100);
                             } catch (InterruptedException e) {
                                 Thread.currentThread().interrupt();
                                 break;
@@ -335,7 +311,7 @@ public class RecordingService extends Service {
                     // Clear sensitive audio buffer
                     Arrays.fill(audioBuffer, (byte) 0);
                 }
-                
+
                 Log.d(TAG, "Recording thread finished");
             }
         });
@@ -359,10 +335,17 @@ public class RecordingService extends Service {
         return maxAmplitude;
     }
 
+    /**
+     * Handles the finalization of the manual encryption and cleans up resources.
+     * It now calls cipher.doFinal() to complete the encryption process, which is critical for
+     * stream integrity (especially for GCM mode), and then closes the file stream.
+     */
     private void stopRecordingInternal(boolean stopForegroundService, boolean encryptionSetupFailed) {
         Log.d(TAG, "stopRecordingInternal called. stopForeground=" + stopForegroundService + ", encryptionSetupFailed=" + encryptionSetupFailed);
 
-        // Stop recording thread first
+        // Signal the recording thread to stop and wait for it to finish.
+        isRecording = false;
+        isPaused = false;
         if (recordingThread != null && recordingThread.isAlive()) {
             recordingThread.interrupt();
             try {
@@ -388,40 +371,39 @@ public class RecordingService extends Service {
             audioRecord = null;
         }
 
-        // Close encryption streams with memory-conscious approach
-        if (cipherOutputStream != null) {
-            try {
-                // Flush any remaining data before closing to reduce memory pressure
-                cipherOutputStream.flush();
-                Log.d(TAG, "CipherOutputStream flushed before closing");
-                
-                // Force garbage collection to free up memory before the final close operation
-                System.gc();
-                
-                // Close with error handling for OutOfMemoryError
-                cipherOutputStream.close(); // This finalizes the encryption
-                Log.d(TAG, "CipherOutputStream closed and encryption finalized.");
-            } catch (OutOfMemoryError oom) {
-                Log.e(TAG, "OutOfMemoryError during CipherOutputStream close - recording may be incomplete", oom);
-                // Don't rethrow - let the service clean up gracefully
-            } catch (IOException e) {
-                Log.e(TAG, "Error closing CipherOutputStream", e);
+        // Finalize encryption and close streams
+        try {
+            // IMPORTANT: Finalize the encryption to process any remaining buffered data
+            // and append the GCM authentication tag to the end of the file.
+            if (encryptionCipher != null && fileOutputStream != null) {
+                Log.d(TAG, "Finalizing encryption with doFinal()...");
+                byte[] finalBlock = encryptionCipher.doFinal();
+                if (finalBlock != null) {
+                    fileOutputStream.write(finalBlock);
+                    Log.d(TAG, "Final encryption block and auth tag written to file.");
+                }
             }
-            cipherOutputStream = null;
+        } catch (Exception e) {
+            Log.e(TAG, "Error finalizing encryption (doFinal). File will likely be corrupt.", e);
+            encryptionSetupFailed = true; // Mark as failed to trigger cleanup
+        } finally {
+            // Always try to close the underlying file stream.
+            if (fileOutputStream != null) {
+                try {
+                    fileOutputStream.close();
+                    Log.d(TAG, "FileOutputStream closed.");
+                } catch (IOException e) {
+                    Log.e(TAG, "Error closing FileOutputStream", e);
+                }
+            }
+            // Clear the cipher and stream references
+            fileOutputStream = null;
+            encryptionCipher = null;
         }
 
-        if (fileOutputStream != null) {
-            try {
-                fileOutputStream.close();
-                Log.d(TAG, "FileOutputStream closed.");
-            } catch (IOException e) {
-                Log.e(TAG, "Error closing FileOutputStream", e);
-            }
-            fileOutputStream = null;
-        }
 
         // Validate encryption if recording was successful
-        if (!encryptionSetupFailed && encryptedRecordingFile != null && encryptedRecordingFile.exists() && 
+        if (!encryptionSetupFailed && encryptedRecordingFile != null && encryptedRecordingFile.exists() &&
             currentSessionDEK_plaintext != null) {
             if (validateEncryptedRecording()) {
                 Log.i(TAG, "Real-time encryption validation passed.");
@@ -434,9 +416,6 @@ public class RecordingService extends Service {
                 encryptedRecordingFile = null;
             }
         }
-
-        isRecording = false;
-        isPaused = false;
 
         if (stopForegroundService) {
             Log.d(TAG, "Stopping foreground service state.");
@@ -603,7 +582,7 @@ public class RecordingService extends Service {
         info.append("\n");
         info.append("- currentSessionDEK_plaintext: ").append(currentSessionDEK_plaintext != null ? "present" : "null").append("\n");
         info.append("- currentEncryptedDEK_b64: ").append(currentEncryptedDEK_b64 != null ? "present (length: " + currentEncryptedDEK_b64.length() + ")" : "null").append("\n");
-        info.append("- cipherOutputStream: ").append(cipherOutputStream != null ? "present" : "null").append("\n");
+        info.append("- encryptionCipher: ").append(encryptionCipher != null ? "present" : "null").append("\n");
         return info.toString();
     }
 }
