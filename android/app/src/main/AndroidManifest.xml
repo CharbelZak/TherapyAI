@@ -15,7 +15,7 @@
         android:fullBackupContent="false"
         android:allowClearUserData="true"
         android:hardwareAccelerated="true"
-        android:largeHeap="false"
+        android:largeHeap="true"
         android:extractNativeLibs="false"
         tools:targetApi="31">
 <!--        android:allowBackup="true"-->

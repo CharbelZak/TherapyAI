@@ -80,15 +80,12 @@ public abstract class BaseSignedActivity extends AppCompatActivity
     @Override
     protected void onResume() {
         super.onResume();
-        // Check if user was backgrounded too long ( > 15 min = force logout )
-        SessionManager.getInstance().checkForegroundStatus();
-        // If session is no longer valid, navigate away
         if (!SessionManager.getInstance().isSessionValid()) {
             navigateToWelcome();
-        } else {
-            // We are still valid, set ourselves as the timeout listener
-            SessionManager.getInstance().setSessionTimeoutListener(this);
+            return; // IMPORTANT: Stop execution if session is invalid.
         }
+        SessionManager.getInstance().checkForegroundStatus();
+        SessionManager.getInstance().setSessionTimeoutListener(this);
     }
 
     /**

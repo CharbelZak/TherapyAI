@@ -27,34 +27,39 @@ import com.example.therapyai.util.AESUtil;
 import com.example.therapyai.util.HIPAAKeyManager;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.security.SecureRandom; // For explicit IV generation if needed
+import java.util.ArrayList;
 import java.util.Arrays; // For clearing sensitive byte arrays
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import javax.crypto.Cipher;
-import javax.crypto.CipherOutputStream;
 import javax.crypto.SecretKey;
-// No GCMParameterSpec needed here if CipherOutputStream handles it with Cipher object
 
 public class RecordingService extends Service {
 
     private static final String TAG = "RecordingService";
     private static final String CHANNEL_ID = "RecordingServiceChannel";
-    private static final int NOTIFICATION_ID = 1;    private final IBinder binder = new LocalBinder();
+    private static final int NOTIFICATION_ID = 1;
+    private static final int CIPHER_REINIT_INTERVAL = 1000; // Reinitialize cipher every 1000 chunks (~30-60 seconds)
+    private final IBinder binder = new LocalBinder();
+    private int chunkCounter = 0;
     // Real-time encryption components
     private AudioRecord audioRecord;
     private Cipher encryptionCipher; // MODIFIED: Replaced CipherOutputStream with a direct Cipher object
     private FileOutputStream fileOutputStream;
     private Thread recordingThread;
-    
-    // --- Encryption Specific ---
-    private File encryptedRecordingFile;            // Final encrypted audio file (no temp raw file needed)
+
+    // --- Multi-File Encryption Specific ---
+    private List<File> encryptedSegmentFiles = new ArrayList<>(); // List of encrypted segment files
+    private File currentSegmentFile = null;         // Current segment being written
     private SecretKey currentSessionDEK_plaintext = null; // Plaintext DEK for audio encryption
     private String currentEncryptedDEK_b64 = null;   // KEK-encrypted DEK, base64 encoded
-    // --- End Encryption Specific ---
+    private int segmentCounter = 0;                 // Counter for segment files
+    // --- End Multi-File Encryption Specific ---
 
     // Audio recording configuration
     private static final int SAMPLE_RATE = 44100;
@@ -179,24 +184,16 @@ public class RecordingService extends Service {
             Log.d(TAG, "DEK encrypted with KEK. Encrypted DEK (b64 prefix): " +
                     (currentEncryptedDEK_b64.length() > 16 ? currentEncryptedDEK_b64.substring(0,16) : currentEncryptedDEK_b64));
 
-            // --- Real-time Encryption Setup ---
-            encryptedRecordingFile = new File(getCacheDir(), "enc_audio_" + System.currentTimeMillis() + ".aes");
-
-            // Clean up any existing file
-            if (encryptedRecordingFile.exists() && !encryptedRecordingFile.delete()) {
-                Log.w(TAG, "Could not delete existing encrypted file: " + encryptedRecordingFile.getName());
-            }            // Set up encrypted output stream
-            fileOutputStream = new FileOutputStream(encryptedRecordingFile);
-            // MODIFIED: Create and store a Cipher instance instead of CipherOutputStream
-            encryptionCipher = AESUtil.createEncryptionCipher(currentSessionDEK_plaintext);
-
-            // Write the IV to the beginning of the file (required for decryption)
-            byte[] iv = encryptionCipher.getIV();
-            if (iv == null || iv.length != AESUtil.GCM_IV_LENGTH) {
-                throw new SecurityException("Generated IV is not of the expected GCM length.");
-            }
-            fileOutputStream.write(iv);
+            // --- Multi-File Encryption Setup ---
+            // Clear any existing segment files
+            encryptedSegmentFiles.clear();
+            segmentCounter = 0;
             
+            // Create first segment file
+            createNewSegmentFile();
+            
+            Log.i(TAG, "Multi-file encrypted recording initialized. First segment: " + currentSegmentFile.getAbsolutePath());
+
             // REMOVED: CipherOutputStream is no longer used.
             // cipherOutputStream = new CipherOutputStream(fileOutputStream, cipher);
 
@@ -209,7 +206,7 @@ public class RecordingService extends Service {
                     AUDIO_FORMAT,
                     optimizedBufferSize // Optimized buffer size for memory efficiency
             );
-            
+
             Log.d(TAG, "AudioRecord buffer size: " + optimizedBufferSize + " bytes");
 
             if (audioRecord.getState() != AudioRecord.STATE_INITIALIZED) {
@@ -224,7 +221,7 @@ public class RecordingService extends Service {
             // Start recording thread for real-time encryption
             startRecordingThread();
 
-            Log.i(TAG, "Real-time encrypted recording started. Output -> " + encryptedRecordingFile.getAbsolutePath());
+            Log.i(TAG, "Real-time encrypted recording started. First segment -> " + currentSegmentFile.getAbsolutePath());
 
             startForeground(NOTIFICATION_ID, createNotification(getString(R.string.status_recording)));
             startTimeMillis = SystemClock.elapsedRealtime();
@@ -249,13 +246,15 @@ public class RecordingService extends Service {
 
     /**
      * This thread manually encrypts chunks of data using Cipher.update()
-     * to avoid the large memory footprint of CipherOutputStream, thus preventing OOM errors.
+     * with aggressive memory management to prevent OOM errors.
      */
     private void startRecordingThread() {
         recordingThread = new Thread(new Runnable() {
             @Override
             public void run() {
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
+
+                // Use smaller, more memory-efficient buffers
                 byte[] audioBuffer = new byte[BUFFER_SIZE];
                 int maxAmplitude = 0;
                 long lastAmplitudeUpdate = 0;
@@ -266,21 +265,52 @@ public class RecordingService extends Service {
                             int bytesRead = audioRecord.read(audioBuffer, 0, audioBuffer.length);
 
                             if (bytesRead > 0) {
-                                // Manually encrypt the chunk and write directly to the file stream.
-                                // This is highly memory efficient.
-                                byte[] encryptedChunk = encryptionCipher.update(audioBuffer, 0, bytesRead);
-                                if (encryptedChunk != null) {
-                                    fileOutputStream.write(encryptedChunk);
+                                try {
+                                    // MULTI-FILE APPROACH: Create new segment file periodically
+                                    if (chunkCounter > 0 && chunkCounter % CIPHER_REINIT_INTERVAL == 0) {
+                                        Log.d(TAG, "Creating new segment file to prevent OOM (chunk: " + chunkCounter + ")");
+                                        
+                                        // Finalize current segment
+                                        finalizeCurrentSegment();
+                                        
+                                        // Create new segment file
+                                        createNewSegmentFile();
+                                        
+                                        Log.d(TAG, "New segment file created: " + currentSegmentFile.getName());
+                                    }
+
+                                    // Encrypt the audio chunk for current segment
+                                    byte[] encryptedChunk = encryptionCipher.update(audioBuffer, 0, bytesRead);
+                                    
+                                    if (encryptedChunk != null && encryptedChunk.length > 0) {
+                                        fileOutputStream.write(encryptedChunk);
+                                        fileOutputStream.flush(); // Ensure data is written immediately
+                                    }
+                                    
+                                    // Immediately clear the encrypted chunk to free memory
+                                    if (encryptedChunk != null) {
+                                        Arrays.fill(encryptedChunk, (byte) 0);
+                                    }
+                                    
+                                    chunkCounter++;
+                                    
+                                    // Memory cleanup every 100 chunks
+                                    if (chunkCounter % 100 == 0) {
+                                        System.gc();
+                                    }
+                                    
+                                } catch (Exception e) {
+                                    Log.e(TAG, "Error during encryption: " + e.getMessage(), e);
+                                    break;
                                 }
 
-                                // Calculate amplitude for UI feedback (similar to MediaRecorder.getMaxAmplitude())
+                                // Amplitude calculation (unchanged)
                                 long currentTime = System.currentTimeMillis();
                                 int currentMaxAmplitude = calculateAmplitude(audioBuffer, bytesRead);
                                 if (currentMaxAmplitude > maxAmplitude) {
                                     maxAmplitude = currentMaxAmplitude;
                                 }
 
-                                // Update amplitude every 100ms (similar to MediaRecorder behavior)
                                 if (currentTime - lastAmplitudeUpdate >= 100) {
                                     final int amplitudeToReport = maxAmplitude;
                                     amplitudeHandler.post(() -> {
@@ -296,7 +326,6 @@ public class RecordingService extends Service {
                                 break;
                             }
                         } else {
-                            // Paused - just sleep to avoid busy waiting
                             try {
                                 Thread.sleep(100);
                             } catch (InterruptedException e) {
@@ -305,11 +334,15 @@ public class RecordingService extends Service {
                             }
                         }
                     }
-                } catch (IOException e) {
-                    Log.e(TAG, "Error writing encrypted audio data", e);
                 } finally {
-                    // Clear sensitive audio buffer
+                    // Always clear sensitive buffers
                     Arrays.fill(audioBuffer, (byte) 0);
+                    
+                    // Reset chunk counter
+                    chunkCounter = 0;
+                    
+                    // Force garbage collection to help with memory cleanup
+                    System.gc();
                 }
 
                 Log.d(TAG, "Recording thread finished");
@@ -317,6 +350,7 @@ public class RecordingService extends Service {
         });
         recordingThread.start();
     }
+
 
     /**
      * Calculates amplitude from PCM audio data (similar to MediaRecorder.getMaxAmplitude()).
@@ -371,49 +405,30 @@ public class RecordingService extends Service {
             audioRecord = null;
         }
 
-        // Finalize encryption and close streams
+        // Finalize current segment
         try {
-            // IMPORTANT: Finalize the encryption to process any remaining buffered data
-            // and append the GCM authentication tag to the end of the file.
             if (encryptionCipher != null && fileOutputStream != null) {
-                Log.d(TAG, "Finalizing encryption with doFinal()...");
-                byte[] finalBlock = encryptionCipher.doFinal();
-                if (finalBlock != null) {
-                    fileOutputStream.write(finalBlock);
-                    Log.d(TAG, "Final encryption block and auth tag written to file.");
-                }
+                Log.d(TAG, "Finalizing current segment...");
+                finalizeCurrentSegment();
+                Log.d(TAG, "Current segment finalized. Total segments: " + encryptedSegmentFiles.size());
             }
         } catch (Exception e) {
-            Log.e(TAG, "Error finalizing encryption (doFinal). File will likely be corrupt.", e);
-            encryptionSetupFailed = true; // Mark as failed to trigger cleanup
+            Log.e(TAG, "Error finalizing current segment", e);
+            encryptionSetupFailed = true;
         } finally {
-            // Always try to close the underlying file stream.
-            if (fileOutputStream != null) {
-                try {
-                    fileOutputStream.close();
-                    Log.d(TAG, "FileOutputStream closed.");
-                } catch (IOException e) {
-                    Log.e(TAG, "Error closing FileOutputStream", e);
-                }
-            }
-            // Clear the cipher and stream references
             fileOutputStream = null;
             encryptionCipher = null;
+            currentSegmentFile = null;
         }
 
-
         // Validate encryption if recording was successful
-        if (!encryptionSetupFailed && encryptedRecordingFile != null && encryptedRecordingFile.exists() &&
-            currentSessionDEK_plaintext != null) {
-            if (validateEncryptedRecording()) {
-                Log.i(TAG, "Real-time encryption validation passed.");
+        if (!encryptionSetupFailed && !encryptedSegmentFiles.isEmpty() && currentSessionDEK_plaintext != null) {
+            if (validateEncryptedSegments()) {
+                Log.i(TAG, "Multi-file encryption validation passed for " + encryptedSegmentFiles.size() + " segments.");
             } else {
-                Log.e(TAG, "Real-time encryption validation failed");
-                // Clean up invalid encrypted file
-                if (encryptedRecordingFile.exists()) {
-                    AESUtil.secureDelete(encryptedRecordingFile);
-                }
-                encryptedRecordingFile = null;
+                Log.e(TAG, "Multi-file encryption validation failed");
+                // Clean up invalid encrypted files
+                cleanupSegmentFiles();
             }
         }
 
@@ -424,11 +439,7 @@ public class RecordingService extends Service {
 
         if (encryptionSetupFailed) {
             Log.w(TAG, "Encryption setup failed. Cleaning up potentially incomplete/invalid files.");
-            if (encryptedRecordingFile != null && encryptedRecordingFile.exists()) {
-                Log.d(TAG,"Deleting encrypted file due to encryption setup failure: " + encryptedRecordingFile.getAbsolutePath());
-                AESUtil.secureDelete(encryptedRecordingFile);
-            }
-            encryptedRecordingFile = null;
+            cleanupSegmentFiles();
             currentEncryptedDEK_b64 = null;
             currentSessionDEK_plaintext = null;
         }
@@ -475,8 +486,8 @@ public class RecordingService extends Service {
     public boolean isRecording() { return isRecording; }
     public boolean isPaused() { return isPaused; }
 
-    public File getEncryptedRecordingFile() {
-        return encryptedRecordingFile;
+    public List<File> getEncryptedSegmentFiles() {
+        return new ArrayList<>(encryptedSegmentFiles);
     }
 
     /**
@@ -532,30 +543,103 @@ public class RecordingService extends Service {
     }
 
     /**
-     * Validates that the encrypted recording can be decrypted.
-     * This should be called after stopRecordingInternal to verify the encryption worked.
-     * @return true if the encrypted file can be decrypted successfully
+     * Creates a new segment file and initializes encryption for it
      */
-    public boolean validateEncryptedRecording() {
-        if (encryptedRecordingFile == null || !encryptedRecordingFile.exists() || currentSessionDEK_plaintext == null) {
-            Log.e(TAG, "Cannot validate: encrypted file or DEK is missing");
+    private void createNewSegmentFile() throws Exception {
+        segmentCounter++;
+        currentSegmentFile = new File(getCacheDir(), "enc_segment_" + System.currentTimeMillis() + "_" + segmentCounter + ".aes");
+        
+        // Close previous stream if exists
+        if (fileOutputStream != null) {
+            try {
+                fileOutputStream.close();
+            } catch (IOException e) {
+                Log.w(TAG, "Error closing previous segment stream", e);
+            }
+        }
+        
+        // Set up new encrypted output stream
+        fileOutputStream = new FileOutputStream(currentSegmentFile);
+        encryptionCipher = AESUtil.createEncryptionCipher(currentSessionDEK_plaintext);
+        
+        // Write IV to beginning of segment file
+        byte[] iv = encryptionCipher.getIV();
+        if (iv == null || iv.length != AESUtil.GCM_IV_LENGTH) {
+            throw new SecurityException("Generated IV is not of the expected GCM length.");
+        }
+        fileOutputStream.write(iv);
+        fileOutputStream.flush();
+        
+        Log.d(TAG, "Created new segment file: " + currentSegmentFile.getName());
+    }
+    
+    /**
+     * Finalizes the current segment and adds it to the list
+     */
+    private void finalizeCurrentSegment() throws Exception {
+        if (encryptionCipher != null && fileOutputStream != null) {
+            // Finalize encryption for current segment
+            byte[] finalBlock = encryptionCipher.doFinal();
+            if (finalBlock != null && finalBlock.length > 0) {
+                fileOutputStream.write(finalBlock);
+                fileOutputStream.flush();
+                Arrays.fill(finalBlock, (byte) 0);
+            }
+            
+            fileOutputStream.close();
+            
+            // Add completed segment to list
+            if (currentSegmentFile != null && currentSegmentFile.exists()) {
+                encryptedSegmentFiles.add(currentSegmentFile);
+                Log.d(TAG, "Finalized segment: " + currentSegmentFile.getName() + " (size: " + currentSegmentFile.length() + " bytes)");
+            }
+        }
+    }
+    
+    /**
+     * Validates that all encrypted segments can be decrypted
+     */
+    private boolean validateEncryptedSegments() {
+        if (encryptedSegmentFiles.isEmpty() || currentSessionDEK_plaintext == null) {
+            Log.e(TAG, "Cannot validate: no encrypted segments or DEK is missing");
+            return false;
+        }
+        
+        // Validate each segment individually
+        for (int i = 0; i < encryptedSegmentFiles.size(); i++) {
+            File segmentFile = encryptedSegmentFiles.get(i);
+            if (!validateSingleSegment(segmentFile, i)) {
+                return false;
+            }
+        }
+        
+        Log.d(TAG, "All " + encryptedSegmentFiles.size() + " segments validated successfully");
+        return true;
+    }
+    
+    /**
+     * Validates a single encrypted segment
+     */
+    private boolean validateSingleSegment(File segmentFile, int segmentIndex) {
+        if (!segmentFile.exists()) {
+            Log.e(TAG, "Segment " + segmentIndex + " does not exist: " + segmentFile.getName());
             return false;
         }
         
         File tempDecryptedFile = null;
         try {
-            tempDecryptedFile = new File(getCacheDir(), "validation_decrypt_" + System.currentTimeMillis() + ".tmp");
-            AESUtil.decryptFile(encryptedRecordingFile, tempDecryptedFile, currentSessionDEK_plaintext);
+            tempDecryptedFile = new File(getCacheDir(), "validation_segment_" + segmentIndex + "_" + System.currentTimeMillis() + ".tmp");
+            AESUtil.decryptFile(segmentFile, tempDecryptedFile, currentSessionDEK_plaintext);
             
             if (tempDecryptedFile.exists() && tempDecryptedFile.length() > 0) {
-                Log.d(TAG, "Validation successful: Encrypted file can be decrypted. Decrypted size: " + tempDecryptedFile.length());
+                Log.d(TAG, "Segment " + segmentIndex + " validation successful. Decrypted size: " + tempDecryptedFile.length());
                 return true;
             } else {
-                Log.e(TAG, "Validation failed: Decrypted file is empty or doesn't exist");
+                Log.e(TAG, "Segment " + segmentIndex + " validation failed: Decrypted file is empty or doesn't exist");
                 return false;
             }
         } catch (Exception e) {
-            Log.e(TAG, "Validation failed: Cannot decrypt encrypted recording", e);
+            Log.e(TAG, "Segment " + segmentIndex + " validation failed: Cannot decrypt", e);
             return false;
         } finally {
             if (tempDecryptedFile != null && tempDecryptedFile.exists()) {
@@ -563,23 +647,100 @@ public class RecordingService extends Service {
             }
         }
     }
+    
+    /**
+     * Cleans up all segment files
+     */
+    private void cleanupSegmentFiles() {
+        for (File segmentFile : encryptedSegmentFiles) {
+            if (segmentFile.exists()) {
+                Log.d(TAG, "Deleting segment file: " + segmentFile.getName());
+                AESUtil.secureDelete(segmentFile);
+            }
+        }
+        encryptedSegmentFiles.clear();
+        
+        if (currentSegmentFile != null && currentSegmentFile.exists()) {
+            Log.d(TAG, "Deleting current segment file: " + currentSegmentFile.getName());
+            AESUtil.secureDelete(currentSegmentFile);
+        }
+        currentSegmentFile = null;
+    }
+    
+    /**
+     * Stitches all encrypted segments into a single decrypted audio file
+     * This method should be called when preparing to send the audio
+     */
+    public File stitchSegmentsToDecryptedFile() throws Exception {
+        if (encryptedSegmentFiles.isEmpty() || currentSessionDEK_plaintext == null) {
+            throw new IllegalStateException("No encrypted segments or DEK not available for stitching");
+        }
+        
+        File stitchedFile = new File(getCacheDir(), "stitched_audio_" + System.currentTimeMillis() + ".pcm");
+        
+        try (FileOutputStream stitchedOutput = new FileOutputStream(stitchedFile)) {
+            Log.i(TAG, "Stitching " + encryptedSegmentFiles.size() + " segments into decrypted file");
+            
+            for (int i = 0; i < encryptedSegmentFiles.size(); i++) {
+                File segmentFile = encryptedSegmentFiles.get(i);
+                File tempDecrypted = null;
+                
+                try {
+                    // Decrypt segment to temporary file
+                    tempDecrypted = new File(getCacheDir(), "temp_decrypt_segment_" + i + "_" + System.currentTimeMillis() + ".tmp");
+                    AESUtil.decryptFile(segmentFile, tempDecrypted, currentSessionDEK_plaintext);
+                    
+                    // Copy decrypted data to stitched file
+                    try (FileInputStream segmentInput = new FileInputStream(tempDecrypted)) {
+                        byte[] buffer = new byte[8192];
+                        int bytesRead;
+                        while ((bytesRead = segmentInput.read(buffer)) != -1) {
+                            stitchedOutput.write(buffer, 0, bytesRead);
+                        }
+                        Arrays.fill(buffer, (byte) 0);
+                    }
+                    
+                    Log.d(TAG, "Stitched segment " + i + ": " + segmentFile.getName());
+                    
+                } finally {
+                    // Clean up temporary decrypted file
+                    if (tempDecrypted != null && tempDecrypted.exists()) {
+                        AESUtil.secureDelete(tempDecrypted);
+                    }
+                }
+            }
+            
+            stitchedOutput.flush();
+        }
+        
+        Log.i(TAG, "Stitching completed. Final file size: " + stitchedFile.length() + " bytes");
+        return stitchedFile;
+    }
     /**
      * Provides diagnostic information about the current recording state.
      * Useful for debugging encryption issues.
      */
     public String getDiagnosticInfo() {
         StringBuilder info = new StringBuilder();
-        info.append("RecordingService Diagnostic Info (Real-time Encryption):\n");
+        info.append("RecordingService Diagnostic Info (Multi-File Encryption):\n");
         info.append("- isRecording: ").append(isRecording).append("\n");
         info.append("- isPaused: ").append(isPaused).append("\n");
         info.append("- audioRecord: ").append(audioRecord != null ? "present (state: " + audioRecord.getState() + ")" : "null").append("\n");
         info.append("- recordingThread: ").append(recordingThread != null ? "present (alive: " + recordingThread.isAlive() + ")" : "null").append("\n");
-        info.append("- encryptedRecordingFile: ").append(encryptedRecordingFile != null ? encryptedRecordingFile.getAbsolutePath() : "null");
-        if (encryptedRecordingFile != null) {
-            info.append(" (exists: ").append(encryptedRecordingFile.exists()).append(", size: ");
-            info.append(encryptedRecordingFile.exists() ? encryptedRecordingFile.length() : "N/A").append(")");
+        info.append("- encryptedSegmentFiles: ").append(encryptedSegmentFiles.size()).append(" segments\n");
+        for (int i = 0; i < encryptedSegmentFiles.size(); i++) {
+            File segment = encryptedSegmentFiles.get(i);
+            info.append("  [").append(i).append("] ").append(segment.getName());
+            info.append(" (exists: ").append(segment.exists()).append(", size: ");
+            info.append(segment.exists() ? segment.length() : "N/A").append(")\n");
+        }
+        info.append("- currentSegmentFile: ").append(currentSegmentFile != null ? currentSegmentFile.getName() : "null");
+        if (currentSegmentFile != null) {
+            info.append(" (exists: ").append(currentSegmentFile.exists()).append(", size: ");
+            info.append(currentSegmentFile.exists() ? currentSegmentFile.length() : "N/A").append(")");
         }
         info.append("\n");
+        info.append("- segmentCounter: ").append(segmentCounter).append("\n");
         info.append("- currentSessionDEK_plaintext: ").append(currentSessionDEK_plaintext != null ? "present" : "null").append("\n");
         info.append("- currentEncryptedDEK_b64: ").append(currentEncryptedDEK_b64 != null ? "present (length: " + currentEncryptedDEK_b64.length() + ")" : "null").append("\n");
         info.append("- encryptionCipher: ").append(encryptionCipher != null ? "present" : "null").append("\n");

@@ -22,9 +22,15 @@ import com.google.gson.JsonObject;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.SequenceInputStream;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Arrays; // For clearing sensitive byte arrays
+import java.util.Collections;
 import java.util.Date;
+import java.util.Enumeration;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -76,17 +82,16 @@ public class RecordingRepository {
     }
 
 
-    public void uploadRecordingSession(String encryptedAudioFilePath,
+    public void uploadRecordingSession(List<String> encryptedAudioFilePaths,
                                        String encryptedDekBase64, // KEK-encrypted DEK (IV + Ciphertext), Base64
                                        String patientInfo,
                                        String therapistInfo,
                                        List<NoteCard> noteCards,
                                        RecordingSubmissionCallback callback,
-                                       UploadProgressCallback progressCallback) {
+                                       UploadProgressCallback progressCallback)
+    {
 
-        
-        File encryptedAudioFile = new File(encryptedAudioFilePath);
-        SecretKey plaintextSessionDEK = null; // To hold the plaintext DEK for this operation
+
         byte[] plaintextDekBytes = null;      // Intermediate byte array for DEK
 
         try {
@@ -98,12 +103,12 @@ public class RecordingRepository {
                 return;
             }
 
-            if (!encryptedAudioFile.exists() || encryptedAudioFile.length() <= AESUtil.GCM_IV_LENGTH) {
-                Log.e(TAG, "Encrypted audio file is missing or too small: " + encryptedAudioFilePath + 
-                    " (exists: " + encryptedAudioFile.exists() + ", length: " + 
-                    (encryptedAudioFile.exists() ? encryptedAudioFile.length() : "N/A") + ")");
+            if (encryptedAudioFilePaths == null || encryptedAudioFilePaths.isEmpty()) {
+                Log.e(TAG, "Encrypted audio file is missing or too small: " + encryptedAudioFilePaths +
+                    " (exists: " + encryptedAudioFilePaths + ", length: " +
+                    (encryptedAudioFilePaths == null ? encryptedAudioFilePaths.size() : "N/A") + ")");
                 callback.onFailure("Encrypted audio file not found or is invalid.");
-                logAuditEvent("SESSION_UPLOAD_ERROR_FILE", "Encrypted file missing/invalid: " + encryptedAudioFilePath);
+                logAuditEvent("SESSION_UPLOAD_ERROR_FILE", "Encrypted file missing/invalid: " + encryptedAudioFilePaths);
                 return;
             }
             if (encryptedDekBase64 == null || encryptedDekBase64.isEmpty()) {
@@ -113,82 +118,107 @@ public class RecordingRepository {
                 return;
             }
 
-            Log.i(TAG, "Preparing to upload session. Audio File: " + encryptedAudioFile.getAbsolutePath() + ", Size: " + encryptedAudioFile.length());
+
+            Log.i(TAG, "Preparing to upload session. Audio File: " + encryptedAudioFilePaths + ", Size: " + encryptedAudioFilePaths.size());
             Log.d(TAG, "Encrypted DEK (b64 prefix for log): " + (encryptedDekBase64.length() > 16 ? encryptedDekBase64.substring(0,16) : encryptedDekBase64));
 
             // --- 1. Decrypt the DEK using KEK from Keystore ---
-            SecretKey kek = HIPAAKeyManager.getOrCreateKey(); // This can throw UserNotAuthenticatedException
-
+            SecretKey kek = HIPAAKeyManager.getOrCreateKey();
             byte[] combinedIvAndEncryptedDek = Base64.decode(encryptedDekBase64, Base64.NO_WRAP);
-            plaintextDekBytes = AESUtil.decryptAesGcm(combinedIvAndEncryptedDek, kek); // Can throw AEADBadTagException
-            plaintextSessionDEK = new SecretKeySpec(plaintextDekBytes, "AES");
-            Log.d(TAG, "DEK decrypted successfully using KEK. Plaintext DEK Hash: " + Arrays.hashCode(plaintextDekBytes));
+            plaintextDekBytes = AESUtil.decryptAesGcm(combinedIvAndEncryptedDek, kek);
+            final SecretKey plaintextSessionDEK = new SecretKeySpec(plaintextDekBytes, "AES");
 
-            final SecretKey finalPlaintextDEK = plaintextSessionDEK;
 
-            RequestBody requestFile = new RequestBody() {                @Nullable
+            RequestBody requestFile = new RequestBody() {
+                @Nullable
                 @Override
                 public MediaType contentType() {
-                    return MediaType.parse(AudioFormatUtil.getAudioMimeType()); // WAV format
+                    return MediaType.parse(AudioFormatUtil.getAudioMimeType());
                 }
 
-                // We don't know the decrypted content length beforehand easily for streaming
                 @Override
                 public long contentLength() {
-                    return -1; // Chunked transfer will be used by OkHttp
-                }                
+                    return -1; // Use chunked transfer encoding
+                }
+
                 @Override
-                public void writeTo(@NonNull BufferedSink sink) throws IOException {                    if (!encryptedAudioFile.exists()) { // Double check file existence
-                        Log.e(TAG, "FATAL: Encrypted audio file disappeared before writeTo: " + encryptedAudioFile.getAbsolutePath());
-                        throw new IOException("Source audio file disappeared: " + encryptedAudioFile.getName());
+                public void writeTo(@NonNull BufferedSink sink) throws IOException {
+                    Log.d(TAG, "RequestBody.writeTo: Starting SEQUENTIAL on-the-fly decryption of " + encryptedAudioFilePaths.size() + " segments.");
+
+                    final int totalFiles = encryptedAudioFilePaths.size();
+                    if (totalFiles == 0) return;
+
+                    // --- STAGED PROGRESS CONFIGURATION ---
+                    final int PREPARATION_PROGRESS_MAX = 70; // Use 0-70% for the preparation stage
+                    final int UPLOAD_STAGE_PROGRESS = 85;    // Jump to 85% when upload begins
+
+                    long estimatedDecryptedSize = 0;
+                    for (String path : encryptedAudioFilePaths) {
+                        long fileLen = new File(path).length();
+                        // Subtract the IV length from each file's size for an accurate estimate.
+                        estimatedDecryptedSize += Math.max(0, fileLen - AESUtil.GCM_IV_LENGTH);
                     }
-                    Log.d(TAG, "Starting to stream, decrypt, and convert audio file for upload...");
-                    
-                    // Calculate progress based on encrypted file size (approximation)
-                    long encryptedFileSize = encryptedAudioFile.length();
-                    long estimatedDecryptedSize = Math.max(encryptedFileSize - AESUtil.GCM_IV_LENGTH, 0);
-                    
-                    if (progressCallback != null) {
-                        progressCallback.onProgress(0, "Starting upload...");
-                    }
-                    
-                    try (FileInputStream fis = new FileInputStream(encryptedAudioFile);
-                         CipherInputStream cis = AESUtil.createDecryptingInputStream(fis, finalPlaintextDEK)) {
-                        // AESUtil.createDecryptingInputStream reads the audio IV from 'fis'                        // Convert raw PCM stream to WAV format with proper headers
-                        // This fixes the metadata corruption issue by providing correct audio format
-                        // Use streaming approach to minimize memory exposure for HIPAA compliance
-                        AudioFormatUtil.ProgressCallback wavProgressCallback = (progressCallback != null) ? 
-                            (percent, message) -> progressCallback.onProgress(percent, message) : null;
-                            
-                        long totalBytesWritten = AudioFormatUtil.wrapPcmWithWavHeadersStreaming(
-                            cis, 
-                            sink.outputStream(), 
-                            estimatedDecryptedSize,
-                            wavProgressCallback
-                        );
-                        
-                        sink.flush(); // Ensure all data from buffer is written to sink
-                        
+                    if (estimatedDecryptedSize <= 0) {
+                        Log.w(TAG, "Estimated decrypted size is zero. Cannot report progress accurately.");
+                        // Fallback to a simple message.
                         if (progressCallback != null) {
-                            progressCallback.onProgress(100, "WAV conversion and upload complete!");
+                            progressCallback.onProgress(50, "Processing...");
                         }
-                        
-                        Log.i(TAG, "Finished streaming WAV-formatted audio. Total bytes written: " + totalBytesWritten);
-                        if (totalBytesWritten == 0) {
-                            Log.w(TAG, "Warning: No audio data was written to output stream.");
-                        } else {
-                            Log.i(TAG, "Successfully converted PCM to WAV format for cloud upload. Fixed metadata corruption issue.");
+                    }
+
+                    OutputStream networkOutputStream = sink.outputStream();
+                    long totalBytesProcessed = 0;
+                    int lastReportedProgress = -1;
+
+                    try {
+                        // 2. Write the single WAV header to the network stream once at the start.
+                        AudioFormatUtil.writeWavHeader(networkOutputStream, estimatedDecryptedSize);
+
+                        byte[] buffer = new byte[8192]; // A reusable buffer for reading chunks.
+                        int bytesRead;
+
+                        // 3. Loop through each segment file, processing one at a time sequentially.
+                        for (String path : encryptedAudioFilePaths) {
+                            File segmentFile = new File(path);
+                            Log.d(TAG, "Processing segment: " + segmentFile.getName());
+
+                            // Use try-with-resources to ensure each file's streams are closed, freeing memory.
+                            try (FileInputStream fis = new FileInputStream(segmentFile);
+                                 InputStream cis = AESUtil.createDecryptingInputStream(fis, plaintextSessionDEK)) {
+
+                                // 4. Read decrypted chunks from the current file until it's finished.
+                                while ((bytesRead = cis.read(buffer)) != -1) {
+                                    // Write the decrypted chunk to the network.
+                                    networkOutputStream.write(buffer, 0, bytesRead);
+                                    totalBytesProcessed += bytesRead;
+
+                                    // 5. Calculate and report progress.
+                                    if (estimatedDecryptedSize > 0 && progressCallback != null) {
+                                        int progress = (int) ((totalBytesProcessed * 100) / estimatedDecryptedSize);
+
+                                        // Only report when the percentage value actually changes to avoid spamming the UI thread.
+                                        if (progress > lastReportedProgress) {
+                                            // Clamp progress to 99% max. The final 100% is set on API success response.
+                                            int displayProgress = Math.min(progress, 99);
+                                            progressCallback.onProgress(displayProgress, "Uploading...");
+                                            lastReportedProgress = progress;
+                                        }
+                                    }
+                                }
+                            } // <- fis and cis for this segment are closed here.
                         }
-                    } catch (AEADBadTagException ate) {
-                        Log.e(TAG, "AEAD authentication failed during audio decryption - possible file corruption or wrong key", ate);
-                        throw new IOException("Audio file authentication failed during decryption: " + ate.getMessage(), ate);
-                    } catch (Exception e) { // Catch general exceptions from crypto or IO during streaming
-                        Log.e(TAG, "Error during streaming, WAV conversion, or upload.", e);
-                        // Propagate as IOException to OkHttp to signal failure
-                        throw new IOException("Audio decryption, WAV conversion, or streaming failed: " + e.getMessage(), e);
+
+                        sink.flush();
+                        Log.i(TAG, "Successfully streamed all segments. Total bytes processed: " + totalBytesProcessed);
+
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error during sequential streaming decryption", e);
+                        throw new IOException("Failed to decrypt and stream audio segments: " + e.getMessage(), e);
                     }
                 }
-            };            // Generate a unique file name for the server with correct WAV extension
+            };
+
+            // --- 3. Prepare metadata and execute API call (same as before) ---
             String originalFileName = "session_audio_" + UUID.randomUUID().toString() + AudioFormatUtil.getAudioFileExtension();
             MultipartBody.Part filePart = MultipartBody.Part.createFormData("audio_file", originalFileName, requestFile);
 
@@ -198,15 +228,15 @@ public class RecordingRepository {
             String token = ephemeralPrefs.getSessionToken();
             if (token == null || token.isEmpty()) {
                 callback.onFailure("User session token is missing. Please log in again.");
-                logAuditEvent("SESSION_UPLOAD_ERROR_AUTH", "Missing session token.");
-                return; // Do not proceed
+                return;
             }
 
             apiImpl.uploadSessionData(
                     token,
                     filePart,
                     metadataBody,
-                    new TherapyApiImpl.ApiCallback<SessionSubmissionResponse>() {                        @Override
+                    new TherapyApiImpl.ApiCallback<SessionSubmissionResponse>() {
+                        @Override
                         public void onSuccess(SessionSubmissionResponse result) {
                             Log.i(TAG, "Session upload (DEK decrypted stream) successful. Session ID: " + result.getSessionId());
                             logAuditEvent("SESSION_UPLOAD_SUCCESS", "Session ID: " + result.getSessionId());
@@ -253,16 +283,6 @@ public class RecordingRepository {
         }
     }
 
-    // Overloaded method for backward compatibility
-    public void uploadRecordingSession(String encryptedAudioFilePath,
-                                       String encryptedDekBase64,
-                                       String patientInfo,
-                                       String therapistInfo,
-                                       List<NoteCard> noteCards,
-                                       RecordingSubmissionCallback callback) {
-        uploadRecordingSession(encryptedAudioFilePath, encryptedDekBase64, patientInfo, 
-                             therapistInfo, noteCards, callback, null);
-    }
 
     private String prepareMetadata(List<NoteCard> noteCards, String patientData, String therapistData) {
         JsonObject metadata = new JsonObject();

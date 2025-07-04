@@ -170,4 +170,35 @@ android:id="@+id/rvNotes_frag"
     app:layout_constraintTop_toBottomOf="@id/notesLabel_frag"
     tools:listitem="@layout/item_note_card_editable"/>
 
+<LinearLayout
+    android:id="@+id/processingLayout_frag"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:padding="24dp"
+    android:background="@drawable/processing_background"
+    app:layout_constraintTop_toTopOf="parent"
+    app:layout_constraintBottom_toBottomOf="parent"
+    app:layout_constraintStart_toStartOf="parent"
+    app:layout_constraintEnd_toEndOf="parent"
+    android:elevation="10dp"
+    android:visibility="gone">  <!-- Initially hidden -->
+
+    <ProgressBar
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:indeterminate="true" />
+
+    <TextView
+        android:id="@+id/processingText_frag"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/status_finalizing_session"
+        android:textAppearance="?attr/textAppearanceBody1"
+        android:textColor="?attr/colorOnSurface" />
+
+</LinearLayout>
+
 </androidx.constraintlayout.widget.ConstraintLayout>

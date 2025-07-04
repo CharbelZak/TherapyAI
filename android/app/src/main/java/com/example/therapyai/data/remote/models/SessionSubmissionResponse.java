@@ -15,6 +15,11 @@ public class SessionSubmissionResponse {
     public SessionSubmissionResponse() {
     }
 
+    public SessionSubmissionResponse(String sessionId, String msg) {
+        this.sessionId = sessionId;
+        this.message = msg;
+    }
+
     public String getSessionId() {
         return sessionId;
     }

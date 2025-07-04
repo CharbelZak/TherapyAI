@@ -8,6 +8,7 @@ import android.util.Log;
 
 import com.example.therapyai.data.repository.NotificationRepository;
 import com.example.therapyai.ui.welcome.WelcomeActivity;
+import com.example.therapyai.util.AppStateTracker;
 import com.example.therapyai.util.HIPAAKeyManager;
 
 /**
@@ -189,15 +190,15 @@ public class SessionManager {
      * cancel the inactivity check while in background.
      */
     public void setBackgroundTime() {
-        backgroundTime = System.currentTimeMillis();
-        if (!isInactivityTimerPaused) {
+        if (!AppStateTracker.getInstance().isInSession()) {
+            backgroundTime = System.currentTimeMillis();
             Log.d(TAG, "App going to background, removing inactivity/logout callbacks.");
             if (inactivityRunnable != null) {
                 handler.removeCallbacks(inactivityRunnable);
             }
             cancelDelayedLogout();
         } else {
-            Log.d(TAG, "App going to background, but timer is paused. No callbacks to remove.");
+            Log.d(TAG, "App moving to a session activity, not setting background time.");
         }
     }
 
@@ -207,19 +208,11 @@ public class SessionManager {
      * Otherwise, reset inactivity time (user has returned)
      */
     public void checkForegroundStatus() {
-        long backgroundDuration = System.currentTimeMillis() - backgroundTime;
-        if (backgroundDuration > ABSOLUTE_TIMEOUT) {
-            // Exceeded absolute timeout in background
-            Log.d(TAG, "App in background > 15 minutes. Forcing logout...");
-            forceLogout();
-        }
-
         if (!isInactivityTimerPaused) {
-            Log.d(TAG, "App returned to foreground within absolute timeout. Resetting activity time.");
-            // User is back. Consider them active right now.
+            Log.d(TAG, "App returned to foreground. Resetting activity time.");
             updateLastActivityTime(); // This will reschedule the inactivity timer
         } else {
-            Log.d(TAG, "App returned to foreground, but inactivity timer is paused.");
+            Log.d(TAG, "App returned to foreground, but inactivity timer is currently paused.");
         }
     }
 
