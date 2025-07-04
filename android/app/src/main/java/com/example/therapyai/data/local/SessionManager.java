@@ -8,6 +8,7 @@ import android.util.Log;
 
 import com.example.therapyai.data.repository.NotificationRepository;
 import com.example.therapyai.ui.welcome.WelcomeActivity;
+import com.example.therapyai.util.AppStateTracker;
 import com.example.therapyai.util.HIPAAKeyManager;
 
 /**
@@ -26,6 +27,7 @@ public class SessionManager {
     private static final long ABSOLUTE_TIMEOUT   = 15 * 60 * 1000; // 15 minutes
 
     private static SessionManager instance;
+    private long appStartTime = System.currentTimeMillis();
 
     private final Context appContext;
     private final Handler handler;
@@ -65,6 +67,9 @@ public class SessionManager {
     private SessionManager(Context context) {
         this.appContext = context.getApplicationContext();
         this.handler = new Handler(Looper.getMainLooper());
+        // Initialize lastActivityTime to current time to prevent immediate timeouts
+        this.lastActivityTime = System.currentTimeMillis();
+        Log.d(TAG, "DIAGNOSTIC: SessionManager initialized with lastActivityTime: " + lastActivityTime);
     }
 
     public static synchronized void init(Context context) {
@@ -85,12 +90,16 @@ public class SessionManager {
      * Resets the inactivity timer.
      */
     public void updateLastActivityTime() {
+        long previousTime = lastActivityTime;
         lastActivityTime = System.currentTimeMillis();
+        Log.d(TAG, "DIAGNOSTIC: updateLastActivityTime() - Previous: " + previousTime + ", New: " + lastActivityTime);
+        
         cancelDelayedLogout(); // Cancel pending delayed logout
         if (!isInactivityTimerPaused) {
             resetInactivityTimer();
+            Log.d(TAG, "DIAGNOSTIC: Timer not paused - reset inactivity timer");
         } else {
-            Log.d(TAG, "Inactivity timer is paused, not resetting callbacks.");
+            Log.d(TAG, "DIAGNOSTIC: Timer paused - updated timestamp but not resetting callbacks");
         }
     }
 
@@ -100,12 +109,25 @@ public class SessionManager {
      * - 2) The user hasn't exceeded the absolute timeout (15min)
      */
     public boolean isSessionValid() {
-
+        Log.d(TAG, "DIAGNOSTIC: isSessionValid() called");
+        
         if (getUserType() == null || getUserId() == null) {
+            Log.d(TAG, "DIAGNOSTIC: Session invalid - missing user data");
             return false;
         }
-        long inactiveDuration = System.currentTimeMillis() - lastActivityTime;
-        return (inactiveDuration <= ABSOLUTE_TIMEOUT);
+        
+        long currentTime = System.currentTimeMillis();
+        long inactiveDuration = currentTime - lastActivityTime;
+        boolean isValid = (inactiveDuration <= ABSOLUTE_TIMEOUT);
+        
+        Log.d(TAG, "DIAGNOSTIC: Session validation - Current: " + currentTime +
+               ", Last activity: " + lastActivityTime +
+               ", Inactive duration: " + inactiveDuration + "ms" +
+               ", Absolute timeout: " + ABSOLUTE_TIMEOUT + "ms" +
+               ", Timer paused: " + isInactivityTimerPaused +
+               ", Valid: " + isValid);
+               
+        return isValid;
     }
 
     /**
@@ -168,15 +190,15 @@ public class SessionManager {
      * cancel the inactivity check while in background.
      */
     public void setBackgroundTime() {
-        backgroundTime = System.currentTimeMillis();
-        if (!isInactivityTimerPaused) {
+        if (!AppStateTracker.getInstance().isInSession()) {
+            backgroundTime = System.currentTimeMillis();
             Log.d(TAG, "App going to background, removing inactivity/logout callbacks.");
             if (inactivityRunnable != null) {
                 handler.removeCallbacks(inactivityRunnable);
             }
             cancelDelayedLogout();
         } else {
-            Log.d(TAG, "App going to background, but timer is paused. No callbacks to remove.");
+            Log.d(TAG, "App moving to a session activity, not setting background time.");
         }
     }
 
@@ -186,19 +208,11 @@ public class SessionManager {
      * Otherwise, reset inactivity time (user has returned)
      */
     public void checkForegroundStatus() {
-        long backgroundDuration = System.currentTimeMillis() - backgroundTime;
-        if (backgroundDuration > ABSOLUTE_TIMEOUT) {
-            // Exceeded absolute timeout in background
-            Log.d(TAG, "App in background > 15 minutes. Forcing logout...");
-            forceLogout();
-        }
-
         if (!isInactivityTimerPaused) {
-            Log.d(TAG, "App returned to foreground within absolute timeout. Resetting activity time.");
-            // User is back. Consider them active right now.
+            Log.d(TAG, "App returned to foreground. Resetting activity time.");
             updateLastActivityTime(); // This will reschedule the inactivity timer
         } else {
-            Log.d(TAG, "App returned to foreground, but inactivity timer is paused.");
+            Log.d(TAG, "App returned to foreground, but inactivity timer is currently paused.");
         }
     }
 
@@ -278,11 +292,24 @@ public class SessionManager {
     }
 
     public UserType getUserType() {
+        // DIAGNOSTIC: Log the context of getUserType call
+        Log.d(TAG, "DIAGNOSTIC: getUserType() called");
+        Log.d(TAG, "DIAGNOSTIC: Inactivity timer paused: " + isInactivityTimerPaused);
+        Log.d(TAG, "DIAGNOSTIC: Last activity time: " + lastActivityTime);
+        Log.d(TAG, "DIAGNOSTIC: Current time: " + System.currentTimeMillis());
+        Log.d(TAG, "DIAGNOSTIC: Time since last activity: " + (System.currentTimeMillis() - lastActivityTime) + "ms");
+        
         String stored = EphemeralPrefs.getInstance().getUserType();
-        if (stored == null) return null;
+        if (stored == null) {
+            Log.w(TAG, "DIAGNOSTIC: getUserType() returned null - no stored user type found");
+            return null;
+        }
         try {
-            return UserType.valueOf(stored.toUpperCase());
+            UserType result = UserType.valueOf(stored.toUpperCase());
+            Log.d(TAG, "DIAGNOSTIC: getUserType() successful: " + result);
+            return result;
         } catch (IllegalArgumentException e) {
+            Log.e(TAG, "DIAGNOSTIC: getUserType() failed to parse stored value: " + stored, e);
             return null;
         }
     }
@@ -292,23 +319,49 @@ public class SessionManager {
      * The absolute background timeout (15 mins) still applies.
      */
     public void pauseInactivityTimer() {
-        Log.d(TAG, "Pausing inactivity timer.");
+        Log.d(TAG, "DIAGNOSTIC: Pausing inactivity timer.");
+        Log.d(TAG, "DIAGNOSTIC: Timer already paused: " + isInactivityTimerPaused);
+        Log.d(TAG, "DIAGNOSTIC: Time since last activity: " + (System.currentTimeMillis() - lastActivityTime) + "ms");
+        Log.d(TAG, "DIAGNOSTIC: ABSOLUTE_TIMEOUT: " + ABSOLUTE_TIMEOUT + "ms");
+        
         isInactivityTimerPaused = true;
+        
+        // IMPORTANT: Refresh the last activity time when pausing to prevent session timeout
+        // This ensures that time spent in BaseSessionActivity doesn't count against session validity
+        updateLastActivityTime();
+        
         // Remove any pending inactivity checks or delayed logouts
         if (inactivityRunnable != null) {
             handler.removeCallbacks(inactivityRunnable);
+            Log.d(TAG, "DIAGNOSTIC: Removed pending inactivity runnable");
         }
         cancelDelayedLogout(); // Ensure delayed logout is also cancelled
+        Log.d(TAG, "DIAGNOSTIC: Inactivity timer paused successfully");
     }
 
     /**
      * Resumes the inactivity timer checks. Resets the last activity time.
      */
     public void resumeInactivityTimer() {
-        if (!isInactivityTimerPaused) return; // Only resume if it was paused
-        Log.d(TAG, "Resuming inactivity timer.");
+        if (!isInactivityTimerPaused) {
+            Log.d(TAG, "DIAGNOSTIC: resumeInactivityTimer called but timer was not paused");
+            return; // Only resume if it was paused
+        }
+        Log.d(TAG, "DIAGNOSTIC: Resuming inactivity timer.");
+        Log.d(TAG, "DIAGNOSTIC: Time since last activity before resume: " + (System.currentTimeMillis() - lastActivityTime) + "ms");
+        
         isInactivityTimerPaused = false;
         updateLastActivityTime(); // Restart the timer logic immediately
+        
+        Log.d(TAG, "DIAGNOSTIC: Time since last activity after updateLastActivityTime: " + (System.currentTimeMillis() - lastActivityTime) + "ms");
+        Log.d(TAG, "DIAGNOSTIC: Inactivity timer resumed successfully");
+    }
+
+    /**
+     * Get the app start time for crash recovery detection
+     */
+    public long getAppStartTime() {
+        return appStartTime;
     }
 
     public void setUserId(String userId) {
@@ -364,5 +417,12 @@ public class SessionManager {
     }
     public String getUserDateOfBirth() {
         return EphemeralPrefs.getInstance().getUserDateOfBirth();
+    }
+
+    /**
+     * Get the last activity time for diagnostic purposes
+     */
+    public long getLastActivityTime() {
+        return lastActivityTime;
     }
 }

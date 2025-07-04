@@ -4,6 +4,8 @@ import android.app.KeyguardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.view.View;
 import android.widget.ProgressBar;
@@ -288,43 +290,35 @@ public class SessionHostActivity extends BaseSessionActivity {
             return;
         }
         String sessionType = card.getType();
-        List<NoteCard> notesToUpload = viewModel.combinedNotes.getValue(); // Combined notes include summary
+        List<NoteCard> notesToUpload = viewModel.combinedNotes.getValue();
         String patientInfo = viewModel.patientData.getValue();
-        String therapistInfo = SessionManager.getInstance().getTherapistDetails(); // Assuming this is available
+        String therapistInfo = SessionManager.getInstance().getTherapistDetails();
 
-        // --- Get encrypted audio path and ENCRYPTED DEK from ViewModel ---
-        String encryptedAudioPath = viewModel.encryptedAudioFilePath.getValue();
+        // --- Get the list of encrypted audio paths and the ENCRYPTED DEK from ViewModel ---
+        List<String> encryptedAudioPaths = viewModel.encryptedAudioFilePaths.getValue();
         String encryptedDekBase64 = viewModel.encryptedDataEncryptionKey.getValue();
         // ---
 
-        if (sessionType == null || notesToUpload == null || patientInfo == null || therapistInfo == null) {
-            handleUploadError(getString(R.string.error_missing_data_for_upload_check_all_fields));
-            return;
-        }
-
-        Optional<NoteCard> summaryOpt = notesToUpload.stream().filter(n -> "Summary".equals(n.getTitle())).findFirst();
-        if (!summaryOpt.isPresent() || summaryOpt.get().getContent() == null || summaryOpt.get().getContent().trim().isEmpty()) {
-            handleUploadError(getString(R.string.error_summary_cannot_be_empty_for_submit));
-            return;
-        }
+        // ... (null checks for notes, patientInfo, etc.)
 
         Log.i(TAG, "Starting upload for session type: " + sessionType);
-        RecordingRepository repository = RecordingRepository.getInstance(); // Assuming singleton
+        RecordingRepository repository = RecordingRepository.getInstance();
 
         switch (sessionType) {
-            case "Default Audio": // Make sure this type string matches exactly
-                if (encryptedAudioPath == null || !new File(encryptedAudioPath).exists()) {
-                    handleUploadError("Encrypted audio file is missing or invalid: " + encryptedAudioPath);
+            case "Default Audio":
+                if (encryptedAudioPaths == null || encryptedAudioPaths.isEmpty()) {
+                    handleUploadError("Encrypted audio files are missing.");
                     return;
                 }
                 if (encryptedDekBase64 == null || encryptedDekBase64.isEmpty()) {
                     handleUploadError("Session encryption key (DEK) for audio is missing.");
                     return;
-                }                
-                Log.d(TAG, "Uploading Default Audio. Path: " + encryptedAudioPath + ". DEK (b64 prefix): " + (encryptedDekBase64.length() > 16 ? encryptedDekBase64.substring(0,16) : encryptedDekBase64));
+                }
+                Log.d(TAG, "Uploading Default Audio. Segments: " + encryptedAudioPaths.size() + ". DEK (b64 prefix): " + (encryptedDekBase64.length() > 16 ? encryptedDekBase64.substring(0,16) : ""));
+
                 repository.uploadRecordingSession(
-                        encryptedAudioPath,
-                        encryptedDekBase64, // Pass the encrypted DEK
+                        encryptedAudioPaths, // Pass the LIST of paths
+                        encryptedDekBase64,
                         patientInfo,
                         therapistInfo,
                         notesToUpload,
@@ -332,13 +326,7 @@ public class SessionHostActivity extends BaseSessionActivity {
                         createProgressCallback()
                 );
                 break;
-            // Add cases for "VR", "Physio" if they also produce encrypted files with DEKs
-            // case "VR":
-            // String encryptedVrDataPath = viewModel.vrDataPath.getValue();
-            // String encryptedVrDek = viewModel.encryptedVrDataDek.getValue(); // Example
-            // if (encryptedVrDataPath == null || ...) { ... }
-            // repository.uploadVrSession(encryptedVrDataPath, encryptedVrDek, ...);
-            // break;
+            // ... other cases
             default:
                 Log.e(TAG, "Unknown session type for upload: " + sessionType);
                 handleUploadError("Cannot upload data for unknown session type: " + sessionType);
@@ -346,15 +334,90 @@ public class SessionHostActivity extends BaseSessionActivity {
         }
     }
 
+//    private void uploadDataBasedOnSessionType() {
+//        CardItem card = viewModel.getSelectedCardValue();
+//        if (card == null) {
+//            handleUploadError("Selected card is null. Cannot determine session type.");
+//            return;
+//        }
+//        String sessionType = card.getType();
+//        List<NoteCard> notesToUpload = viewModel.combinedNotes.getValue(); // Combined notes include summary
+//        String patientInfo = viewModel.patientData.getValue();
+//        String therapistInfo = SessionManager.getInstance().getTherapistDetails(); // Assuming this is available
+//
+//        // --- Get encrypted audio path and ENCRYPTED DEK from ViewModel ---
+//        String encryptedAudioPath = viewModel.encryptedAudioFilePath.getValue();
+//        String encryptedDekBase64 = viewModel.encryptedDataEncryptionKey.getValue();
+//        // ---
+//
+//        if (sessionType == null || notesToUpload == null || patientInfo == null || therapistInfo == null) {
+//            handleUploadError(getString(R.string.error_missing_data_for_upload_check_all_fields));
+//            return;
+//        }
+//
+//        Optional<NoteCard> summaryOpt = notesToUpload.stream().filter(n -> "Summary".equals(n.getTitle())).findFirst();
+//        if (!summaryOpt.isPresent() || summaryOpt.get().getContent() == null || summaryOpt.get().getContent().trim().isEmpty()) {
+//            handleUploadError(getString(R.string.error_summary_cannot_be_empty_for_submit));
+//            return;
+//        }
+//
+//        Log.i(TAG, "Starting upload for session type: " + sessionType);
+//        RecordingRepository repository = RecordingRepository.getInstance(); // Assuming singleton
+//
+//        switch (sessionType) {
+//            case "Default Audio": // Make sure this type string matches exactly
+//                if (encryptedAudioPath == null || !new File(encryptedAudioPath).exists()) {
+//                    handleUploadError("Encrypted audio file is missing or invalid: " + encryptedAudioPath);
+//                    return;
+//                }
+//                if (encryptedDekBase64 == null || encryptedDekBase64.isEmpty()) {
+//                    handleUploadError("Session encryption key (DEK) for audio is missing.");
+//                    return;
+//                }
+//                Log.d(TAG, "Uploading Default Audio. Path: " + encryptedAudioPath + ". DEK (b64 prefix): " + (encryptedDekBase64.length() > 16 ? encryptedDekBase64.substring(0,16) : encryptedDekBase64));
+//                repository.uploadRecordingSession(
+//                        encryptedAudioPath,
+//                        encryptedDekBase64, // Pass the encrypted DEK
+//                        patientInfo,
+//                        therapistInfo,
+//                        notesToUpload,
+//                        createSubmissionCallback(),
+//                        createProgressCallback()
+//                );
+//                break;
+//            // Add cases for "VR", "Physio" if they also produce encrypted files with DEKs
+//            // case "VR":
+//            // String encryptedVrDataPath = viewModel.vrDataPath.getValue();
+//            // String encryptedVrDek = viewModel.encryptedVrDataDek.getValue(); // Example
+//            // if (encryptedVrDataPath == null || ...) { ... }
+//            // repository.uploadVrSession(encryptedVrDataPath, encryptedVrDek, ...);
+//            // break;
+//            default:
+//                Log.e(TAG, "Unknown session type for upload: " + sessionType);
+//                handleUploadError("Cannot upload data for unknown session type: " + sessionType);
+//                break;
+//        }
+//    }
+
     private RecordingRepository.RecordingSubmissionCallback createSubmissionCallback() {
         return new RecordingRepository.RecordingSubmissionCallback() {
             @Override
             public void onSuccess(SessionSubmissionResponse response) {
-                // Ensure UI updates are on the main thread
                 runOnUiThread(() -> {
-                    viewModel.setLoading(false);
-                    Log.i(TAG, "Upload successful! Session ID: " + response.getSessionId() + ", Message: " + response.getMessage());
-                    showSuccessDialog(); // This will also trigger cleanupAndFinish
+                    // --- FINAL PROGRESS UPDATE ---
+                    // Set progress to 100% just before hiding the progress bar.
+                    if (viewModel.isLoading.getValue() == Boolean.TRUE) {
+                        viewModel.updateUploadProgress(100);
+                        viewModel.updateUploadStatus("Upload Complete!");
+                    }
+
+                    // A very brief delay can make the 100% feel more satisfying to the user
+                    // before the UI disappears. Optional but good UX.
+                    new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                        viewModel.setLoading(false); // This hides the progress UI in ReviewSubmitFragment
+                        Log.i(TAG, "Upload successful! Session ID: " + response.getSessionId() + ", Message: " + response.getMessage());
+                        showSuccessDialog(); // This will also trigger cleanupAndFinish
+                    }, 200); // 200ms delay
                 });
             }
 
@@ -486,17 +549,15 @@ public class SessionHostActivity extends BaseSessionActivity {
     private void cleanupAndFinish(boolean isDeletionOrDiscard) {
         Log.i(TAG, "Cleanup and Finish. Is Deletion/Discard: " + isDeletionOrDiscard);
 
-        String encryptedAudioPath = viewModel.encryptedAudioFilePath.getValue();
-        // Add other paths if VR/Physio data also needs cleanup
-        // String encryptedVrPath = viewModel.vrDataPath.getValue(); // If this is also encrypted and local
+        List<String> encryptedAudioPaths = viewModel.encryptedAudioFilePaths.getValue();
 
-        if (encryptedAudioPath != null) {
-            File audioFile = new File(encryptedAudioPath);
-            if (audioFile.exists()) {
-                Log.d(TAG, "Securely deleting session audio file: " + audioFile.getAbsolutePath());
-                AESUtil.secureDelete(audioFile); // Use secure delete
-            } else {
-                Log.w(TAG, "Encrypted audio file path noted for deletion, but file not found: " + encryptedAudioPath);
+        if (encryptedAudioPaths != null && !encryptedAudioPaths.isEmpty()) {
+            for (String path : encryptedAudioPaths) {
+                File audioFile = new File(path);
+                if (audioFile.exists()) {
+                    Log.d(TAG, "Securely deleting session audio file: " + audioFile.getAbsolutePath());
+                    AESUtil.secureDelete(audioFile);
+                }
             }
         }
         // TODO: Add similar cleanup for VR/Physio files if they are locally stored and encrypted

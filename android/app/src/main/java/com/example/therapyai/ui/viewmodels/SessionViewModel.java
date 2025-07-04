@@ -34,6 +34,10 @@ public class SessionViewModel extends ViewModel {
     private final MutableLiveData<String> _encryptedAudioFilePath = new MutableLiveData<>();
     public LiveData<String> encryptedAudioFilePath = _encryptedAudioFilePath;
 
+    private final MutableLiveData<List<String>> _encryptedAudioFilePaths = new MutableLiveData<>();
+
+    public LiveData<List<String>> encryptedAudioFilePaths = _encryptedAudioFilePaths;
+
 
     private final MutableLiveData<String> _vrDataPath = new MutableLiveData<>();
     public LiveData<String> vrDataPath = _vrDataPath;
@@ -120,7 +124,13 @@ public class SessionViewModel extends ViewModel {
         }
     }
 
-    // --- NEW: Setter for encrypted DEK ---
+    public void setEncryptedAudioFilePaths(List<String> paths) {
+        if (!Objects.equals(_encryptedAudioFilePaths.getValue(), paths)) {
+            _encryptedAudioFilePaths.setValue(paths);
+            Log.d(TAG, "Encrypted audio paths set: " + paths);
+        }
+    }
+
     public void setEncryptedDataEncryptionKey(String encryptedDekBase64) {
         if (!Objects.equals(_encryptedDataEncryptionKey.getValue(), encryptedDekBase64)) {
             _encryptedDataEncryptionKey.setValue(encryptedDekBase64);
@@ -132,6 +142,7 @@ public class SessionViewModel extends ViewModel {
     public void clearSensitiveSessionData() {
         _encryptedAudioFilePath.setValue(null); // Use setValue for synchronous clearing if on main thread
         _encryptedDataEncryptionKey.setValue(null);
+        _encryptedAudioFilePaths.postValue(null);
         Log.d(TAG, "Cleared sensitive session data (audio path, DEK) from ViewModel.");
     }
     // ---

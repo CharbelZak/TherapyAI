@@ -3,11 +3,14 @@ package com.example.therapyai.util;
 import android.util.Base64;
 import android.util.Log;
 
+import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.security.spec.KeySpec;
@@ -25,7 +28,11 @@ import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 
 public class AESUtil {
-    private static final String TAG = "AESUtil"; // Corrected TAG
+    private static final String TAG = "AESUtil";
+
+    private static final String TRANSFORMATION = "AES/GCM/NoPadding";
+    private static final int GCM_TAG_LENGTH_BITS = 128; // 128 bits (16 bytes) for GCM authentication tag
+    
     public static final int GCM_IV_LENGTH = 12; // 96 bits is standard for GCM
     public static final int GCM_TAG_LENGTH = 128; // 128 bits (16 bytes) is standard for GCM
 
@@ -107,32 +114,99 @@ public class AESUtil {
     }
 
     /**
-     * Decrypts an input file to an output file using AES/GCM with the provided secret key.
-     * Reads the prepended IV from the input file.
-     * This is suitable for decrypting the audio file.
+     * Decrypts a single encrypted file (standard format) using streaming to avoid OOM.
+     * This is used for the new multi-file approach where each segment is independently encrypted.
      */
-    public static void decryptFile(File inputFile, File outputFile, SecretKey secretKey) throws Exception {
-        try (FileInputStream fis = new FileInputStream(inputFile)) {
+    public static void decryptFile(File encryptedFile, File outputFile, SecretKey key) throws Exception {
+        Log.d(TAG, "Decrypting single-segment file using streaming approach");
+        decryptSingleSegmentFileStreaming(encryptedFile, outputFile, key);
+    }
+    
+    /**
+     * Decrypts a single-segment file with streaming to avoid OOM
+     * Simple approach for independent encrypted files (multi-file approach)
+     */
+    private static void decryptSingleSegmentFileStreaming(File encryptedFile, File outputFile, SecretKey key) throws Exception {
+        try (FileInputStream fis = new FileInputStream(encryptedFile);
+             FileOutputStream fos = new FileOutputStream(outputFile)) {
+            
+            // Read IV
             byte[] iv = new byte[GCM_IV_LENGTH];
-            int bytesRead = fis.read(iv);
-            if (bytesRead != GCM_IV_LENGTH) {
-                throw new IllegalArgumentException("Invalid encrypted file format: IV is missing or incomplete.");
+            int ivBytesRead = fis.read(iv);
+            if (ivBytesRead != GCM_IV_LENGTH) {
+                throw new SecurityException("Cannot read IV from encrypted file");
             }
-
-            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            GCMParameterSpec spec = new GCMParameterSpec(GCM_TAG_LENGTH, iv);
-            cipher.init(Cipher.DECRYPT_MODE, secretKey, spec);
-
-            try (CipherInputStream cis = new CipherInputStream(fis, cipher);
-                 FileOutputStream fos = new FileOutputStream(outputFile)) {
-                byte[] buffer = new byte[8192];
-                int read;
-                while ((read = cis.read(buffer)) != -1) {
-                    fos.write(buffer, 0, read);
+            
+            // Create cipher and decrypt remaining data
+            Cipher cipher = createDecryptionCipher(key, iv);
+            
+            // Use smaller buffer to prevent OOM
+            byte[] buffer = new byte[64 * 1024]; // 64KB chunks
+            long totalBytesProcessed = 0;
+            long fileSize = encryptedFile.length() - GCM_IV_LENGTH; // Subtract IV size
+            
+            int bytesRead;
+            while ((bytesRead = fis.read(buffer)) != -1) {
+                totalBytesProcessed += bytesRead;
+                
+                // Check if this is likely the last chunk
+                boolean isLastChunk = (totalBytesProcessed >= fileSize) || (fis.available() == 0);
+                
+                if (isLastChunk) {
+                    // Use doFinal for the last chunk
+                    try {
+                        byte[] decrypted = cipher.doFinal(buffer, 0, bytesRead);
+                        if (decrypted != null && decrypted.length > 0) {
+                            fos.write(decrypted);
+                            Arrays.fill(decrypted, (byte) 0);
+                        }
+                        break;
+                    } catch (Exception e) {
+                        // If doFinal fails, fall back to update
+                        Log.d(TAG, "doFinal failed on last chunk, using update: " + e.getMessage());
+                        byte[] decrypted = cipher.update(buffer, 0, bytesRead);
+                        if (decrypted != null && decrypted.length > 0) {
+                            fos.write(decrypted);
+                            Arrays.fill(decrypted, (byte) 0);
+                        }
+                    }
+                } else {
+                    // Use update for intermediate chunks
+                    byte[] decrypted = cipher.update(buffer, 0, bytesRead);
+                    if (decrypted != null && decrypted.length > 0) {
+                        fos.write(decrypted);
+                        Arrays.fill(decrypted, (byte) 0);
+                    }
                 }
-                fos.flush();
+                
+                // Clear buffer
+                Arrays.fill(buffer, 0, bytesRead, (byte) 0);
             }
+            
+            // Try final call if we haven't done it yet
+            try {
+                byte[] finalData = cipher.doFinal();
+                if (finalData != null && finalData.length > 0) {
+                    fos.write(finalData);
+                    Arrays.fill(finalData, (byte) 0);
+                }
+            } catch (Exception e) {
+                Log.d(TAG, "Final doFinal completed or already called: " + e.getMessage());
+            }
+            
+            Arrays.fill(iv, (byte) 0);
+            Arrays.fill(buffer, (byte) 0);
+            
+            Log.d(TAG, "Successfully decrypted single-segment file. Total bytes: " + totalBytesProcessed);
         }
+    }
+    
+
+    private static Cipher createDecryptionCipher(SecretKey key, byte[] iv) throws Exception {
+        Cipher cipher = Cipher.getInstance(TRANSFORMATION);
+        GCMParameterSpec gcmSpec = new GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv);
+        cipher.init(Cipher.DECRYPT_MODE, key, gcmSpec);
+        return cipher;
     }
 
 

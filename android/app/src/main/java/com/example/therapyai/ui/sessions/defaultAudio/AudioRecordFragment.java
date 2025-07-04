@@ -49,6 +49,7 @@ import com.google.android.material.button.MaterialButton;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -63,6 +64,8 @@ public class AudioRecordFragment extends Fragment {
     private TextView timerTextView;
     private View recordingIndicator;
     private TextView recordingStatusText;
+    private View processingLayout;
+    private TextView processingText;
 
     private NoteCardAdapter noteCardAdapter;
     private SessionViewModel viewModel;
@@ -223,7 +226,9 @@ public class AudioRecordFragment extends Fragment {
         Log.d(TAG, "onDestroyView");
         stopUiUpdates();
         blinkHandler.removeCallbacksAndMessages(null);
-
+        if (processingLayout != null) {
+            processingLayout.setVisibility(View.GONE);
+        }
         // Release View references
         waveView = null;
         btnStart = null; btnPauseResume = null; btnStop = null; btnAddNote = null;
@@ -232,6 +237,8 @@ public class AudioRecordFragment extends Fragment {
         recordingIndicator = null;
         recordingStatusText = null;
         noteCardAdapter = null; // adapter holds context too
+        processingLayout = null; // Also nullify the new reference
+        processingText = null;
     }
 
     @Override
@@ -253,6 +260,8 @@ public class AudioRecordFragment extends Fragment {
         recordingIndicator = view.findViewById(R.id.recordingIndicator_frag);
         recordingStatusText = view.findViewById(R.id.recordingStatusText_frag);
         rvNotes = view.findViewById(R.id.rvNotes_frag);
+        processingLayout = view.findViewById(R.id.processingLayout_frag);
+        processingText = view.findViewById(R.id.processingText_frag);
 
         // Initial state based on view model or defaults
         if (timerTextView != null) timerTextView.setText(formatElapsedTime(0));
@@ -286,6 +295,28 @@ public class AudioRecordFragment extends Fragment {
         }
     }
 
+    /**
+     * This centralizes the UI changes for a cleaner implementation.
+     * @param isProcessing True to show overlay and disable buttons, false to hide.
+     */
+    private void showProcessingState(boolean isProcessing) {
+        if (getView() == null) return;
+
+        if (processingLayout != null) {
+            processingLayout.setVisibility(isProcessing ? View.VISIBLE : View.GONE);
+        }
+
+        // When processing, disable all interaction with recording controls.
+        // When not processing, let updateUiBasedOnServiceState handle button states.
+        if (isProcessing) {
+            if (btnStart != null) btnStart.setEnabled(false);
+            if (btnPauseResume != null) btnPauseResume.setEnabled(false);
+            if (btnStop != null) btnStop.setEnabled(false);
+            if (btnAddNote != null) btnAddNote.setEnabled(false);
+        } else {
+            updateUiBasedOnServiceState();
+        }
+    }
     private void setupButtonListeners() {
         btnStart.setOnClickListener(v -> attemptStartRecording());
         btnPauseResume.setOnClickListener(v -> togglePauseResume());
@@ -331,17 +362,27 @@ public class AudioRecordFragment extends Fragment {
 
             // Attempt to salvage data if possible, though unexpected disconnect is bad
             if (!sessionFinishedOrCancelled) { // If session wasn't properly finished
-                // Check if service managed to create a file before disconnecting
-                File lastFile = (recordingService != null) ? recordingService.getEncryptedRecordingFile() : null;
+                // Check if service managed to create segment files before disconnecting
+                List<File> lastSegmentFiles = (recordingService != null) ? recordingService.getEncryptedSegmentFiles() : null;
                 String lastDek = (recordingService != null) ? recordingService.getEncryptedDEK_Base64() : null;
 
-                if (lastFile != null && lastFile.exists() && lastDek != null && !lastDek.isEmpty()) {
-                    Log.w(TAG, "Service disconnected, but an encrypted file and DEK seem to exist. Attempting to use them.");
-                    viewModel.setEncryptedAudioFilePath(lastFile.getAbsolutePath());
-                    viewModel.setEncryptedDataEncryptionKey(lastDek);
-                    navigateToNextStep(); // Risky, but better than losing data if possible
+                if (lastSegmentFiles != null && !lastSegmentFiles.isEmpty() && lastDek != null && !lastDek.isEmpty()) {
+                    Log.w(TAG, "Service disconnected, but " + lastSegmentFiles.size() + " encrypted segments and DEK exist. Attempting to use them.");
+                    try {
+                        // Stitch segments together for final file
+                        File stitchedFile = recordingService.stitchSegmentsToDecryptedFile();
+                        viewModel.setEncryptedAudioFilePath(stitchedFile.getAbsolutePath());
+                        viewModel.setEncryptedDataEncryptionKey(lastDek);
+                        navigateToNextStep(); // Risky, but better than losing data if possible
+                    } catch (Exception e) {
+                        Log.e(TAG, "Failed to stitch segments after service disconnect", e);
+                        viewModel.postErrorMessage(getString(R.string.error_service_unavailable_stop));
+                        if (navController.getCurrentDestination() != null && navController.getCurrentDestination().getId() == R.id.audioRecordFragment) {
+                            navController.popBackStack();
+                        }
+                    }
                 } else {
-                    Log.e(TAG, "Service disconnected, no valid recording file or DEK found. Data likely lost for this attempt.");
+                    Log.e(TAG, "Service disconnected, no valid recording segments or DEK found. Data likely lost for this attempt.");
                     viewModel.postErrorMessage(getString(R.string.error_service_unavailable_stop));
                     // Consider navigating back or to an error screen
                     if (navController.getCurrentDestination() != null && navController.getCurrentDestination().getId() == R.id.audioRecordFragment) {
@@ -540,60 +581,122 @@ public class AudioRecordFragment extends Fragment {
         showStopConfirmationDialog();
     }
 
+//    private void stopActualRecordingAndProceed() {
+//        if (sessionFinishedOrCancelled) { // Prevent double execution
+//            Log.w(TAG, "stopActualRecordingAndProceed: Already finished or cancelled.");
+//            return;
+//        }
+//        if (!isBound || recordingService == null) {
+//            Log.e(TAG, "Cannot stop recording, service not bound or null.");
+//            viewModel.postErrorMessage(getString(R.string.error_service_unavailable_stop));
+//            if (isAdded()) startUiUpdates(); // Resume UI updates if dialog was cancelled
+//            return;
+//        }
+//
+//        // Get data before stopping service
+//        String finalEncryptedDekBase64 = recordingService.getEncryptedDEK_Base64();
+//        long finalElapsedTime = recordingService.getElapsedTimeMillis();
+//
+//        recordingService.stopRecordingAndForeground(); // Stops service's recording logic
+//
+//        // Get segment files AFTER stopping service (after finalization)
+//        List<File> finalSegmentFiles = recordingService.getEncryptedSegmentFiles();
+//        sessionFinishedOrCancelled = true; // Mark as finished
+//
+//        if (timerTextView != null) timerTextView.setText(formatElapsedTime(finalElapsedTime));
+//        updateUiBasedOnServiceState(); // Reflect that recording has stopped
+//
+//        // Validate the results from the service
+//        if (finalSegmentFiles != null && !finalSegmentFiles.isEmpty() && finalEncryptedDekBase64 != null && !finalEncryptedDekBase64.isEmpty()) {
+//            Log.i(TAG, "Recording stopped. " + finalSegmentFiles.size() + " encrypted segments and DEK available. Stitching and proceeding.");
+//
+//            try {
+//                // Stitch segments into final decrypted audio file
+//                File stitchedFile = recordingService.stitchSegmentsToDecryptedFile();
+//                Log.d(TAG, "Stitched audio file: " + stitchedFile.getAbsolutePath() + ", Size: " + stitchedFile.length());
+//                Log.d(TAG, "Encrypted DEK (b64 prefix): " + (finalEncryptedDekBase64.length() > 16 ? finalEncryptedDekBase64.substring(0,16) : finalEncryptedDekBase64));
+//
+//                viewModel.setEncryptedAudioFilePath(stitchedFile.getAbsolutePath());
+//                viewModel.setEncryptedDataEncryptionKey(finalEncryptedDekBase64);
+//                navigateToNextStep();
+//            } catch (Exception e) {
+//                Log.e(TAG, "Failed to stitch segments together", e);
+//                viewModel.postErrorMessage(getString(R.string.error_finalize_recording_failed) + ": " + e.getMessage());
+//                viewModel.clearSensitiveSessionData(); // Clear any partial data
+//            }
+//        } else {
+//            Log.e(TAG, "Stop recording: Critical data missing from service.");
+//            if (finalSegmentFiles == null || finalSegmentFiles.isEmpty()) {
+//                Log.e(TAG, "No encrypted segment files available");
+//            } else {
+//                Log.d(TAG, "Found " + finalSegmentFiles.size() + " segment files");
+//                for (int i = 0; i < finalSegmentFiles.size(); i++) {
+//                    File segment = finalSegmentFiles.get(i);
+//                    Log.d(TAG, "Segment " + i + ": " + segment.getName() + ", exists: " + segment.exists() + ", size: " + segment.length());
+//                }
+//            }
+//            if (finalEncryptedDekBase64 == null || finalEncryptedDekBase64.isEmpty()) {
+//                Log.e(TAG, "Encrypted DEK is missing from service.");
+//            }
+//            viewModel.postErrorMessage(getString(R.string.error_finalize_recording_failed));
+//            viewModel.clearSensitiveSessionData(); // Clear any partial data
+//        }
+//    }
+
     private void stopActualRecordingAndProceed() {
-        if (sessionFinishedOrCancelled) { // Prevent double execution
+        if (sessionFinishedOrCancelled) {
             Log.w(TAG, "stopActualRecordingAndProceed: Already finished or cancelled.");
             return;
         }
         if (!isBound || recordingService == null) {
             Log.e(TAG, "Cannot stop recording, service not bound or null.");
             viewModel.postErrorMessage(getString(R.string.error_service_unavailable_stop));
-            if (isAdded()) startUiUpdates(); // Resume UI updates if dialog was cancelled
+            if (isAdded()) startUiUpdates();
+            showProcessingState(false); // Hide progress on failure
             return;
         }
 
-        File finalEncAudioFile = recordingService.getEncryptedRecordingFile();
+
         String finalEncryptedDekBase64 = recordingService.getEncryptedDEK_Base64();
-        long finalElapsedTime = recordingService.getElapsedTimeMillis(); // Get before stopping service
+        long finalElapsedTime = recordingService.getElapsedTimeMillis();
 
-        recordingService.stopRecordingAndForeground(); // Stops service's recording logic
-        sessionFinishedOrCancelled = true; // Mark as finished
+        recordingService.stopRecordingAndForeground();
 
-        if (timerTextView != null) timerTextView.setText(formatElapsedTime(finalElapsedTime));
-        updateUiBasedOnServiceState(); // Reflect that recording has stopped
+        List<File> finalSegmentFiles = recordingService.getEncryptedSegmentFiles();
+        sessionFinishedOrCancelled = true;
 
-        // Validate the results from the service
-        if (finalEncAudioFile != null && finalEncAudioFile.exists() && finalEncAudioFile.length() > (AESUtil.GCM_IV_LENGTH + 100) && // Check if file has IV + some data
-                finalEncryptedDekBase64 != null && !finalEncryptedDekBase64.isEmpty()) {
-            Log.i(TAG, "Recording stopped. Encrypted audio file and DEK available. Proceeding.");
-            Log.d(TAG, "Encrypted audio file: " + finalEncAudioFile.getAbsolutePath() + ", Size: " + finalEncAudioFile.length());
-            Log.d(TAG, "Encrypted DEK (b64 prefix): " + (finalEncryptedDekBase64.length() > 16 ? finalEncryptedDekBase64.substring(0,16) : finalEncryptedDekBase64));
+        if (finalSegmentFiles != null && !finalSegmentFiles.isEmpty() && finalEncryptedDekBase64 != null && !finalEncryptedDekBase64.isEmpty()) {
+            Log.i(TAG, "Recording stopped. " + finalSegmentFiles.size() + " encrypted segments and DEK available. Proceeding.");
 
-            viewModel.setEncryptedAudioFilePath(finalEncAudioFile.getAbsolutePath());
+            List<String> finalSegmentPaths = new ArrayList<>();
+            for (File file : finalSegmentFiles) {
+                finalSegmentPaths.add(file.getAbsolutePath());
+            }
+
+            viewModel.setEncryptedAudioFilePaths(finalSegmentPaths);
             viewModel.setEncryptedDataEncryptionKey(finalEncryptedDekBase64);
+
+            // This will trigger the navigation. The progress bar is still visible at this point.
             navigateToNextStep();
+
         } else {
             Log.e(TAG, "Stop recording: Critical data missing from service.");
-            if (finalEncAudioFile == null || !finalEncAudioFile.exists() || finalEncAudioFile.length() <= AESUtil.GCM_IV_LENGTH) {
-                Log.e(TAG, "Encrypted audio file is invalid or too small. Path: " + (finalEncAudioFile != null ? finalEncAudioFile.getAbsolutePath() : "null")
-                        + ", Exists: " + (finalEncAudioFile != null && finalEncAudioFile.exists())
-                        + ", Length: " + (finalEncAudioFile != null ? finalEncAudioFile.length() : "N/A"));
-            }
-            if (finalEncryptedDekBase64 == null || finalEncryptedDekBase64.isEmpty()) {
-                Log.e(TAG, "Encrypted DEK is missing from service.");
-            }
             viewModel.postErrorMessage(getString(R.string.error_finalize_recording_failed));
-            viewModel.clearSensitiveSessionData(); // Clear any partial data
-            // Consider navigating back or showing a persistent error
+            viewModel.clearSensitiveSessionData();
+            // If we fail here, we MUST hide the progress bar.
+            if (isAdded()) {
+                showProcessingState(false);
+            }
         }
     }
 
     private void checkAudioPermission() {
         if (getContext() == null) return; // Fragment not attached
-        if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.RECORD_AUDIO)
-                != PackageManager.PERMISSION_GRANTED) {
-            Log.d(TAG,"Audio permission not granted. UI should reflect this or prompt.");
-            // No direct request here, rely on user action (btnStart) or onResume to trigger update/request
+        if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            Log.d(TAG, "Audio permission is already granted.");
+        } else {
+            Log.i(TAG, "Audio permission not granted. Launching request...");
+            requestPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO);
         }
         // Update UI based on current permission state, even if already granted
         updateUiBasedOnServiceState();
@@ -616,12 +719,17 @@ public class AudioRecordFragment extends Fragment {
         new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.dialog_title_finish_session)
                 .setMessage(R.string.dialog_message_finish_session)
-                .setPositiveButton(R.string.button_yes_finish, (dialog, which) -> stopActualRecordingAndProceed())
+                .setPositiveButton(R.string.button_yes_finish, (dialog, which) -> {
+                    // This part is correct. Show the progress indicator immediately.
+                    showProcessingState(true);
+                    // Use a short delay to allow the UI to update before starting the heavy task.
+                    new Handler(Looper.getMainLooper()).postDelayed(this::stopActualRecordingAndProceed, 100);
+                })
                 .setNegativeButton(R.string.button_no_cancel, (dialog, which) -> {
-                    if (isAdded()) startUiUpdates(); // Resume UI if user cancels stop
+                    if (isAdded()) startUiUpdates();
                 })
                 .setOnCancelListener(dialog -> {
-                    if (isAdded()) startUiUpdates(); // Also resume if dialog is dismissed
+                    if (isAdded()) startUiUpdates();
                 })
                 .show();
     }
@@ -734,24 +842,33 @@ public class AudioRecordFragment extends Fragment {
         sessionFinishedOrCancelled = true; // Mark as handled
 
         if (isBound && recordingService != null) {
-            File encFileToCancel = recordingService.getEncryptedRecordingFile(); // May be null if startRecording failed early
+            List<File> segmentFilesToCancel = recordingService.getEncryptedSegmentFiles(); // May be empty if startRecording failed early
             // Service handles its own stop/cleanup of MediaRecorder and streams
             recordingService.stopRecordingAndForeground(); // Ensure service stops everything
 
-            if (encFileToCancel != null && encFileToCancel.exists()) {
-                Log.d(TAG, "Securely deleting ENCRYPTED audio file on cancel: " + encFileToCancel.getAbsolutePath());
+            if (segmentFilesToCancel != null && !segmentFilesToCancel.isEmpty()) {
+                Log.d(TAG, "Securely deleting " + segmentFilesToCancel.size() + " encrypted segment files on cancel");
                 // Run secure delete in background to avoid blocking UI thread
                 if (executorService != null && !executorService.isShutdown()) {
                     executorService.submit(() -> {
-                        AESUtil.secureDelete(encFileToCancel);
-                        Log.d(TAG, "Background secure delete finished for cancelled audio file.");
+                        for (File segmentFile : segmentFilesToCancel) {
+                            if (segmentFile.exists()) {
+                                AESUtil.secureDelete(segmentFile);
+                                Log.d(TAG, "Background secure delete finished for segment: " + segmentFile.getName());
+                            }
+                        }
+                        Log.d(TAG, "Background secure delete finished for all cancelled segment files.");
                     });
                 } else {
-                    Log.w(TAG, "Executor service not available, deleting file synchronously or not at all.");
-                    AESUtil.secureDelete(encFileToCancel); // Fallback to sync delete or handle error
+                    Log.w(TAG, "Executor service not available, deleting files synchronously.");
+                    for (File segmentFile : segmentFilesToCancel) {
+                        if (segmentFile.exists()) {
+                            AESUtil.secureDelete(segmentFile);
+                        }
+                    }
                 }
             } else {
-                Log.d(TAG, "No encrypted audio file to delete or file was null.");
+                Log.d(TAG, "No encrypted segment files to delete or list was empty.");
             }
         }
         viewModel.clearSensitiveSessionData(); // Clear DEK and path from ViewModel

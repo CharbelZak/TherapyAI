@@ -1,9 +1,12 @@
 package com.example.therapyai.data.remote;
 
+import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.widget.Toast;
 
+import com.example.therapyai.TherapyAIApp;
 import com.example.therapyai.data.local.EphemeralPrefs;
 import com.example.therapyai.data.local.SessionManager;
 // Import NEW response/request models
@@ -22,14 +25,19 @@ import com.example.therapyai.data.remote.models.TranscriptSentenceResponse;
 import com.example.therapyai.data.remote.models.TranscriptDetailResponse;
 import com.google.gson.Gson; // Keep if used for metadata/mocking
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import okhttp3.MultipartBody;
 import okhttp3.RequestBody;
+import okio.Buffer;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
@@ -42,6 +50,8 @@ public class TherapyApiImpl {
     private final TherapyApiService apiService;
     private final boolean useMockData;
     private final Handler mockHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService mockExecutor = Executors.newSingleThreadExecutor();
+    private final Handler mainThreadHandler = new Handler(Looper.getMainLooper());
     private final Gson gson = new Gson();
 
     private TherapyApiImpl(TherapyApiService apiService, boolean useMockData) {
@@ -283,14 +293,58 @@ public class TherapyApiImpl {
                                   RequestBody metadata,
                                   ApiCallback<SessionSubmissionResponse> callback) {
         if (useMockData) {
-            Log.d(MOCK_TAG, "Using mock data for uploadSessionData.");
-            mockHandler.postDelayed(() -> {
-                SessionSubmissionResponse mockResponse = new SessionSubmissionResponse();
-                // Populate mockResponse if needed
-                callback.onSuccess(mockResponse);
-            }, 800);
-            return;
-        }        apiService.uploadSessionData("Bearer " + token, file, metadata)
+            Log.d(MOCK_TAG, "Using MOCK data for uploadSessionData. WILL SAVE FINAL AUDIO TO LOCAL FILE.");
+
+            // Execute the entire mock process on a background thread.
+            mockExecutor.execute(() -> {
+                try {
+                    // This logic is now running in the background.
+                    Context context = TherapyAIApp.getInstance();
+                    if (context == null) {
+                        throw new IllegalStateException("Context is null in EphemeralPrefs. Cannot save mock file.");
+                    }
+                    File outputDir = context.getExternalCacheDir();
+                    if (outputDir == null) outputDir = context.getCacheDir();
+
+                    File outputFile = new File(outputDir, "mock_upload_" + System.currentTimeMillis() + ".wav");
+                    Log.d(MOCK_TAG, "Background task: Saving mock upload to: " + outputFile.getAbsolutePath());
+
+                    Buffer buffer = new Buffer();
+
+                    // CRITICAL: This blocking call now runs on the background thread.
+                    // The progress callbacks inside it will call LiveData.postValue(),
+                    // which is thread-safe and will trigger UI updates on the main thread.
+                    file.body().writeTo(buffer);
+
+                    // Save the result to a file.
+                    try (FileOutputStream fos = new FileOutputStream(outputFile)) {
+                        fos.write(buffer.readByteArray());
+                    }
+
+                    String successMsg = "Mock upload successful. Final audio saved to: " + outputFile.getName();
+                    Log.i(MOCK_TAG, successMsg + " (Size: " + outputFile.length() + " bytes)");
+
+                    // Post the SUCCESS result back to the main UI thread.
+                    mainThreadHandler.post(() -> {
+                        Toast.makeText(context, "Mock Success: Audio saved.", Toast.LENGTH_SHORT).show();
+                        SessionSubmissionResponse mockResponse = new SessionSubmissionResponse(
+                                "mock-session-" + UUID.randomUUID().toString(),
+                                successMsg
+                        );
+                        callback.onSuccess(mockResponse);
+                    });
+
+                } catch (Exception e) {
+                    Log.e(MOCK_TAG, "Failed to save mock upload to file", e);
+                    // Post the ERROR result back to the main UI thread.
+                    mainThreadHandler.post(() -> callback.onError("Mock upload failed: " + e.getMessage()));
+                }
+            });
+
+            return; // Return immediately, the work is happening in the background.
+        }
+
+        apiService.uploadSessionData("Bearer " + token, file, metadata)
                 .enqueue(createRetrofitCallback(callback, "uploadSessionData"));
     }
 
