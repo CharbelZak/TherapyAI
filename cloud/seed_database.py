@@ -390,7 +390,8 @@ def main():
 
     logger.info("\n--- Database Seeding Attempt Complete ---")
     logger.info("Please verify data in Azure Portal Data Explorer.")
-    logger.info("Passwords for seeded users are '1234'.")
+    logger.info(f"Passwords for seeded users are '{PLAIN_PASSWORD}'.")
+
 
 if __name__ == "__main__":
     main()
