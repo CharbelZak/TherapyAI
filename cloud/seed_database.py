@@ -31,7 +31,7 @@ if not all([COSMOS_URI, COSMOS_KEY]):
 # --- Initialize Cosmos DB Client ---
 try:
     client = CosmosClient(COSMOS_URI, credential=COSMOS_KEY)
-    database = client.get_database_client(COSMOS_DATABASE_NAME)
+    database = client.create_database_if_not_exists(id=COSMOS_DATABASE_NAME)
     
     # Ensure containers exist or create them (idempotent)
     # Define partition keys as per your design
