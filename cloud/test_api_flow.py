@@ -4,10 +4,13 @@ import time
 import os
 import uuid
 from datetime import datetime, timezone
+import wave
+import random
+import struct
 
 # --- Configuration ---
 # BASE_URL = "http://localhost:8000" #local
-BASE_URL = "https://therapyai-cvbah9c0fua0dvb3.israelcentral-01.azurewebsites.net" #azure
+BASE_URL = "https://therapyaiapp-chgaenawcmgcfkev.israelcentral-01.azurewebsites.net" #azure
 SAMPLE_AUDIO_FILENAME = "converted_audio.wav"  # Use a small M4A or WAV for testing
 SAMPLE_AUDIO_FILE_PATH = os.path.join(os.path.dirname(__file__), SAMPLE_AUDIO_FILENAME)
 AUDIO_CONTENT_TYPE = "audio/wav" # Or "audio/wav" if using a WAV file
@@ -25,6 +28,47 @@ therapist_context = {}
 patient_context = {}
 session_context = {"created_session_id": None, "pending_review_session_id": None}
 
+def create_wav_file():
+    # --- Parameters for the WAV file ---
+    nchannels = 2  # 2 for stereo, 1 for mono
+    sampwidth = 2  # Sample width in bytes (2 bytes = 16-bit audio)
+    framerate = 44100  # Samples per second (CD quality)
+    duration = 5  # a 5-second audio file
+    nframes = duration * framerate  # Total number of frames
+
+    # --- Compression ---
+    comptype = "NONE"  # The only supported compression type [6]
+    compname = "not compressed" # Human-readable version of the compression type
+
+    # --- Generate random audio data ---
+    # Generate random integers between -32767 and 32767 for 16-bit audio [18]
+    # And pack them as short integers
+    frames = []
+    for _ in range(nframes * nchannels):
+        sample = random.randint(-32767, 32767)
+        frames.append(struct.pack('<h', sample))
+
+    frames_data = b''.join(frames)
+
+    # --- Write the WAV file ---
+    file_path = SAMPLE_AUDIO_FILENAME
+
+    try:
+        with wave.open(file_path, 'wb') as wav_file:
+            # Set the parameters for the WAV file [8]
+            wav_file.setnchannels(nchannels)
+            wav_file.setsampwidth(sampwidth)
+            wav_file.setframerate(framerate)
+            wav_file.setnframes(nframes)
+            wav_file.setcomptype(comptype, compname)
+
+            # Write the audio frames
+            wav_file.writeframes(frames_data)
+
+        print(f"Successfully created a {duration}-second random WAV file: {file_path}")
+
+    except Exception as e:
+        print(f"An error occurred: {e}")
 
 # --- Helper Functions ---
 def print_json(data, title="Response JSON"):
@@ -534,40 +578,11 @@ def run_all_tests():
         print(f"Warning: Sample audio file '{SAMPLE_AUDIO_FILE_PATH}' not found.")
         try:
             with open(SAMPLE_AUDIO_FILE_PATH, 'wb') as f:
-                f.write(os.urandom(10240)) # Create 10KB dummy audio
+                create_wav_file()
             print(f"Created dummy '{SAMPLE_AUDIO_FILE_PATH}' for testing.")
         except IOError as e:
             print(f"ERROR: Could not create dummy audio file: {e}. Please create it manually.")
             return
-
-    test_order = [
-        test_01_therapist_login,
-        test_02_patient_login,
-        test_03_refresh_therapist_token,
-        test_04_register_device_therapist,
-        test_05_therapist_search_patient_profiles,
-        test_06_therapist_get_own_profile,
-        test_07_patient_get_own_profile,
-        test_08_upload_session_audio,
-        test_09_therapist_get_pending_data_and_select_session,
-        lambda: test_10_therapist_get_transcript_for_editing(), # Needs to return transcript
-        lambda: test_11_therapist_submit_edited_transcript(
-            # Call previous step to get its return value if it's not stored globally
-            # For simplicity, we assume test_10 ran and we can get transcript from a shared context if needed
-            # or modify test_10 to store its result in session_context
-            # For now, let's make test_10 store it if it's complex
-            # Simpler: let test_10 return and pass directly
-            # Re-evaluating: make test_10 store transcript in session_context
-            session_context.get("current_transcript_for_editing", [])
-        ),
-        test_12_therapist_get_finalized_session_details,
-        test_13_patient_get_own_sessions,
-        test_14_therapist_search_sessions,
-        test_15_unregister_device_therapist,
-    ]
-    
-    # A slightly better way to handle dependency for transcript:
-    # Test 10 will get it. Test 11 will use it.
 
     try:
         test_01_therapist_login()
