@@ -20,6 +20,7 @@ import android.widget.Toast;
 
 import com.bumptech.glide.Glide;
 import com.example.therapyai.R;
+import com.example.therapyai.data.local.SessionManager;
 import com.example.therapyai.util.ProfilePictureUtil;
 import com.google.android.material.imageview.ShapeableImageView;
 import com.example.therapyai.data.local.models.Profile;
@@ -84,6 +85,7 @@ public class ProfileActivity extends AppCompatActivity {
         setContentView(R.layout.activity_profile);
 
         searchRepository = SearchRepository.getInstance();
+        SessionManager.UserType currentType = SessionManager.getInstance().getUserType();
         profileId = getIntent().getStringExtra(EXTRA_PROFILE_ID);
         if (profileId == null || profileId.isEmpty()) {
             Log.e(TAG, "Profile ID is missing in Intent extras.");
@@ -97,7 +99,12 @@ public class ProfileActivity extends AppCompatActivity {
         setupToolbar();
         setupRecyclerView();
         setupSessionChart();
-        fetchProfile(profileId);
+        if (currentType == SessionManager.UserType.THERAPIST) {
+            fetchProfile(profileId);
+        }
+        else{
+            fetchProfilePatient(); // doesn't follow DRY, merge with fetchProfile or refactor later
+        }
     }
 
     private void setupSmoothScroller() {
@@ -330,6 +337,75 @@ public class ProfileActivity extends AppCompatActivity {
 
     }
 
+    private void fetchProfilePatient() {
+        Log.d(TAG, "Fetching profile data for patient");
+        showProfileLoading(true);
+        showSessionChartLoading(true);
+        showSessionListLoading(true);
+        clearChartAndList();
+
+        searchRepository.getPatientProfile(new SearchRepository.ProfileCallback() {
+            @Override
+            public void onProfileFound(Profile profile) {
+                runOnUiThread(() -> {
+                    if (profile != null) {
+                        currentProfile = profile;
+                        Log.d(TAG, "Profile found: " + currentProfile.getFullName());
+                        updateUIWithProfile(currentProfile);
+                        showProfileLoading(false);
+
+                        searchRepository.getPatientSessions(new SearchRepository.SessionSearchCallback() {
+                            @Override
+                            public void onSessionsFound(List<SessionSummary> sessionSummaries) {
+                                runOnUiThread(() -> {
+                                    if (sessionSummaries != null && !sessionSummaries.isEmpty()) {
+                                        sortedSessionSummaries = sortSessionSummuries(sessionSummaries);
+                                        Log.d(TAG, "Sorted " + sortedSessionSummaries.size() + " session scores.");
+                                        highlightedSessionIndex = RecyclerView.NO_POSITION;
+                                        updateSessionChart(sortedSessionSummaries);
+                                        updateSessionList(sortedSessionSummaries);
+                                        barChartProfileSessions.post(() ->
+                                                SentimentChartHelper.applyInitialZoom(barChartProfileSessions, PROFILE_CHART_VISIBLE_GROUPS));
+                                    } else {
+                                        Log.d(TAG, "No session scores found for profile.");
+                                        clearChartAndList();
+                                    }
+                                    showSessionChartLoading(false);
+                                    showSessionListLoading(false);
+                                });
+                            }
+
+                            @Override
+                            public void onError(String error) {
+                                runOnUiThread(() -> {
+                                    Log.e(TAG, "Error fetching session summaries: " + error);
+                                    Toast.makeText(ProfileActivity.this, getString(R.string.error_fetching_sessions, error), Toast.LENGTH_LONG).show();
+                                    handleFetchError();
+                                });
+                            }
+                        });
+
+                    } else {
+                        Log.w(TAG, "Profile not found for ID: " + profileId);
+                        Toast.makeText(ProfileActivity.this, R.string.error_profile_not_found, Toast.LENGTH_LONG).show();
+                        handleFetchError();
+                    }
+                });
+            }
+
+
+
+            @Override
+            public void onError(String error) {
+                runOnUiThread(() -> {
+                    Log.e(TAG, "Error fetching profile: " + error);
+                    Toast.makeText(ProfileActivity.this, getString(R.string.error_fetching_profile, error), Toast.LENGTH_LONG).show();
+                    handleFetchError();
+                });
+            }
+        });
+    }
+
     private void fetchProfile(String id) {
         Log.d(TAG, "Fetching profile data for ID: " + id);
         showProfileLoading(true);
@@ -378,21 +454,6 @@ public class ProfileActivity extends AppCompatActivity {
                             }
                         });
 
-//                        List<SessionSummary> sessionSummaries = currentProfile.getSessionScores();
-//                        if (sessionSummaries != null && !sessionSummaries.isEmpty()) {
-//                            sortedSessionSummaries = sortSessionSummuries(sessionSummaries);
-//                            Log.d(TAG, "Sorted " + sortedSessionSummaries.size() + " session scores.");
-//                            highlightedSessionIndex = RecyclerView.NO_POSITION;
-//                            updateSessionChart(sortedSessionSummaries);
-//                            updateSessionList(sortedSessionSummaries);
-//                            barChartProfileSessions.post(() ->
-//                                    SentimentChartHelper.applyInitialZoom(barChartProfileSessions, PROFILE_CHART_VISIBLE_GROUPS));
-//                        } else {
-//                            Log.d(TAG, "Profile found but has no session scores.");
-//                            clearChartAndList();
-//                        }
-//                        showSessionChartLoading(false);
-//                        showSessionListLoading(false);
                     } else {
                         Log.w(TAG, "Profile not found for ID: " + profileId);
                         Toast.makeText(ProfileActivity.this, R.string.error_profile_not_found, Toast.LENGTH_LONG).show();
