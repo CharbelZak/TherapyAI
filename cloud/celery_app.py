@@ -1,7 +1,7 @@
 # celery_app.py
 from celery import Celery
 from flask import Flask
-
+import ssl
 import config
 
 
@@ -28,9 +28,17 @@ celery.conf.update(
     task_track_started=config.CELERY_TASK_TRACK_STARTED,
 )
 
-def init_celery(app: Flask):
-    celery.conf.update(app.config)
+if config.REDIS_USE_SSL:
+    celery.conf.update(
+        broker_transport_options={
+            'ssl_cert_reqs': ssl.CERT_REQUIRED
+        },
+        result_backend_transport_options={
+            'ssl_cert_reqs': ssl.CERT_REQUIRED
+        }
+    )
 
+def init_celery(app: Flask):
     class ContextTask(celery.Task):
         def __call__(self, *args, **kwargs):
             with app.app_context():

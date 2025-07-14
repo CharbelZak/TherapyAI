@@ -6,10 +6,11 @@ import requests
 import json
 import os
 import logging
+import config 
 
 logger = logging.getLogger(__name__)
 
-def send_fcm_notification(project_id: str, service_account_file: str, device_token: str, title: str, body: str, data_payload: dict = None):
+def send_fcm_notification(project_id: str, device_token: str, title: str, body: str, data_payload: dict = None):
     """
     Sends an FCM notification using the HTTP v1 API and a service account.
     
@@ -23,23 +24,43 @@ def send_fcm_notification(project_id: str, service_account_file: str, device_tok
         
     Returns:
         dict: Response from FCM API or None if failed
-    """    # Validate required parameters
-    if not service_account_file or not project_id:
+    """    
+
+    if not config.FIREBASE_SERVICE_ACCOUNT_JSON_CONTENT and not config.GOOGLE_APPLICATION_CREDENTIALS:
+        logger.error("[FCM V1 ERROR] ❌ Firebase service account JSON content or file path is not set.")
+        return None
+    if config.FIREBASE_SERVICE_ACCOUNT_JSON_CONTENT:
+        try:
+            service_account_info = json.loads(config.FIREBASE_SERVICE_ACCOUNT_JSON_CONTENT)
+        except json.JSONDecodeError as e:
+            logger.error(f"[FCM V1 ERROR] ❌ Invalid JSON content for Firebase service account: {e}")
+            return None
+    else:
+        service_account_info = config.GOOGLE_APPLICATION_CREDENTIALS
+        if os.path.exists(service_account_info):
+            with open(service_account_info, 'r') as f:
+                try:
+                    service_account_info = json.load(f)
+                except json.JSONDecodeError as e:
+                    logger.error(f"[FCM V1 ERROR] ❌ Invalid JSON file for Firebase service account: {e}")
+                    return None
+        else:
+            logger.error(f"[FCM V1 ERROR] ❌ Service account file not found at: {service_account_info}")
+            return None
+    
+    # Validate required parameters
+    if not service_account_info or not project_id:
         logger.error("[FCM V1 ERROR] ❌ Missing Firebase Project ID or Service Account File path.")
         return None
     if not device_token:
         logger.error("[FCM V1 ERROR] ❌ Device token is missing.")
         return None
 
-    # Check if service account file exists
-    if not os.path.exists(service_account_file):
-        logger.error(f"[FCM V1 ERROR] ❌ Service account file not found at: {service_account_file}")
-        return None
 
     try:
         # Load service account credentials
-        credentials = service_account.Credentials.from_service_account_file(
-            service_account_file,
+        credentials = service_account.Credentials.from_service_account_info(
+            service_account_info,
             scopes=["https://www.googleapis.com/auth/firebase.messaging"]
         )
         
@@ -86,7 +107,7 @@ def send_fcm_notification(project_id: str, service_account_file: str, device_tok
         logger.error(f"[FCM V1 ERROR] ❌ Timeout Error: {e}")
         return None
     except FileNotFoundError:
-        logger.error(f"[FCM V1 ERROR] ❌ Service account file not found at: {service_account_file}")
+        logger.error(f"[FCM V1 ERROR] ❌ Service account file not found at: {service_account_info}")
         return None
     except Exception as e:
         logger.error(f"[FCM V1 ERROR] ❌ Unexpected error: {e}", exc_info=True)

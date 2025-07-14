@@ -314,10 +314,8 @@ def process_audio_stt_task(self, processing_id: str):
             # PK for devices_container is user_id (therapist_id_for_header_pk)
             therapist_device = devices_container.read_item(item=therapist_id_for_header_pk, partition_key=therapist_id_for_header_pk)
             if therapist_device and therapist_device.get("fcm_token"):
-                from notifications.fcm import send_fcm_notification # Assuming you rename your new fcm function
                 send_fcm_notification(
                     project_id=config.FIREBASE_PROJECT_ID,
-                    service_account_file=config.GOOGLE_APPLICATION_CREDENTIALS,
                     device_token=therapist_device["fcm_token"],
                     title=fcm_title,
                     body=fcm_body,
@@ -469,8 +467,22 @@ def finalize_session_task(self, processing_id: str):
                     overall_pos = round(overall_pos / total_overall_sent, 3)
                     overall_neu = round(overall_neu / total_overall_sent, 3)
                     overall_neg = round(1.0 - overall_pos - overall_neu, 3) # Ensure sum is 1.000
-        
-        patient_full_doc = users_container.read_item(item=processing_item["patient_id"], partition_key=processing_item["patient_id"])
+        try:
+            patient_full_doc = users_container.read_item(item=processing_item["patient_id"], partition_key=processing_item["patient_id"])
+            # patinet document doesnt exist, thus we add what we can and know
+            patinet_id = processing_item["patient_id"]
+            patient_name = patient_full_doc.get("userFullName")
+            patient_email = patient_full_doc.get("email")
+            patient_date_of_birth =  patient_full_doc.get("dateOfBirth")
+
+        except cosmos_exceptions.CosmosResourceNotFoundError:
+            logger.error(f"[FINALIZE TASK] Patient document not found for {processing_item['patient_id']}. Cannot finalize session.")
+            patinet_id = processing_item["patient_id"]
+            patient_name = processing_item.get("patient_name", "Unknown Patient")
+            patient_email = processing_item.get("patient_email", "Unknown Email")
+            patient_date_of_birth = processing_item.get("patient_date_of_birth", "99-99-9999") # Default if not set
+
+
         therapist_full_doc = users_container.read_item(item=therapist_id_pk, partition_key=therapist_id_pk)
 
         # Prepare the session_details_container document
@@ -479,10 +491,10 @@ def finalize_session_task(self, processing_id: str):
             "therapist_id": therapist_id_pk,
             "therapist_name": therapist_full_doc.get("userFullName"),
             "therapist_email": therapist_full_doc.get("email"),
-            "patient_id": processing_item["patient_id"],
-            "patient_name": patient_full_doc.get("userFullName"),
-            "patient_email": patient_full_doc.get("email"),
-            "patient_date_of_birth": patient_full_doc.get("dateOfBirth"), # Should be YYYY-MM-DD
+            "patient_id": patinet_id,
+            "patient_name": patient_name,
+            "patient_email": patient_email,
+            "patient_date_of_birth": patient_date_of_birth,
             "session_date": processing_item.get("session_date"), # Should be YYYY-MM-DD
             "summary": processing_item.get("summary_final_edit", processing_item.get("summary_initial","No summary provided.")),
             "timed_notes": processing_item.get("timedNotes_final_edit", processing_item.get("timedNotes_initial", [])),

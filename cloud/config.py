@@ -2,7 +2,9 @@
 import os
 from dotenv import load_dotenv
 
-load_dotenv()
+if "WEBSITE_INSTANCE_ID" not in os.environ:
+    print("---- Local development detected. Loading .env file. ----")
+    load_dotenv()
 
 # Flask Core Config
 SECRET_KEY = os.getenv("FLASK_SECRET_KEY", os.urandom(24)) # For Flask session, CSRF, etc.
@@ -44,7 +46,7 @@ REDIS_HOST = os.getenv("REDIS_HOST", "localhost") # e.g., your-cache.redis.cache
 REDIS_PORT = int(os.getenv("REDIS_PORT", 6380)) # 6380 for SSL, 6379 for non-SSL
 REDIS_PASSWORD = os.getenv("REDIS_PASSWORD", "")
 REDIS_USE_SSL = os.getenv("REDIS_USE_SSL", "True").lower() == "true" # Azure Cache for Redis typically uses SSL
-# SSL_CERT_PARAM = "ssl_cert_reqs=CERT_NONE"
+# SSL_CERT_PARAMS = "ssl_cert_reqs=CERT_NONE"
 SSL_CERT_PARAMS = "ssl_cert_reqs=CERT_REQUIRED"
 
 if REDIS_USE_SSL:
@@ -67,8 +69,9 @@ CELERY_TASK_TRACK_STARTED = True
 FIREBASE_PROJECT_ID = os.getenv("FIREBASE_PROJECT_ID")
 
 # Firebase service account file path - try environment variable first, then fallback to standard locations
+FIREBASE_SERVICE_ACCOUNT_JSON_CONTENT = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON_CONTENT")
 GOOGLE_APPLICATION_CREDENTIALS = (
-    os.getenv("GOOGLE_APPLICATION_CREDENTIALS") or 
+    os.getenv("GOOGLE_APPLICATION_CREDENTIALS") or
     "/app/firebase_service_account.json" or 
     "/app/secrets/firebase_service_account.json"
 )

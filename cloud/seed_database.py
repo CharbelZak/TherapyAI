@@ -31,7 +31,8 @@ if not all([COSMOS_URI, COSMOS_KEY]):
 # --- Initialize Cosmos DB Client ---
 try:
     client = CosmosClient(COSMOS_URI, credential=COSMOS_KEY)
-    database = client.get_database_client(COSMOS_DATABASE_NAME)
+    database = client.create_database_if_not_exists(id=COSMOS_DATABASE_NAME)
+    logger.info(f"Database '{COSMOS_DATABASE_NAME}' is ready.")
     
     # Ensure containers exist or create them (idempotent)
     # Define partition keys as per your design
@@ -55,6 +56,9 @@ try:
     )
     
     logger.info("Successfully connected to Cosmos DB and ensured container clients.")
+except cosmos_exceptions.CosmosHttpResponseError as e:
+    logger.critical(f"FATAL: A Cosmos DB HTTP error occurred: {e}", exc_info=True)
+    exit(1)
 except Exception as e:
     logger.critical(f"FATAL: Error connecting to Cosmos DB or initializing containers: {e}", exc_info=True)
     exit(1)
@@ -390,7 +394,7 @@ def main():
 
     logger.info("\n--- Database Seeding Attempt Complete ---")
     logger.info("Please verify data in Azure Portal Data Explorer.")
-    logger.info("Passwords for seeded users are '1234'.")
+    logger.info(f"Passwords for seeded users are '{PLAIN_PASSWORD}'.")
 
 if __name__ == "__main__":
     main()

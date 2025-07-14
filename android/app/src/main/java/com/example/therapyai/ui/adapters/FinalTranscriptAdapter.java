@@ -18,9 +18,13 @@ import com.example.therapyai.R;
 import com.example.therapyai.data.local.models.SentimentScore;
 import com.example.therapyai.data.local.models.TimedNote;
 import com.example.therapyai.data.local.models.FinalTranscriptEntry;
+
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import android.os.Handler;
@@ -31,6 +35,7 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
 
     private List<FinalTranscriptEntry> transcriptEntries = new ArrayList<>();
     private List<TimedNote> timedNotes = new ArrayList<>();
+    private final Map<FinalTranscriptEntry, List<TimedNote>> entryToNotesMap = new HashMap<>();
     private final Context context;
     private OnTranscriptItemClickListener listener; // Listener not currently used but kept
 
@@ -76,6 +81,23 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
     }
 
 
+//    public void setData(List<FinalTranscriptEntry> entries, List<TimedNote> notes) {
+//        int oldHighlight = highlightedPosition;
+//        if (clearHighlightRunnable != null) {
+//            highlightHandler.removeCallbacks(clearHighlightRunnable);
+//            clearHighlightRunnable = null;
+//        }
+//        highlightedPosition = RecyclerView.NO_POSITION;
+//        if (oldHighlight != RecyclerView.NO_POSITION && oldHighlight < getItemCount()) {
+//            notifyItemChanged(oldHighlight, "CLEAR_HIGHLIGHT");
+//        }
+//
+//        this.transcriptEntries = (entries != null) ? new ArrayList<>(entries) : new ArrayList<>();
+//        this.timedNotes = (notes != null) ? new ArrayList<>(notes) : new ArrayList<>();
+//        notifyDataSetChanged();
+//    }
+
+
     public void setData(List<FinalTranscriptEntry> entries, List<TimedNote> notes) {
         int oldHighlight = highlightedPosition;
         if (clearHighlightRunnable != null) {
@@ -88,7 +110,55 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
         }
 
         this.transcriptEntries = (entries != null) ? new ArrayList<>(entries) : new ArrayList<>();
-        this.timedNotes = (notes != null) ? new ArrayList<>(notes) : new ArrayList<>();
+        List<TimedNote> timedNotes = (notes != null) ? new ArrayList<>(notes) : new ArrayList<>();
+        entryToNotesMap.clear();
+
+        // If there are no entries or notes, just update the UI and return.
+        if (this.transcriptEntries.isEmpty() || timedNotes.isEmpty()) {
+            notifyDataSetChanged();
+            return;
+        }
+
+        // Filter to get only patient entries, as they are the only ones notes can be attached to.
+        List<FinalTranscriptEntry> patientEntries = this.transcriptEntries.stream()
+                .filter(e -> "Patient".equalsIgnoreCase(e.getSpeaker()))
+                .collect(Collectors.toList());
+
+        if (patientEntries.isEmpty()) {
+            notifyDataSetChanged(); // No patient entries to attach notes to.
+            return;
+        }
+
+        // For each note, find the correct patient entry to attach it to.
+        for (TimedNote note : timedNotes) {
+            float noteTime = parseTimeToSeconds(note.getTime());
+            if (noteTime < 0) continue; // Skip notes with invalid timestamps.
+
+            FinalTranscriptEntry bestMatchEntry = null;
+            float bestMatchTime = -1f;
+
+            // Find the patient entry with the latest timestamp that is less than or equal to the note's time.
+            for (FinalTranscriptEntry patientEntry : patientEntries) {
+                float entryTime = parseTimeToSeconds(patientEntry.getTimestamp());
+                if (entryTime >= 0 && entryTime <= noteTime) {
+                    if (entryTime > bestMatchTime) {
+                        bestMatchTime = entryTime;
+                        bestMatchEntry = patientEntry;
+                    }
+                }
+            }
+
+            // If a suitable entry was found, associate the note with it.
+            if (bestMatchEntry != null) {
+                entryToNotesMap.computeIfAbsent(bestMatchEntry, k -> new ArrayList<>()).add(note);
+            }
+        }
+
+        // (Optional) Sort notes within each entry's list by time for consistent display order.
+        for (List<TimedNote> noteList : entryToNotesMap.values()) {
+            noteList.sort(Comparator.comparing(n -> parseTimeToSeconds(n.getTime())));
+        }
+
         notifyDataSetChanged();
     }
 
@@ -104,11 +174,12 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
     public void onBindViewHolder(@NonNull TranscriptViewHolder holder,
                                  int position) {
         FinalTranscriptEntry entry = transcriptEntries.get(position);
-        List<TimedNote> relevantNotes = findNotesForEntry(entry);
+        List<TimedNote> relevantNotes = entryToNotesMap.get(entry);
         boolean shouldHighlight = (position == highlightedPosition);
         holder.bind(entry, relevantNotes, listener, shouldHighlight,
                 therapistColor, patientColor, positiveSentimentColor, neutralSentimentColor, negativeSentimentColor, mixedSentimentColor, defaultSpeakerColor);
     }
+
 
     @Override
     public void onBindViewHolder(@NonNull TranscriptViewHolder holder,
@@ -127,8 +198,6 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
                     highlightChanged = true;
                 }
             }
-            // If only highlight changed, we don't need to rebind everything else.
-            // However, if other payloads might exist, or if bind is cheap, full rebind is safer.
             if (!highlightChanged) {
                 onBindViewHolder(holder, position);
             }
@@ -141,27 +210,26 @@ public class FinalTranscriptAdapter extends RecyclerView.Adapter<FinalTranscript
         return transcriptEntries.size();
     }
 
-    // MODIFIED to find notes relevant to a single utterance's timestamp
-    private List<TimedNote> findNotesForEntry(FinalTranscriptEntry entry) {
-        if (timedNotes.isEmpty() || entry.getTimestamp() == null || entry.getTimestamp().isEmpty()) {
-            return new ArrayList<>();
-        }
-        float entryTimeSeconds = parseTimeToSeconds(entry.getTimestamp());
-        if (entryTimeSeconds < 0) return new ArrayList<>();
-
-        // Define a tolerance window for matching notes (e.g., notes within +/- 2 seconds of the utterance)
-        // Or, if a note is considered part of an utterance if it starts at the same time.
-        // For simplicity, let's match notes that are very close in time.
-        // This tolerance might need adjustment based on how notes are logged.
-        float toleranceSeconds = 1.0f; // Note must be within 1 second of utterance start
-
-        return timedNotes.stream()
-                .filter(note -> {
-                    float noteTime = note.getTimeInSeconds();
-                    return Math.abs(noteTime - entryTimeSeconds) <= toleranceSeconds;
-                })
-                .collect(Collectors.toList());
-    }
+//    private List<TimedNote> findNotesForEntry(FinalTranscriptEntry entry) {
+//        if (timedNotes.isEmpty() || entry.getTimestamp() == null || entry.getTimestamp().isEmpty()) {
+//            return new ArrayList<>();
+//        }
+//        float entryTimeSeconds = parseTimeToSeconds(entry.getTimestamp());
+//        if (entryTimeSeconds < 0) return new ArrayList<>();
+//
+//        // Define a tolerance window for matching notes (e.g., notes within +/- 2 seconds of the utterance)
+//        // Or, if a note is considered part of an utterance if it starts at the same time.
+//        // For simplicity, let's match notes that are very close in time.
+//        // This tolerance might need adjustment based on how notes are logged.
+//        float toleranceSeconds = 1.0f; // Note must be within 1 second of utterance start
+//
+//        return timedNotes.stream()
+//                .filter(note -> {
+//                    float noteTime = note.getTimeInSeconds();
+//                    return Math.abs(noteTime - entryTimeSeconds) <= toleranceSeconds;
+//                })
+//                .collect(Collectors.toList());
+//    }
 
     private float parseTimeToSeconds(String timeStr) {
         try {

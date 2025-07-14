@@ -222,10 +222,14 @@ def upload_audio_session_direct_to_blob(): # Renamed for clarity
     blob_url = None
 
     try:
-        blob_client = flask_blob_service_client.get_blob_client(
-            container=config.AUDIO_UPLOAD_BLOB_CONTAINER_NAME,
-            blob=blob_name_in_storage
-        )
+        container_name = config.AUDIO_UPLOAD_BLOB_CONTAINER_NAME
+        container_client = flask_blob_service_client.get_container_client(container_name)
+
+        if not container_client.exists():
+             container_client.create_container()
+             logger.info(f"Container '{container_name}' did not exist and was created.")
+
+        blob_client = container_client.get_blob_client(blob=blob_name_in_storage)
         # Get the stream from the file part
         audio_stream = audio_file_part.stream
         # Set content type for the blob for easier consumption later
@@ -257,6 +261,7 @@ def upload_audio_session_direct_to_blob(): # Renamed for clarity
         therapist_name_from_meta = therapist_details_dict.get("name", user.get("userFullName"))
         patient_id_from_meta = patient_details_dict.get("id")
         patient_name_from_meta = patient_details_dict.get("name")
+        patient_email_from_meta = patient_details_dict.get("email", "Unknown")
 
         if not patient_id_from_meta or not patient_name_from_meta:
             logger.error(f"Missing patient ID or name in metadata for session {session_id_str} by user {current_user_id}. Metadata: {metadata}")
@@ -318,6 +323,7 @@ def upload_audio_session_direct_to_blob(): # Renamed for clarity
             "therapist_id": therapist_id_from_meta,
             "patient_id": patient_id_from_meta,
             "patient_name": patient_name_from_meta,
+            "patient_email": patient_email_from_meta,
             "session_date": session_date_for_db, # YYYY-MM-DD
             "original_filename": original_filename,
             "blob_container_name": config.AUDIO_UPLOAD_BLOB_CONTAINER_NAME,

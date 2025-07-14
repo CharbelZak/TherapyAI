@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest
     xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+    xmlns:tools="http://schemas.android.com/tools"
+    package="com.example.therapyai"
+    >
 
     <application
         android:name=".TherapyAIApp"
@@ -22,8 +24,19 @@
 <!--        android:fullBackupContent="@xml/backup_rules"-->
 
         <!-- SplashActivity is the single launcher activity -->
+<!--        <activity-->
+<!--            android:name=".ui.SplashActivity"-->
+<!--            android:theme="@style/Theme.TherapyAI"-->
+<!--            android:exported="true">-->
+<!--            <intent-filter>-->
+<!--                <action android:name="android.intent.action.MAIN" />-->
+<!--                <category android:name="android.intent.category.LAUNCHER" />-->
+<!--            </intent-filter>-->
+<!--        </activity>-->
+
+        <!-- MainActivity is launched internally after SplashActivity,  -->
         <activity
-            android:name=".ui.SplashActivity"
+            android:name=".ui.MainActivity"
             android:theme="@style/Theme.TherapyAI"
             android:exported="true">
             <intent-filter>
@@ -31,12 +44,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <!-- MainActivity is launched internally after SplashActivity,  -->
-        <activity
-            android:name=".ui.MainActivity"
-            android:theme="@style/Theme.TherapyAI"
-            android:exported="false" />
 
         <!-- WelcomeActivity, LoginActivity, SignUpActivity can be launched internally -->
         <activity
@@ -93,13 +100,13 @@
             android:screenOrientation="portrait"
             tools:replace="android:screenOrientation"/>
 
-        <activity
-            android:name=".ui.sessions.FormActivity"
-            android:parentActivityName=".ui.MainActivity">
-        <meta-data
-            android:name="android.support.PARENT_ACTIVITY"
-            android:value=".ui.MainActivity" />
-        </activity>
+<!--        <activity-->
+<!--            android:name=".ui.sessions.FormActivity"-->
+<!--            android:parentActivityName=".ui.MainActivity">-->
+<!--        <meta-data-->
+<!--            android:name="android.support.PARENT_ACTIVITY"-->
+<!--            android:value=".ui.MainActivity" />-->
+<!--        </activity>-->
 
 <!--        <activity-->
 <!--            android:name=".ui.fragments.therapist.EditCardActivity"-->
@@ -109,19 +116,22 @@
 <!--            android:name=".ui.fragments.therapist.AddCardActivity"-->
 <!--            android:parentActivityName=".ui.MainActivity"-->
 <!--            android:exported="false" />-->
-        <activity
-            android:name=".ui.sessions.defaultAudio.AudioRecordActivity"
-            android:parentActivityName=".ui.MainActivity"
-            android:exported="false" />
+<!--        <activity-->
+<!--            android:name=".ui.sessions.defaultAudio.AudioRecordActivity"-->
+<!--            android:parentActivityName=".ui.MainActivity"-->
+<!--            android:exported="false" />-->
+
         <service
             android:name="com.example.therapyai.ui.sessions.defaultAudio.RecordingService"
             android:exported="false"
             android:enabled="true"
             android:foregroundServiceType="microphone"/>
-        <activity
-            android:name=".ui.sessions.defaultAudio.SendActivity"
-            android:parentActivityName=".ui.MainActivity"
-            android:exported="false" />
+
+<!--        <activity-->
+<!--            android:name=".ui.sessions.defaultAudio.SendActivity"-->
+<!--            android:parentActivityName=".ui.MainActivity"-->
+<!--            android:exported="false" />-->
+
         <activity
             android:name=".ui.browse.ProcessedDataDetailActivity"
             android:parentActivityName=".ui.MainActivity"

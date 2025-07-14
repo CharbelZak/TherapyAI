@@ -30,13 +30,13 @@ public class FinalSessionDetailResponse {
 
     // Nested class for Timed Notes Entries
     public static class TimedNoteEntry {
-        private String time;
-        private String note;
+        private String timestamp;
+        private String content;
 
-        public String getTime() { return time; }
-        public void setTime(String time) { this.time = time; }
-        public String getNote() { return note; }
-        public void setNote(String note) { this.note = note; }
+        public String getTime() { return timestamp; }
+        public void setTime(String time) { this.timestamp = time; }
+        public String getNote() { return content; }
+        public void setNote(String note) { this.content = note; }
     }
 
     // Nested class for Sentiment Score Entries (Transcript)
