@@ -202,11 +202,12 @@ public class ReviewSubmitFragment extends Fragment {
 
                 if (!updatedNoteText.equals(noteCardToEdit.getContent())) {
                     Log.d(TAG, "Saving updated content for note: " + noteCardToEdit.getTitle());
-                    noteCardToEdit.setContent(updatedNoteText);
                     if (isSummary) {
                         viewModel.updateSummary(updatedNoteText);
                     } else {
-                        viewModel.saveOtherNote(noteCardToEdit);
+                        // Create a new NoteCard with updated content instead of modifying the original
+                        NoteCard updatedNote = new NoteCard(noteCardToEdit.getTitle(), noteCardToEdit.getTimestamp(), updatedNoteText, noteCardToEdit.getIndex());
+                        viewModel.saveOtherNote(updatedNote);
                     }
                 } else {
                     Log.d(TAG, "Content unchanged for note: " + noteCardToEdit.getTitle());

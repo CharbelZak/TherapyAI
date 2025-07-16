@@ -40,11 +40,7 @@ public class NoteCardAdapter extends RecyclerView.Adapter<NoteCardAdapter.NoteCa
     @Override
     public void onBindViewHolder(@NonNull NoteCardViewHolder holder, int position) {
         NoteCard noteCard = noteCards.get(position);
-        holder.titleTextView.setText(noteCard.getTitle());
-        holder.descriptionTextView.setText(noteCard.getContent());
-        holder.timestampTextView.setText(noteCard.getTimestamp());
-
-
+        holder.bind(noteCard);
 
         // Make the whole card clickable
         holder.itemView.setOnClickListener(v -> {
