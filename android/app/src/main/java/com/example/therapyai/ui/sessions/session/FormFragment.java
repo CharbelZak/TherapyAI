@@ -297,15 +297,10 @@ public class FormFragment extends Fragment {
                         showProceedWithoutProfileDialog(firstName, lastName, email, patientId, dateOfBirth);
                     } else if (profiles.size() == 1) {
                         Profile foundProfile = profiles.get(0);
-                        if (foundProfile.getId().equals(patientId) && foundProfile.getDateOfBirth().equals(dateOfBirth)) {
-                            Log.i(TAG, "Manual entry matches existing profile for ID: " + patientId);
-                            String patientData = foundProfile.toStringSession(); // Use existing profile data
-                            proceedWithManualData(patientData);
-                        } else {
-                            Log.w(TAG, "Profile found for ID " + patientId + ", but DOB does not match.");
-                            Toast.makeText(requireContext(), R.string.profile_found_dob_mismatch, Toast.LENGTH_LONG).show();
-                            btnStartSession.setEnabled(true); // Re-enable button to allow correction/retry
-                        }
+                        // Since ID is unique, any profile found means this ID already exists
+                        // Therapist must either use existing profile or correct the ID
+                        Log.i(TAG, "Profile exists for ID: " + patientId);
+                        showExistingProfileDialog(foundProfile, firstName, lastName, email, patientId, dateOfBirth);
                     }
                      else {
                         // This case should not happen based on requirements (unique IDs in israel)
@@ -353,6 +348,61 @@ public class FormFragment extends Fragment {
                 .show();
     }
 
+    private void showExistingProfileDialog(Profile foundProfile, String manualFirstName, String manualLastName, 
+                                          String manualEmail, String manualPatientId, String manualDateOfBirth) {
+        if (!isAdded() || getContext() == null) return;
+
+        String foundName = foundProfile.getFullName() != null ? foundProfile.getFullName() : "Unknown";
+        String foundEmail = foundProfile.getEmail() != null ? foundProfile.getEmail() : "Not specified";
+        String foundDob = foundProfile.getDateOfBirth() != null ? foundProfile.getDateOfBirth() : "Not specified";
+        
+        String manualName = manualFirstName + " " + manualLastName;
+        
+        // Check if the entered data matches the existing profile
+        boolean dobMatches = foundDob.equals(manualDateOfBirth);
+        
+        String message;
+        if (dobMatches) {
+            message = getString(R.string.dialog_existing_profile_match_message) + "\n\n" +
+                    "Existing Profile:\n" +
+                    "• Name: " + foundName + "\n" +
+                    "• Email: " + foundEmail + "\n" +
+                    "• DOB: " + foundDob + "\n\n" +
+                    getString(R.string.dialog_existing_profile_match_choice);
+        } else {
+            message = getString(R.string.dialog_existing_profile_mismatch_message) + "\n\n" +
+                    "Existing Profile for ID " + manualPatientId + ":\n" +
+                    "• Name: " + foundName + "\n" +
+                    "• Email: " + foundEmail + "\n" +
+                    "• DOB: " + foundDob + "\n\n" +
+                    "Your Entry:\n" +
+                    "• Name: " + manualName + "\n" +
+                    "• Email: " + manualEmail + "\n" +
+                    "• DOB: " + manualDateOfBirth + "\n\n" +
+                    getString(R.string.dialog_existing_profile_mismatch_choice);
+        }
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.dialog_existing_profile_title)
+                .setMessage(message)
+                .setPositiveButton(R.string.dialog_use_existing_profile, (dialog, which) -> {
+                    Log.i(TAG, "Therapist chose to use existing profile for ID: " + manualPatientId);
+                    String patientData = foundProfile.toStringSession(); // Use complete cloud profile data
+                    proceedWithManualData(patientData);
+                })
+                .setNegativeButton(R.string.dialog_correct_patient_id, (dialog, which) -> {
+                    Log.d(TAG, "Therapist will correct patient ID.");
+                    // Clear the patient ID field to allow correction
+                    etPatientId.setText("");
+                    etPatientId.requestFocus();
+                    btnStartSession.setEnabled(true);
+                    dialog.dismiss();
+                })
+                .setCancelable(false);
+
+        builder.show();
+    }
+
 
     private void launchQrScanner() {
         Intent intent = new Intent(requireContext(), ScanQRActivity.class);
@@ -372,14 +422,65 @@ public class FormFragment extends Fragment {
             if (data.get(data.size()-1) == null || !Objects.equals(data.get(data.size() - 1), currentDate)) {
                 throw new Exception("Decrypted data is empty, invalid, or expired.");
             }
-            String patientData = "{" +
-                    "id: " + data.get(0) + ", " +
-                    "name: " + data.get(1) + ", " +
-                    "email: " + data.get(2) + ", " +
-                    "date_of_birth: " + data.get(3) + "}";
-
-            viewModel.setPatientData(patientData);
-            navigateToNextStep();
+            
+            final String patientId = data.get(0);
+            final String patientName = data.get(1);
+            final String patientEmail = data.get(2);
+            final String patientDob = data.get(3);
+            
+            // Try to fetch complete profile from cloud first
+            progressBarSearch.setVisibility(View.VISIBLE);
+            btnStartSession.setEnabled(false);
+            
+            searchRepository.performProfileSearch(patientId, new SearchRepository.ProfileSearchCallback() {
+                @Override
+                public void onProfilesFound(List<Profile> profiles) {
+                    if (!isAdded() || getActivity() == null) return;
+                    
+                    getActivity().runOnUiThread(() -> {
+                        progressBarSearch.setVisibility(View.GONE);
+                        
+                        String patientData;
+                        if (profiles != null && !profiles.isEmpty()) {
+                            Profile foundProfile = profiles.get(0);
+                            Log.i(TAG, "QR scan: Found complete profile for ID: " + patientId);
+                            patientData = foundProfile.toStringSession(); // Use complete profile data
+                        } else {
+                            Log.i(TAG, "QR scan: No cloud profile found, using QR data for ID: " + patientId);
+                            // Use QR data as fallback
+                            patientData = "{" +
+                                    "id: " + patientId + ", " +
+                                    "name: " + patientName + ", " +
+                                    "email: " + patientEmail + ", " +
+                                    "date_of_birth: " + patientDob + "}";
+                        }
+                        
+                        viewModel.setPatientData(patientData);
+                        navigateToNextStep();
+                    });
+                }
+                
+                @Override
+                public void onError(String error) {
+                    if (!isAdded() || getActivity() == null) return;
+                    
+                    getActivity().runOnUiThread(() -> {
+                        progressBarSearch.setVisibility(View.GONE);
+                        Log.w(TAG, "QR scan: Profile search failed, using QR data: " + error);
+                        
+                        // Use QR data as fallback
+                        String patientData = "{" +
+                                "id: " + patientId + ", " +
+                                "name: " + patientName + ", " +
+                                "email: " + patientEmail + ", " +
+                                "date_of_birth: " + patientDob + "}";
+                        
+                        viewModel.setPatientData(patientData);
+                        navigateToNextStep();
+                    });
+                }
+            });
+            
         } catch (Exception e) {
             Log.e(TAG, "Decryption failed", e);
             tvPassCodeStatus.setText("✗ PIN and QR code don't match");

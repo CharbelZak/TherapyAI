@@ -497,8 +497,8 @@ def finalize_session_task(self, processing_id: str):
             "patient_date_of_birth": patient_date_of_birth,
             "session_date": processing_item.get("session_date"), # Should be YYYY-MM-DD
             "summary": processing_item.get("summary_final_edit", processing_item.get("summary_initial","No summary provided.")),
-            "timed_notes": processing_item.get("timedNotes_final_edit", processing_item.get("timedNotes_initial", [])),
-            "generalNotes": processing_item.get("generalNotes_final_edit", processing_item.get("generalNotes_initial", [])),
+            "timed_notes": processing_item.get("timed_notes", processing_item.get("timed_notes", [])),
+            "general_notes": processing_item.get("general_notes", processing_item.get("general_notes", [])),
             "positive": overall_pos, "neutral": overall_neu, "negative": overall_neg,
             "sentiment_scores": final_sentiment_scores_list, # Use the new list
             "finalized_at_timestamp": datetime.now(timezone.utc).isoformat()

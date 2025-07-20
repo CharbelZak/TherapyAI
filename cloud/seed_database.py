@@ -239,8 +239,8 @@ def seed_sessions(therapists, patients, num_sessions_total=15, num_pending_revie
             "session_date_db_fmt": session_date_db_fmt, "uploaded_at_iso": uploaded_at_iso,
             "title": session_title, "summary_preview": summary_preview,
             "summary_initial": summary_base + f" Initial notes: Patient seemed {random.choice(['engaged', 'distracted', 'anxious'])}. Discussed {random.choice(['goals', 'challenges', 'progress'])}.",
-            "generalNotes_initial": [f"Patient reported {random.choice(['good', 'poor', 'average'])} sleep.", "Followed up on action items."],
-            "timedNotes_initial": [
+            "general_notes": [f"Patient reported {random.choice(['good', 'poor', 'average'])} sleep.", "Followed up on action items."],
+            "timed_notes": [
                 {"timestamp": "00:03:15.500", "content": "Patient shared a recent experience."},
                 {"timestamp": "00:12:45.120", "content": "Explored cognitive distortions related to the experience."}
             ]
@@ -276,8 +276,8 @@ def seed_sessions(therapists, patients, num_sessions_total=15, num_pending_revie
             "blob_name": f"{session_id}/audio.{original_audio_format}",
             "uploaded_at": uploaded_at_iso, 
             "summary_initial": data["summary_initial"],
-            "generalNotes_initial": data["generalNotes_initial"],
-            "timedNotes_initial": data["timedNotes_initial"],
+            "general_notes": data["general_notes"],
+            "timed_notes": data["timed_notes"],
         }
 
         if is_pending_session:
@@ -345,8 +345,8 @@ def seed_sessions(therapists, patients, num_sessions_total=15, num_pending_revie
                 "patient_date_of_birth": patient.get("dateOfBirth"), 
                 "session_date": session_date_db_fmt, 
                 "summary": processing_doc_base["summary_initial"] + f" Final thoughts: Patient to work on {random.choice(['thought records', 'exposure exercises'])}.",
-                "timed_notes": processing_doc_base["timedNotes_initial"],
-                "generalNotes": processing_doc_base["generalNotes_initial"],
+                "timed_notes": processing_doc_base["timed_notes"],
+                "general_notes": processing_doc_base["general_notes"],
                 "positive": header_doc["overall_sentiment_positive"], 
                 "neutral": header_doc["overall_sentiment_neutral"],
                 "negative": header_doc["overall_sentiment_negative"],

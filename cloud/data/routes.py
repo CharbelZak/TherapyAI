@@ -134,6 +134,11 @@ def submit_final_transcript(data_id):
         processed_item["pending_review"] = False # No longer pending therapist STT review
         processed_item["therapist_final_edit_at"] = datetime.now(timezone.utc).isoformat()
         
+        # Preserve notes from initial to final edit (since notes aren't edited in transcript review)
+        processed_item["timed_notes"] = processed_item.get("timed_notes", [])
+        processed_item["general_notes"] = processed_item.get("general_notes", [])
+        processed_item["summary_final_edit"] = processed_item.get("summary_initial", "")
+        
         session_processing_data_container.replace_item(item=processed_item["id"], body=processed_item)
         logger.info(f"Processed data item {data_id} updated with final transcript, status PENDING_FINAL_SENTIMENT_ANALYSIS.")
 

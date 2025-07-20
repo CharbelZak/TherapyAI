@@ -15,7 +15,7 @@ public class FinalSessionDetailResponse {
     private String patient_date_of_birth;
     private String session_date;
     private List<TimedNoteEntry> timed_notes;
-    private List<String> generalNotes;
+    private List<String> general_notes;
     private String summary;
 
     private double positive;
@@ -87,12 +87,12 @@ public class FinalSessionDetailResponse {
         this.timed_notes = timed_notes;
     }
 
-    public List<String> getGeneralNotes() {
-        return generalNotes;
+    public List<String> getGeneral_notes() {
+        return general_notes;
     }
 
-    public void setGeneralNotes(List<String> generalNotes) {
-        this.generalNotes = generalNotes;
+    public void setGeneral_notes(List<String> general_notes) {
+        this.general_notes = general_notes;
     }
 
     public String getSummary() {

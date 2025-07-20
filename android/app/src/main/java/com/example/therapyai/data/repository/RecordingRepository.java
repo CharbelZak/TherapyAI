@@ -24,19 +24,14 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.io.SequenceInputStream;
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
 import java.util.Arrays; // For clearing sensitive byte arrays
-import java.util.Collections;
 import java.util.Date;
-import java.util.Enumeration;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
 import javax.crypto.AEADBadTagException; // Important
-import javax.crypto.CipherInputStream;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -148,9 +143,9 @@ public class RecordingRepository {
                     final int totalFiles = encryptedAudioFilePaths.size();
                     if (totalFiles == 0) return;
 
-                    // --- STAGED PROGRESS CONFIGURATION ---
-                    final int PREPARATION_PROGRESS_MAX = 70; // Use 0-70% for the preparation stage
-                    final int UPLOAD_STAGE_PROGRESS = 85;    // Jump to 85% when upload begins
+//                    // --- STAGED PROGRESS CONFIGURATION ---
+//                    final int PREPARATION_PROGRESS_MAX = 70; // Use 0-70% for the preparation stage
+//                    final int UPLOAD_STAGE_PROGRESS = 85;    // Jump to 85% when upload begins
 
                     long estimatedDecryptedSize = 0;
                     for (String path : encryptedAudioFilePaths) {
@@ -313,6 +308,8 @@ public class RecordingRepository {
         metadata.addProperty("patient", patientObject.toString());
         metadata.addProperty("session_date", currentDate);
         metadata.addProperty("summary", summaryContent);
+//        Log.d(TAG, "general_notes are: " + generalNotesArray.toString());
+//        Log.d(TAG, "timed_notes are: " + timedNotesArray.toString());
         if (generalNotesArray.size() > 0) metadata.add("general_notes", generalNotesArray);
         if (timedNotesArray.size() > 0) metadata.add("timed_notes", timedNotesArray);
         // Add app version, device info, etc. if needed
@@ -326,15 +323,15 @@ public class RecordingRepository {
         Log.i("AUDIT_EVENT", eventType + " - User: " + (userId != null ? userId : "UNKNOWN") + " - Details: " + details);
     }
 
-    /**
-     * Format bytes into human readable format
-     */
-    private String formatBytes(long bytes) {
-        if (bytes < 1024) return bytes + " B";
-        else if (bytes < 1024 * 1024) return String.format("%.1f KB", bytes / 1024.0);
-        else if (bytes < 1024 * 1024 * 1024) return String.format("%.1f MB", bytes / (1024.0 * 1024.0));
-        else return String.format("%.1f GB", bytes / (1024.0 * 1024.0 * 1024.0));
-    }
+//    /**
+//     * Format bytes into human readable format
+//     */
+//    private String formatBytes(long bytes) {
+//        if (bytes < 1024) return bytes + " B";
+//        else if (bytes < 1024 * 1024) return String.format("%.1f KB", bytes / 1024.0);
+//        else if (bytes < 1024 * 1024 * 1024) return String.format("%.1f MB", bytes / (1024.0 * 1024.0));
+//        else return String.format("%.1f GB", bytes / (1024.0 * 1024.0 * 1024.0));
+//    }
 
     /**
      * Parse malformed JSON string data from SessionManager/FormFragment into proper JSON object

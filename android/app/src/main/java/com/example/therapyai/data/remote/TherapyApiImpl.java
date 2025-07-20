@@ -561,7 +561,7 @@ public class TherapyApiImpl {
         generalNotes.add("Session started on time.");
         generalNotes.add("Patient reported feeling anxious about upcoming presentation.");
         generalNotes.add("Explored cognitive distortions related to the anxiety.");
-        detail.setGeneralNotes(generalNotes);
+        detail.setGeneral_notes(generalNotes);
 
         detail.setSummary("Productive session focusing on anxiety management for the presentation. Patient engaged well with identifying and challenging negative thoughts. Plan: Practice techniques discussed.");
 

@@ -9,6 +9,7 @@ import androidx.appcompat.widget.SearchView;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -36,12 +37,15 @@ public class TherapistSearchFragment extends Fragment {
     private SearchAdapter adapter;
     private ProgressBar progressBar;
     private SearchView searchView;
+    private SwipeRefreshLayout swipeRefreshLayout;
 
     private final List<Profile> profilesList = new ArrayList<>();
     private final List<SessionSummary> sessionsList = new ArrayList<>();
 
     private boolean profilesLoading = false;
     private boolean sessionsLoading = false;
+    
+    private String currentQuery = ""; // Store the current search query for refresh
 
 
     @Override
@@ -59,9 +63,11 @@ public class TherapistSearchFragment extends Fragment {
         rvSearchResults = view.findViewById(R.id.rvSearchResults);
         progressBar = view.findViewById(R.id.progressBar);
         searchView = view.findViewById(R.id.searchView);
+        swipeRefreshLayout = view.findViewById(R.id.swipeRefreshLayout);
 
         setupSearchView();
         setupRecyclerView();
+        setupSwipeRefresh();
 
         return view;
     }
@@ -72,6 +78,7 @@ public class TherapistSearchFragment extends Fragment {
         searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
             @Override
             public boolean onQueryTextSubmit(String query) {
+                currentQuery = query; // Store query for refresh
                 performSearch(query);
                 hideKeyboard();
                 return true;
@@ -110,14 +117,49 @@ public class TherapistSearchFragment extends Fragment {
 
     }
 
+    private void setupSwipeRefresh() {
+        swipeRefreshLayout.setColorSchemeResources(
+                com.google.android.material.R.color.design_default_color_primary,
+                com.google.android.material.R.color.design_default_color_primary_dark,
+                com.google.android.material.R.color.design_default_color_secondary
+        );
+        
+        swipeRefreshLayout.setOnRefreshListener(() -> {
+            Log.d(TAG, "Swipe refresh triggered");
+            if (currentQuery != null && !currentQuery.trim().isEmpty()) {
+                refreshSearch();
+            } else {
+                // No previous search to refresh
+                swipeRefreshLayout.setRefreshing(false);
+                Toast.makeText(requireContext(), R.string.search_refresh_no_query, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void refreshSearch() {
+        Log.d(TAG, "Refreshing search for query: " + currentQuery);
+        performSearch(currentQuery, true); // true indicates this is a refresh
+    }
+
     private void performSearch(String query) {
+        performSearch(query, false); // false indicates this is not a refresh
+    }
+
+    private void performSearch(String query, boolean isRefresh) {
         if (query == null || query.trim().isEmpty()) {
             Toast.makeText(requireContext(), R.string.search_query_empty, Toast.LENGTH_SHORT).show();
+            if (isRefresh) {
+                swipeRefreshLayout.setRefreshing(false);
+            }
             return;
         }
-        Log.d(TAG, "Performing search for query: " + query);
+        Log.d(TAG, "Performing search for query: " + query + " (refresh: " + isRefresh + ")");
 
-        progressBar.setVisibility(View.VISIBLE);
+        // Don't show main progress bar if this is a refresh (SwipeRefreshLayout shows its own indicator)
+        if (!isRefresh) {
+            progressBar.setVisibility(View.VISIBLE);
+        }
+        
         profilesLoading = true;
         sessionsLoading = true;
 
@@ -205,6 +247,10 @@ public class TherapistSearchFragment extends Fragment {
 
         if (!profilesLoading && !sessionsLoading) {
             progressBar.setVisibility(View.GONE);
+            // Stop refresh indicator if it's active
+            if (swipeRefreshLayout.isRefreshing()) {
+                swipeRefreshLayout.setRefreshing(false);
+            }
         }
     }
 

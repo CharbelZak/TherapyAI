@@ -1,6 +1,5 @@
 package com.example.therapyai.data.local.models;
 
-import java.util.List;
 import java.util.Objects;
 
 public class Profile {
@@ -10,6 +9,8 @@ public class Profile {
     private String email;
     private String dateOfBirth;
     private String pictureUrl;
+
+    public Profile(){}
 
     public Profile(String id,
                    String fullName,
@@ -30,7 +31,7 @@ public class Profile {
     public String getPictureUrl() { return pictureUrl; }
 
     public void setId(String id) { this.id = id; }
-    public void setFullName(String name) { this.fullName = fullName; }
+    public void setFullName(String fullName) { this.fullName = fullName; }
 
     public void setEmail(String email) { this.email = email; }
     public void setDateOfBirth(String dateOfBirth) { this.dateOfBirth = dateOfBirth; }
@@ -53,10 +54,9 @@ public class Profile {
     }
 
     public String toStringSession() {
-        return  id + ", "
-                + fullName + ", "
-                + email + ", "
-                + dateOfBirth + ", "
-                ;
+        return "{id: " + (id != null ? id : "") + ", " +
+               "name: " + (fullName != null ? fullName : "") + ", " +
+               "email: " + (email != null ? email : "") + ", " +
+               "date_of_birth: " + (dateOfBirth != null ? dateOfBirth : "") + "}";
     }
 }

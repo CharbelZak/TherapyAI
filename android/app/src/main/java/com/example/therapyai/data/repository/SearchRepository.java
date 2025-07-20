@@ -245,8 +245,8 @@ public class SearchRepository {
         List<TimedNote> timedNotes = new ArrayList<>();
         String summary = response.getSummary() != null ? response.getSummary() : "";
 
-        if (response.getGeneralNotes() != null) {
-            generalNotes.addAll(response.getGeneralNotes());
+        if (response.getGeneral_notes() != null) {
+            generalNotes.addAll(response.getGeneral_notes());
         }
         if (response.getTimedNotes() != null) {
             timedNotes = response.getTimedNotes().stream()

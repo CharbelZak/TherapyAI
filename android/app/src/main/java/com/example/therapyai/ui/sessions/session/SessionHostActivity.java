@@ -8,6 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.ProgressBar;
 import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
@@ -26,18 +27,22 @@ import com.example.therapyai.data.local.EphemeralPrefs;
 import com.example.therapyai.data.local.SessionManager;
 import com.example.therapyai.data.local.models.CardItem;
 import com.example.therapyai.data.local.models.NoteCard;
+import com.example.therapyai.data.local.models.Profile;
+import com.example.therapyai.data.local.models.SessionSummary;
 import com.example.therapyai.data.remote.models.SessionSubmissionResponse;
 import com.example.therapyai.data.repository.RecordingRepository;
+import com.example.therapyai.data.repository.SearchRepository;
 import com.example.therapyai.ui.viewmodels.SessionViewModel;
 import com.example.therapyai.util.AESUtil;
 import com.example.therapyai.util.Event; // Make sure this Event class is correct
+import com.example.therapyai.util.ProfilePictureUtil;
+import com.example.therapyai.util.SentimentChartHelper;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.imageview.ShapeableImageView;
+import com.github.mikephil.charting.charts.BarChart;
 
 import java.io.File;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects; // For Objects.equals
-import java.util.Optional; // For Optional stream result
 
 public class SessionHostActivity extends BaseSessionActivity {
 
@@ -53,6 +58,7 @@ public class SessionHostActivity extends BaseSessionActivity {
     private MaterialButton btnSessionNotes;
 
     private SessionViewModel.AuthReason pendingAuthReason = null; // Store reason for auth request
+    private SearchRepository searchRepository;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -72,6 +78,7 @@ public class SessionHostActivity extends BaseSessionActivity {
         }
 
         viewModel = new ViewModelProvider(this).get(SessionViewModel.class);
+        searchRepository = SearchRepository.getInstance();
         // Set initial card only if ViewModel doesn't have one (e.g. on fresh start, not config change)
         if (viewModel.selectedCard.getValue() == null) {
             viewModel.setSelectedCard(initialCard);
@@ -123,6 +130,12 @@ public class SessionHostActivity extends BaseSessionActivity {
             updateNotesButtonVisibility(hasNotes);
             // Update toolbar title or other UI elements if they depend on the selected card
             // getSupportActionBar().setTitle(cardItem.getTitle()); // Example
+        });
+
+        viewModel.patientData.observe(this, patientData -> {
+            boolean hasPatientData = patientData != null && !patientData.trim().isEmpty();
+            updatePatientDetailsButtonVisibility(hasPatientData);
+            Log.d(TAG, "Patient Data Observer (Activity): " + (hasPatientData ? "Data available" : "No data"));
         });
 
         viewModel.isLoading.observe(this, isLoading -> {
@@ -246,12 +259,23 @@ public class SessionHostActivity extends BaseSessionActivity {
         CardItem card = viewModel.selectedCard.getValue();
         boolean hasNotes = card != null && card.getSessionNotes() != null && !card.getSessionNotes().trim().isEmpty();
         updateNotesButtonVisibility(hasNotes); // Always update based on current card
+        
+        // Update patient details button visibility based on patient data availability
+        String patientData = viewModel.patientData.getValue();
+        updatePatientDetailsButtonVisibility(patientData != null && !patientData.trim().isEmpty());
     }
 
     private void updateNotesButtonVisibility(boolean hasNotes) {
         if (btnSessionNotes != null) {
             btnSessionNotes.setVisibility(hasNotes ? View.VISIBLE : View.GONE);
             Log.d(TAG, "Notes Button visibility: " + (hasNotes ? "VISIBLE" : "GONE"));
+        }
+    }
+
+    private void updatePatientDetailsButtonVisibility(boolean hasPatientData) {
+        if (btnPatientDetails != null) {
+            btnPatientDetails.setVisibility(hasPatientData ? View.VISIBLE : View.GONE);
+            Log.d(TAG, "Patient Details Button visibility: " + (hasPatientData ? "VISIBLE" : "GONE"));
         }
     }
 
@@ -262,11 +286,213 @@ public class SessionHostActivity extends BaseSessionActivity {
             Toast.makeText(this, R.string.toast_no_patient_details_yet, Toast.LENGTH_SHORT).show();
             return;
         }
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.title_patient_details)
-                .setMessage(patientInfo)
-                .setPositiveButton(R.string.button_ok, null)
-                .show();
+        
+        showEnhancedProfileDialog(patientInfo);
+    }
+
+    private void showEnhancedProfileDialog(String patientData) {
+        // Parse patient data to extract profile information
+        Profile profile = parsePatientDataToProfile(patientData);
+        
+        if (profile == null) {
+            // Fallback to simple dialog if parsing fails
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.title_patient_details)
+                    .setMessage(patientData)
+                    .setPositiveButton(R.string.button_ok, null)
+                    .show();
+            return;
+        }
+
+        // Create enhanced profile dialog
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        View dialogView = getLayoutInflater().inflate(R.layout.dialog_profile_details, null);
+        builder.setView(dialogView);
+        
+        // Initialize views
+        ShapeableImageView ivProfilePic = dialogView.findViewById(R.id.ivProfilePic);
+        android.widget.TextView tvFullName = dialogView.findViewById(R.id.tvFullName);
+        android.widget.TextView tvId = dialogView.findViewById(R.id.tvId);
+        android.widget.TextView tvEmail = dialogView.findViewById(R.id.tvEmail);
+        android.widget.TextView tvDateOfBirth = dialogView.findViewById(R.id.tvDateOfBirth);
+        android.widget.TextView tvSessionSentimentTitle = dialogView.findViewById(R.id.tvSessionSentimentTitle);
+        FrameLayout frameLayoutSessionChart = dialogView.findViewById(R.id.frameLayoutSessionChart);
+        BarChart barChartProfileSessions = dialogView.findViewById(R.id.barChartProfileSessions);
+        ProgressBar progressBarProfile = dialogView.findViewById(R.id.progressBarProfile);
+        ProgressBar progressBarSessionChart = dialogView.findViewById(R.id.progressBarSessionChart);
+        View groupProfileContent = dialogView.findViewById(R.id.groupProfileContent);
+        android.widget.TextView tvLocalProfileNote = dialogView.findViewById(R.id.tvLocalProfileNote);
+        
+        // Set up profile data
+        updateDialogProfileUI(profile, tvFullName, tvId, tvEmail, tvDateOfBirth, ivProfilePic);
+        
+        // Show profile content immediately
+        progressBarProfile.setVisibility(View.GONE);
+        groupProfileContent.setVisibility(View.VISIBLE);
+        
+        // Try to fetch additional profile data from cloud if we have an ID
+        if (profile.getId() != null && !profile.getId().isEmpty()) {
+            fetchCloudProfileData(profile.getId(), dialogView, tvFullName, tvId, tvEmail, tvDateOfBirth, 
+                                ivProfilePic, tvSessionSentimentTitle, frameLayoutSessionChart, 
+                                barChartProfileSessions, progressBarSessionChart, tvLocalProfileNote);
+        } else {
+            // Show local profile note since this is purely from session data
+            tvLocalProfileNote.setVisibility(View.VISIBLE);
+            tvSessionSentimentTitle.setVisibility(View.GONE);
+            frameLayoutSessionChart.setVisibility(View.GONE);
+        }
+        
+        builder.setTitle(R.string.title_patient_details)
+               .setPositiveButton(R.string.button_ok, null)
+               .show();
+    }
+
+    private Profile parsePatientDataToProfile(String patientData) {
+        try {
+            // Parse the patient data string format: "{id: ..., name: ..., email: ..., date_of_birth: ...}"
+            String cleanData = patientData.replace("{", "").replace("}", "");
+            String[] parts = cleanData.split(", ");
+            
+            Profile profile = new Profile();
+            
+            for (String part : parts) {
+                String[] keyValue = part.split(": ", 2);
+                if (keyValue.length == 2) {
+                    String key = keyValue[0].trim();
+                    String value = keyValue[1].trim();
+                    
+                    switch (key) {
+                        case "id":
+                            profile.setId(value);
+                            break;
+                        case "name":
+                            profile.setFullName(value);
+                            break;
+                        case "email":
+                            profile.setEmail(value);
+                            break;
+                        case "date_of_birth":
+                            profile.setDateOfBirth(value);
+                            break;
+                    }
+                }
+            }
+            
+            return profile;
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to parse patient data: " + patientData, e);
+            return null;
+        }
+    }
+
+    private void updateDialogProfileUI(Profile profile, android.widget.TextView tvFullName, 
+                                     android.widget.TextView tvId, android.widget.TextView tvEmail, 
+                                     android.widget.TextView tvDateOfBirth, ShapeableImageView ivProfilePic) {
+        if (profile == null) return;
+        
+        tvFullName.setText(profile.getFullName() != null ? profile.getFullName() : "Unknown");
+        
+        String patientId = profile.getId() != null ? profile.getId() : "";
+        tvId.setText(getString(R.string.profile_id_prefix) + patientId);
+        
+        String email = profile.getEmail() != null ? profile.getEmail() : "";
+        tvEmail.setText(getString(R.string.profile_email_prefix) + email);
+        tvEmail.setVisibility(email.isEmpty() ? View.GONE : View.VISIBLE);
+        
+        String dob = profile.getDateOfBirth() != null ? profile.getDateOfBirth() : "";
+        tvDateOfBirth.setText(getString(R.string.profile_dob_prefix) + dob);
+        tvDateOfBirth.setVisibility(dob.isEmpty() ? View.GONE : View.VISIBLE);
+        
+        // Use the utility method to load the profile picture
+        ProfilePictureUtil.loadProfilePicture(this, profile.getPictureUrl(), ivProfilePic);
+    }
+
+    private void fetchCloudProfileData(String profileId, View dialogView, 
+                                     android.widget.TextView tvFullName, android.widget.TextView tvId, 
+                                     android.widget.TextView tvEmail, android.widget.TextView tvDateOfBirth, 
+                                     ShapeableImageView ivProfilePic, android.widget.TextView tvSessionSentimentTitle,
+                                     FrameLayout frameLayoutSessionChart, BarChart barChartProfileSessions,
+                                     ProgressBar progressBarSessionChart, android.widget.TextView tvLocalProfileNote) {
+        
+        progressBarSessionChart.setVisibility(View.VISIBLE);
+        
+        searchRepository.performProfileSearch(profileId, new SearchRepository.ProfileSearchCallback() {
+            @Override
+            public void onProfilesFound(List<Profile> profiles) {
+                runOnUiThread(() -> {
+                    if (profiles != null && !profiles.isEmpty()) {
+                        Profile cloudProfile = profiles.get(0);
+                        Log.d(TAG, "Found cloud profile: " + cloudProfile.getFullName());
+                        
+                        // Update UI with cloud profile data (more complete)
+                        updateDialogProfileUI(cloudProfile, tvFullName, tvId, tvEmail, tvDateOfBirth, ivProfilePic);
+                        
+                        // Fetch session data for sentiment chart
+                        fetchSessionDataForChart(cloudProfile.getId(), tvSessionSentimentTitle, 
+                                               frameLayoutSessionChart, barChartProfileSessions, 
+                                               progressBarSessionChart, tvLocalProfileNote);
+                    } else {
+                        // No cloud profile found, show local profile note
+                        runOnUiThread(() -> {
+                            progressBarSessionChart.setVisibility(View.GONE);
+                            tvLocalProfileNote.setVisibility(View.VISIBLE);
+                        });
+                    }
+                });
+            }
+
+            @Override
+            public void onError(String error) {
+                runOnUiThread(() -> {
+                    Log.w(TAG, "Failed to fetch cloud profile: " + error);
+                    progressBarSessionChart.setVisibility(View.GONE);
+                    tvLocalProfileNote.setVisibility(View.VISIBLE);
+                });
+            }
+        });
+    }
+
+    private void fetchSessionDataForChart(String profileId, android.widget.TextView tvSessionSentimentTitle,
+                                        FrameLayout frameLayoutSessionChart, BarChart barChartProfileSessions,
+                                        ProgressBar progressBarSessionChart, android.widget.TextView tvLocalProfileNote) {
+        searchRepository.performSessionSearch(profileId, new SearchRepository.SessionSearchCallback() {
+            @Override
+            public void onSessionsFound(List<SessionSummary> sessionSummaries) {
+                runOnUiThread(() -> {
+                    progressBarSessionChart.setVisibility(View.GONE);
+                    
+                    if (sessionSummaries != null && !sessionSummaries.isEmpty()) {
+                        Log.d(TAG, "Found " + sessionSummaries.size() + " sessions for chart");
+                        
+                        // Setup and show chart
+                        SentimentChartHelper.setupSentimentBarChart(barChartProfileSessions, SessionHostActivity.this, true, true, true);
+                        SentimentChartHelper.updateProfileSessionSentimentChartData(barChartProfileSessions, sessionSummaries, SessionHostActivity.this);
+                        
+                        tvSessionSentimentTitle.setVisibility(View.VISIBLE);
+                        frameLayoutSessionChart.setVisibility(View.VISIBLE);
+                        barChartProfileSessions.setVisibility(View.VISIBLE);
+                        
+                        // Apply initial zoom
+                        barChartProfileSessions.post(() -> 
+                            SentimentChartHelper.applyInitialZoom(barChartProfileSessions, 6f));
+                    } else {
+                        Log.d(TAG, "No sessions found for chart");
+                        tvSessionSentimentTitle.setVisibility(View.GONE);
+                        frameLayoutSessionChart.setVisibility(View.GONE);
+                    }
+                });
+            }
+
+            @Override
+            public void onError(String error) {
+                runOnUiThread(() -> {
+                    Log.w(TAG, "Failed to fetch session data: " + error);
+                    progressBarSessionChart.setVisibility(View.GONE);
+                    tvSessionSentimentTitle.setVisibility(View.GONE);
+                    frameLayoutSessionChart.setVisibility(View.GONE);
+                });
+            }
+        });
     }
 
     private void showSessionNotesDialog() {

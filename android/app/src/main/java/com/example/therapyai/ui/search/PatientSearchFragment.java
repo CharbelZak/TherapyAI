@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -41,6 +42,7 @@ public class PatientSearchFragment extends Fragment {
     private ProgressBar progressBar;
     private TextView tvEmptyState;
     private SearchView searchViewPatient;
+    private SwipeRefreshLayout swipeRefreshLayout;
 
     private Profile patientProfile = null;
     private final List<SessionSummary> fullSessionsList = new ArrayList<>();
@@ -78,9 +80,11 @@ public class PatientSearchFragment extends Fragment {
         progressBar = view.findViewById(R.id.progressBar);
         tvEmptyState = view.findViewById(R.id.tvEmptyState);
         searchViewPatient = view.findViewById(R.id.searchViewPatient); // Ensure ID matches layout
+        swipeRefreshLayout = view.findViewById(R.id.swipeRefreshLayout);
 
         setupRecyclerView();
         setupSearchView();
+        setupSwipeRefresh();
 
         // Fetch data only if patientId is valid
         if (patientId != null && !patientId.isEmpty()) {
@@ -142,17 +146,49 @@ public class PatientSearchFragment extends Fragment {
         rvSearchResults.setAdapter(adapter);
     }
 
-    private void fetchPatientData() {
-        if (profileLoading || sessionsLoading || patientId == null || patientId.isEmpty()) return;
+    private void setupSwipeRefresh() {
+        swipeRefreshLayout.setColorSchemeResources(
+                com.google.android.material.R.color.design_default_color_primary,
+                com.google.android.material.R.color.design_default_color_primary_dark,
+                com.google.android.material.R.color.design_default_color_secondary
+        );
+        
+        swipeRefreshLayout.setOnRefreshListener(() -> {
+            Log.d(TAG, "Swipe refresh triggered for patient data");
+            refreshPatientData();
+        });
+    }
 
-        Log.d(TAG, "Fetching profile and sessions for patient ID: " + patientId);
+    private void refreshPatientData() {
+        Log.d(TAG, "Refreshing patient data");
+        fetchPatientData(true); // true indicates this is a refresh
+    }
+
+    private void fetchPatientData() {
+        fetchPatientData(false); // false indicates this is not a refresh
+    }
+
+    private void fetchPatientData(boolean isRefresh) {
+        if (profileLoading || sessionsLoading || patientId == null || patientId.isEmpty()) {
+            if (isRefresh) {
+                swipeRefreshLayout.setRefreshing(false);
+            }
+            return;
+        }
+
+        Log.d(TAG, "Fetching profile and sessions for patient ID: " + patientId + " (refresh: " + isRefresh + ")");
         profileLoading = true;
         sessionsLoading = true;
         profileError = null;
         sessionsError = null;
-        progressBar.setVisibility(View.VISIBLE);
-        tvEmptyState.setVisibility(View.GONE);
-        rvSearchResults.setVisibility(View.GONE);
+        
+        // Don't show main progress bar if this is a refresh (SwipeRefreshLayout shows its own indicator)
+        if (!isRefresh) {
+            progressBar.setVisibility(View.VISIBLE);
+            tvEmptyState.setVisibility(View.GONE);
+            rvSearchResults.setVisibility(View.GONE);
+        }
+        
         patientProfile = null; // Clear previous data
         fullSessionsList.clear();
         displayedSessionsList.clear();
@@ -221,6 +257,11 @@ public class PatientSearchFragment extends Fragment {
     private void checkLoadingComplete() {
         if (!profileLoading && !sessionsLoading) {
             progressBar.setVisibility(View.GONE);
+            // Stop refresh indicator if it's active
+            if (swipeRefreshLayout.isRefreshing()) {
+                swipeRefreshLayout.setRefreshing(false);
+            }
+            
             // Show errors if any occurred
             if (profileError != null) {
                 Toast.makeText(requireContext(), getString(R.string.error_fetching_profile, profileError), Toast.LENGTH_LONG).show();

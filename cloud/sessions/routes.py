@@ -134,7 +134,7 @@ def get_final_session_details(session_id):
         "session_date": session_date_api_fmt,
         "summary": session_doc.get("summary"), 
         "timed_notes": session_doc.get("timed_notes", []), 
-        "generalNotes": session_doc.get("generalNotes", []), 
+        "general_notes": session_doc.get("general_notes", []), 
         "positive": session_doc.get("positive", 0.0), 
         "neutral": session_doc.get("neutral", 0.0), 
         "negative": session_doc.get("negative", 0.0), 
@@ -301,14 +301,14 @@ def upload_audio_session_direct_to_blob(): # Renamed for clarity
         logger.info(f"Initial header created for session {session_id_str} by user {current_user_id}.")
 
         general_notes_list = []
-        raw_general_notes = metadata.get("generalNotes", [])
+        raw_general_notes = metadata.get("general_notes", [])
         if isinstance(raw_general_notes, list):
             for note_item in raw_general_notes:
                 content = note_item.get("content") if isinstance(note_item, dict) else str(note_item)
                 if content is not None: general_notes_list.append(content)
         
         timed_notes_list = []
-        raw_timed_notes = metadata.get("timedNotes", [])
+        raw_timed_notes = metadata.get("timed_notes", [])
         if isinstance(raw_timed_notes, list):
             for tn_item in raw_timed_notes:
                 if isinstance(tn_item, dict) and "timestamp" in tn_item and "content" in tn_item:
@@ -331,8 +331,8 @@ def upload_audio_session_direct_to_blob(): # Renamed for clarity
             "status": "QUEUED_FOR_CELERY_STT",
             "uploaded_at": current_ts_iso, # More like "metadata_created_at"
             "summary_initial": metadata.get("summary", ""),
-            "generalNotes_initial": general_notes_list,
-            "timedNotes_initial": timed_notes_list,
+            "general_notes": general_notes_list,
+            "timed_notes": timed_notes_list,
             "transcript_processed": [],
         }
         session_processing_data_container.upsert_item(body=processing_doc)
