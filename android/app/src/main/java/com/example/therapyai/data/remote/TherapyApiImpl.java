@@ -266,28 +266,8 @@ public class TherapyApiImpl {
                 .enqueue(createRetrofitCallback(callback, "getSessionDetails"));
     }
 
-/**
- * metadata: a jason of the following structure:
- * {
- *  patient: {id:   patientId,
- *           name:  patientName,
- *           email: patientEmail,
- *           date_of_birth: patientDateOfBirth},
- *
- *  therapist: {id:    therapistId,
- *              name:  therapistName,
- *              email: therapistEmail},
- *
- *  timedNotes: [... // list of jsons
- *         {timestamp: timestamp,
- *         content: content},
- *         ...
- *         ],
- *  generalNotes: [...,"some note text", "some other note",...], // list of strings
- *  summary: summary,
- *  session_date: sessionDate
- * }
- * */
+    // --- Session Submission Method ---
+    
     public void uploadSessionData(String token,
                                   MultipartBody.Part file,
                                   RequestBody metadata,

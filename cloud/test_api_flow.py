@@ -337,8 +337,8 @@ def test_08_upload_session_audio():
         "patient": json.dumps(patient_meta),     # patient_meta is a Python dict
         "session_date": datetime.now(timezone.utc).strftime("%d-%m-%Y"),
         "summary": f"Test summary from Python script for {SAMPLE_AUDIO_FILENAME}",
-        "generalNotes": [{"content": "Test script general note 1."}, {"content": "Another general note."}],
-        "timedNotes": [
+        "general_notes": [{"content": "Test script general note 1."}, {"content": "Another general note."}],
+        "timed_notes": [
             {"timestamp": "00:00:01.000", "content": "Test script timed note at 1s."},
             {"timestamp": "00:00:05.500", "content": "Test script timed note at 5.5s."}
         ]
